@@ -3147,9 +3147,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const counts = tally(scarletWitch.symbols(state,state.active,dice),heroId(state,state.active));
       if(state.stormDice)for(const key of Object.keys(counts))counts[key]=Math.min(counts[key],5);
       const matching=matchingNumbers(dice);
-      if(ability.straight)counts.largeStraight=hasStraight(dice,5);
       const usesPrayer=ability.straight?
-        hasStraight(dice,counts.largeStraight?5:ability.straight,[counts.largeStraight?2:3]):!!ability.symbols?.Prayer;
+        hasStraight(dice,ability.straight,[7-ability.straight]):!!ability.symbols?.Prayer;
       state.pending = {name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, heal:ability.heal?.(counts) ?? 0,
         evasive:Number(ability.evasive??0), blind:!!ability.blind, entangle:!!ability.entangle||matching>=ability.matchEntangle,
         cleanse:matching>=ability.cleanseMatch, grantEvasive:ability.grantEvasive, concussion:ability.concussion,
@@ -3215,7 +3214,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         cpGain:Number(matching>=ability.forgeCpMatch)
       });
       if(heroId(state,state.active)===duelist.id)Object.assign(state.pending,{
-        duelist:{guardGain:ability.guardGain,steps:ability.steps??Number(ability.strike&&counts.largeStraight||matching>=ability.stepMatch)},
+        duelist:{guardGain:ability.guardGain,steps:ability.steps??Number(matching>=ability.stepMatch)},
         disarm:ability.disarm,collateral:ability.collateral
       });
       if(heroId(state,state.active)===druid.id)Object.assign(state.pending,{
@@ -3227,9 +3226,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         hex:ability.hex
       });
       if(heroId(state,state.active)===paleLady.id)Object.assign(state.pending,{
-        pale:{shards:ability.paleStraight?(counts.largeStraight?2:1):ability.shards,transform:ability.transform,
-          shardDamage:ability.sunder&&counts.largeStraight?2:ability.shardDamage,shardHeal:ability.shardHeal,skipShardLoss:ability.skipShardLoss},
-        prey:ability.prey,bleed:ability.sunder?(counts.largeStraight?2:1):ability.bleed??Number(matching>=ability.bleedMatch)
+        pale:{shards:ability.shards,transform:ability.transform,
+          shardDamage:ability.shardDamage,shardHeal:ability.shardHeal,skipShardLoss:ability.skipShardLoss},
+        prey:ability.prey,bleed:ability.bleed??Number(matching>=ability.bleedMatch)
       });
       if(heroId(state,state.active)===necromancer.id)Object.assign(state.pending,{
         corpses:(ability.corpses?.(counts)??0)+Number(matching>=ability.corpseMatch),
