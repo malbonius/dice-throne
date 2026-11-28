@@ -9,7 +9,8 @@ const cursedPirate = (() => {
     {name:'Cutlass Strike',text:'3–5 Cutlasses · 5 / 6 / 7 damage; four matching numbers inflict Powder Keg',symbols:{Cutlass:3},damage:c=>c.Cutlass+2,kegMatch:4},
     {name:'X Marks the Spot',text:'3 Booty · gain 1 CP and roll three dice for damage, cards and Doubloons',symbols:{Booty:3},cpGain:1,effect:'pirateBooty',effectCount:3,type:'undefendable'},
     {name:'Walk the Plank',text:'Cutlass + 2 Booty + Skull · steal 1 CP or make your opponent discard; deal 7 damage',symbols:plank,damage:()=>7,piratePlank:true},
-    {name:'Light the Fuse',text:'Small / large straight · inflict Powder Keg and deal 7 / 9 damage',straight:4,powderKeg:true,damage:c=>c.largeStraight?9:7},
+    {name:'Light the Fuse',straight:4,powderKeg:true,damage:()=>7,text:'Small straight · Inflict Powder Keg. Then deal 7 damage.'},
+    {name:'Light the Fuse (large straight)',upgradeSlot:'Light the Fuse',straight:5,powderKeg:true,damage:()=>9,text:'Large straight · Inflict Powder Keg. Then deal 9 damage.'},
     {name:'Black Spot',text:'4 Skulls · gain a Doubloon, inflict Parlay and deal 7 undefendable damage',symbols:spot,parlay:true,pirateCoins:1,damage:()=>7,type:'undefendable'},
     {name:'Shiver Me Timbers',text:'Cutlass + 3 Skulls · deal 7 undefendable damage and remove any number of your own Doubloons',symbols:shiver,pirateRemove:true,damage:()=>7,type:'undefendable'},
     {name:"Pirate’s Touch!",text:'5 Skulls · 12 Ultimate damage, gain 2 Doubloons, inflict Parlay and Powder Keg',symbols:touch,damage:()=>12,pirateCoins:2,parlay:true,powderKeg:true,type:'ultimate'}
@@ -18,7 +19,8 @@ const cursedPirate = (() => {
     {name:'Soul Cutlass',text:'3–5 Cutlasses · 5 / 7 / 9 damage; three matching numbers inflict Powder Keg',symbols:{Cutlass:3},damage:c=>2*c.Cutlass-1,kegMatch:3},
     {name:'Dread Mark',text:'3 Booty · gain 2 CP and roll four dice for damage, cards and inflicting Doubloons',symbols:{Booty:3},cpGain:2,effect:'pirateBooty',effectCount:4,type:'undefendable'},
     {name:'Abyssal Walk',text:'Cutlass + 2 Booty + Skull · steal 1 CP, make your opponent discard, inflict Wither and deal 8 damage',symbols:plank,damage:()=>8,piratePlank:true,wither:true},
-    {name:'Thar She Blows',text:'Small / large straight · inflict Wither and Powder Keg, deal 7 / 10 damage',straight:4,powderKeg:true,wither:true,damage:c=>c.largeStraight?10:7},
+    {name:'Thar She Blows',straight:4,powderKeg:true,wither:true,damage:()=>7,text:'Small straight · Inflict Wither and Powder Keg. Then deal 7 damage.'},
+    {name:'Thar She Blows (large straight)',upgradeSlot:'Thar She Blows',straight:5,powderKeg:true,wither:true,damage:()=>10,text:'Large straight · Inflict Wither and Powder Keg. Then deal 10 damage.'},
     {name:'Black Soul',text:'4 Skulls · inflict Parlay, Powder Keg and Wither; deal 8 undefendable damage',symbols:spot,parlay:true,powderKeg:true,wither:true,damage:()=>8,type:'undefendable'},
     {name:'The Shivering',text:'Cutlass + 3 Skulls · deal 8 undefendable damage plus 1 per Doubloon you have inflicted',symbols:shiver,pirateCoinDamage:true,damage:()=>8,type:'undefendable'},
     {name:'Cursed Touch!',text:'5 Skulls · 13 Ultimate damage; inflict Parlay, Doubloon, Wither and Powder Keg',symbols:touch,damage:()=>13,pirateInflict:1,parlay:true,wither:true,powderKeg:true,type:'ultimate'}

@@ -4,7 +4,8 @@ const forgemaster=(()=>{
   const board={name:'Forgemaster',symbols,defence:'Masterwork',abilities:[
     {name:'Pick Axe',symbols:{Pick:3},damage:c=>c.Pick+2,forgeCpMatch:4,text:'3–5 Picks · deal 5 / 6 / 7 damage. Four matching numbers gain 1 CP.'},
     {name:'Furnace',symbols:{Forge:4},damage:()=>5,effect:'forgeFurnace',effectCount:1,text:'4 Forges · deal 5 damage plus the value of one die.'},
-    {name:'Armored Up',straight:4,damage:c=>c.largeStraight?10:7,armorBonus:true,text:'Small / large straight · deal 7 / 10 damage. Add 2 if both armour pieces are equipped.'},
+    {name:'Armored Up',straight:4,damage:()=>7,armorBonus:true,text:'Small straight · If you have 2 Armor, add 2 damage. Deal 7 damage.'},
+    {name:'Armored Up (large straight)',upgradeSlot:'Armored Up',straight:5,damage:()=>10,armorBonus:true,text:'Large straight · If you have 2 Armor, add 2 damage. Deal 10 damage.'},
     {name:'Smelting Time',symbols:{Anvil:4},damage:()=>9,draw:1,type:'undefendable',text:'4 Anvils · draw 1 and deal 9 undefendable damage.'},
     {name:'A Good Haul',symbols:{Pick:1,Forge:1,Anvil:2},damage:()=>8,mineAll:true,text:'Pick + Forge + 2 Anvils · Mine, with the option to reveal all Ore, then deal 8 damage.'},
     {name:'Final Touches!',symbols:{Anvil:5},damage:()=>14,oreSearch:true,type:'ultimate',text:'5 Anvils · search the deck for an Ore to put on the Forge, shuffle and deal 14 Ultimate damage.'}

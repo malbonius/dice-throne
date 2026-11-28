@@ -5,7 +5,8 @@ const duelist=(()=>{
     {name:'Blade Flurry',symbols:{Blade:3},damage:c=>c.Blade+1,stepMatch:4,text:'3–5 Blades · deal 4 / 5 / 6 damage. Four matching numbers let you take 1 Step.'},
     {name:'Feint Attack',symbols:{Blade:2,Pierce:2},guardGain:1,steps:1,type:'undefendable',damage:()=>2,text:'2 Blades + 2 Pierce · gain Guard Break, take up to 1 Step and deal 2 undefendable damage.'},
     {name:'Balestra',symbols:{Blade:2,Boot:3},steps:2,damage:()=>6,text:'2 Blades + 3 Boots · take up to 2 Steps and deal 6 damage.'},
-    {name:'Strike',straight:4,strike:true,damage:c=>c.largeStraight?10:7,text:'Small / large straight · deal 7 / 10 damage. Large also lets you take 1 Step.'},
+    {name:'Strike',straight:4,damage:()=>7,text:'Small straight · Deal 7 damage.'},
+    {name:'Strike (large straight)',upgradeSlot:'Strike',straight:5,steps:1,damage:()=>10,text:'Large straight · You may take 1 Step. Then deal 10 damage.'},
     {name:'En Garde',symbols:{Boot:3,Pierce:1},effect:'duelEnGarde',effectCount:4,damage:()=>8,text:'3 Boots + Pierce · deal 8 damage and roll four dice. On Pierce, inflict Disarm.'},
     {name:'Bladestorm',symbols:{Pierce:4},guardGain:1,disarm:true,steps:2,damage:()=>8,text:'4 Pierce · gain Guard Break, inflict Disarm, take up to 2 Steps and deal 8 damage.'},
     {name:'Master of the Blade!',symbols:{Pierce:5},guardGain:2,disarm:true,steps:4,type:'ultimate',damage:()=>11,text:'5 Pierce · gain 2 Guard Break, inflict Disarm, take up to 4 Steps and deal 11 Ultimate damage.'}
