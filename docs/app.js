@@ -1667,6 +1667,11 @@ function rollCardSource(action) {
     case 'playCard': return {seat:action.seat ?? cardActor(state), id:action.id};
     case 'finishMainCard': return state.mainAction;
     case 'resolveMainChoice': return state.mainChoice;
+    case 'resolvePirateChoice': {
+      const choice = state.pirateChoice;
+      if (choice?.kind==='yoHo' && action.choice===1) return {seat:1-choice.seat,id:19,roller:choice.seat};
+      return state.cardRoll;
+    }
     default: return state.cardRoll;
   }
 }
@@ -1853,8 +1858,9 @@ function planTestRoll(request) {
 
 function rollTestSeat(request) {
   const action = request.action?.type === 'passResponse' ? state.response?.action : request.action;
-  return request.card?.seat ?? action?.effectSeat ?? (request.token && !['prey','nevermore'].includes(request.token.token)
-    ? request.token.seat : undefined) ?? rollCardSource(action)?.seat ??
+  const source = rollCardSource(action);
+  return request.card?.roller ?? request.card?.seat ?? action?.effectSeat ?? (request.token && !['prey','nevermore'].includes(request.token.token)
+    ? request.token.seat : undefined) ?? source?.roller ?? source?.seat ??
     (request.rollType === 'defend' ? 1-state.active : rollContext(state)?.seat ?? actor(state));
 }
 
