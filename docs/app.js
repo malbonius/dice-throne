@@ -4241,7 +4241,7 @@ function captureCompletedResult(){
    if(heroes[0]===heroes[1])return;
    const winner=heroNames(state).findIndex(n=>state.winner===`${n} wins`);
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date().toISOString(),health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.50'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date().toISOString(),health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.51'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
@@ -4278,6 +4278,7 @@ function acceptBridgeLaunch(){
   const packet=JSON.parse(decodeURIComponent(location.hash.slice('#dt-bridge='.length)));
   if(packet.type==='ack'){const ack=DTBridge.read(location.hash,'ack');DTBridge.handleResult(localStorage,ack.resultId);outboxError=false;clearBridgeHash();render();return;}
   const ticket=DTBridge.read(location.hash,'launch');
+  if(ticket.ackResultId){DTBridge.handleResult(localStorage,ticket.ackResultId);outboxError=false;}
   if(outboxError&&!confirm('Result storage is unavailable. Only continue if you have manually recorded the current result or accept losing it. Start the new fixture?')){clearBridgeHash();return;}
   if(HEROES.length!==DTBridge.ids.length||!HEROES.every((h,i)=>h.name.toLowerCase().replaceAll(' ','-')===DTBridge.ids[i]))throw Error('The game character catalogue does not match the integration mapping.');
   if(bridgeTicket?.ticketId===ticket.ticketId){render();if(!bridgePersistFailed)clearBridgeHash();return;}
