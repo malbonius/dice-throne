@@ -667,9 +667,12 @@ function recipientPanel(seat,id,choices,fields,task) {
 function footworkChoices(seat,choices,action) {
   const position = state.players[seat].footwork;
   const ordered = choices.map((choice,index)=>({...choice,index})).sort((a,b)=>b.steps-a.steps);
-  return `<div class="card-choice-list footwork-choices">${ordered.map(({steps,label,index})=>
-    button(action,`<span>${label}</span><small>${duelist.positions[position+steps+2]}</small>`, `data-choice="${index}"`)
-  ).join('')}</div>`;
+  return `<div class="card-choice-list footwork-choices">${ordered.map(({steps,label,index})=>{
+    const benefit = duelist.positions[position+steps+2];
+    const guardBreak = action==='reposition' && steps<0
+      ? `<br>${tokenChoiceLabel(state,{key:'guardBreak',label:'Gain 1 Guard Break'},seat)}` : '';
+    return button(action,`<span>${label}</span><small>${benefit}${guardBreak}</small>`,`data-choice="${index}"`);
+  }).join('')}</div>`;
 }
 
 function cardChoiceButtons(seat,choices,action) {
@@ -2799,7 +2802,7 @@ function arena(seat, responding, decisionSeat) {
         break;
       }
       if(allowed.reposition){
-        heading='Reposition';detail=`Current position · ${duelist.positions[hero.footwork+2]}. Moving backward grants one Guard Break.`;
+        heading='Reposition';detail=`Current position · ${duelist.positions[hero.footwork+2]}.`;
         content=footworkChoices(state.active,duelist.steps(hero,2,1),'reposition');
         break;
       }

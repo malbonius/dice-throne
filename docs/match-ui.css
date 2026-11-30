@@ -1413,6 +1413,12 @@ button.card-preview:hover:not(:disabled) {
   text-align: end;
 }
 
+.footwork-choices .token-choice .token-icon {
+  flex-basis: 18px;
+  width: 18px;
+  height: 18px;
+}
+
 .card-choice-list + .controls,
 .card-recipient-list + .controls {
   margin-top: 10px;
