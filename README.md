@@ -1,6 +1,6 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.49**
+**Playtest 0.53.50**
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -14,11 +14,14 @@ python -m http.server 8000 --directory docs
 
 Open [http://localhost:8000/](http://localhost:8000/), choose both heroes in **Match setup** and select **Set up initiative**. Wait for **Ready for offline play** before disconnecting. If your browser offers **Install app**, you can install from an HTTPS deployment or localhost. The game saves your current match automatically. Open the same address with the same browser profile to resume it after an update.
 
+## What changed in 0.53.50
+
+- Paired with Tournament Manager 0.8.1. Newly started games capture the actual outcome, initiative winner, both health/CP values, turn counter, completion time, promos and persistent Test-mode usage after the engine finishes. The separate local outbox survives reloads and new games. Send a linked or standalone result for review; a receipt clears it only after successful manager recording. Pending results can also be explicitly discarded. No gameplay-rule change.
+- Standalone imports default to casual; rated imports require explicit selection and no Test-mode use. Mirror games and games started before tracking was introduced need manual handling. Duration and ultimate counts remain unrecorded. Both apps must be cached for offline transfer; device acceptance is required.
+
 ## What changed in 0.53.49
 
-- Integration foundation with Tournament Manager 0.8.0: header link, validated fixture launch and return link. Heroes preselected, normal initiative rolls in the game, actual starter retained for later result transfer. Linked games are standard 50-health, promos off and Test mode initially off. Protects against replacing an unfinished game without confirmation.
-- Return opens the correct fixture for **manual recording only** at this milestone. Automatic result transfer and fixture sequencing are not enabled. Existing gameplay engine and hero modules unchanged. See `integration-architecture.md` and the manager acceptance checklist. Both apps must have cached their updates for offline handovers.
-- Game regression suite plus integration assertions passed; browser end-to-end verification blocked by local navigation policy. Install the matching manager patch and test on device.
+- Integration foundation: linked fixture launch, normal initiative, actual starter capture and return navigation (accepted).
 
 ## What changed in 0.53.48
 
