@@ -1,6 +1,6 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.50**
+**Playtest 0.53.51**
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -267,3 +267,8 @@ node tests/architecture.test.cjs
 ```
 
 Pass the path to an original 0.51.1 `docs` folder as the first argument to repeat the baseline comparisons across all 45 heroes.
+
+
+## Integration 0.8.2 / game 0.53.51
+
+User accepted all 0.8.1 tests. After receipt, suggest next eligible game in series or fixture in current round; combined launch carries optional validated ackResultId, handled before new game setup. Revalidate target against latest database before launch. Other fixture selection, round generation and advancement use existing screens and remain explicit. No schema or gameplay rules changes. 176 manager tests and game architecture suite passed; browser acceptance pending.

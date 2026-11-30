@@ -1,6 +1,6 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.50.
+Current version is Playtest 0.53.51.
 
 ## Test mode
 
@@ -876,3 +876,8 @@ Update-only patch merging onto 0.51.0. All 45 heroes, card IDs, schema-2 saves a
 - Cyclops' hero panel now always displays “Leadership cards played this turn” using the existing `cyclops.count(state,seat)` function. It updates as cards are committed, works independently for mirror-match players, and shows 0 after the turn advances. No second counter or gameplay reset has been introduced.
 
 Validation: 1,381 rules groups (including the new Manifest position/save checks and exact base/upgraded Alchemist capacity checks); 490 simulated interface states; all 45 art bundles; 96 JavaScript syntax checks; JSON save round-trips; complete offline references. Display checks cover all six Manifest values plus default 1, the inserted face changing after a card and reroll, both player seats, save reload, next-phase reset, corrected potion capacities, collapsed Shoot/open-state preservation, and real turn advancement for Cyclops' counter. Six new Manifest face payloads validate and were visually inspected. Existing legacy timing, Income and primary-deck reshuffling remain in use; January 2027 global rules remain disabled. Browser/touch layout and installed-PWA update/offline launch remain manual playtesting checks.
+
+
+## Integration 0.8.2 / game 0.53.51
+
+User accepted all 0.8.1 tests. After receipt, suggest next eligible game in series or fixture in current round; combined launch carries optional validated ackResultId, handled before new game setup. Revalidate target against latest database before launch. Other fixture selection, round generation and advancement use existing screens and remain explicit. No schema or gameplay rules changes. 176 manager tests and game architecture suite passed; browser acceptance pending.
