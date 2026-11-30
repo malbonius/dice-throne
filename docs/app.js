@@ -24,6 +24,9 @@ const dieFaces = [1, 2, 3, 4, 5, 6];
 let testCard;
 let testVitalsSeat;
 let state;
+let bridgeTicket=null;
+let bridgePersistFailed=false;
+let startSeat=null;
 let rollRequest;
 let lastTokenResult;
 let selectedDefence;
@@ -31,11 +34,12 @@ let luckyHopeDraft;
 try {
   const saved = JSON.parse(localStorage.getItem(storageKey));
   if (saved?.version === 2 && saved.cards && saved.players?.length === 2 && Array.isArray(saved.log)) {
-    const {uiRollRequest, uiDefenceChoice, ...matchState} = saved;
+    const {uiRollRequest, uiDefenceChoice, uiBridgeTicket, uiStartSeat, ...matchState} = saved;
+    bridgeTicket=uiBridgeTicket??null; startSeat=uiStartSeat??null;
     state = matchState;
     selectedDefence = uiDefenceChoice;
     if (uiRollRequest?.action || uiRollRequest?.setup) rollRequest = uiRollRequest;
-  } else if (saved?.uiRollRequest?.setup) rollRequest = saved.uiRollRequest;
+  } else if (saved?.uiRollRequest?.setup) {rollRequest = saved.uiRollRequest;bridgeTicket=saved.uiBridgeTicket??null;startSeat=saved.uiStartSeat??null;}
 } catch {}
 let names = state ? heroNames(state) : [];
 let selectedCard=null;
@@ -2065,6 +2069,7 @@ function advanceRollRequest() {
   } else {
     let index = 0;
     state = request.setup ? createMatch(() => request.initiative[index++], request.setup) : request.next;
+    if(request.setup) startSeat=state.active;
     const revealed = request.reveal?.[0];
     if (revealed?.current && revealed.rerolled?.length && !revealed.scalar) {
       const context = rollContext(state);
@@ -3471,12 +3476,14 @@ function render() {
     if (open.has(detail.dataset.disclosure)) detail.open = true;
   }
   if(handDialog.open)renderHand();
+  bridgePersistFailed=false;
   try {
     if (state || rollRequest) {
-      const saved = {...state, uiRollRequest: rollRequest ?? undefined, uiDefenceChoice: selectedDefence};
+      const saved = {...state, uiRollRequest: rollRequest ?? undefined, uiDefenceChoice: selectedDefence, uiBridgeTicket:bridgeTicket, uiStartSeat:startSeat};
       localStorage.setItem(storageKey, JSON.stringify(saved));
     }
-  } catch {}
+  } catch {bridgePersistFailed=!!bridgeTicket;}
+  renderBridgeStatus();
 }
 function viewWithPileCard(view, seat, pile, id) {
   if (pile !== 'deck' && pile !== 'discard') return null;
@@ -4192,9 +4199,7 @@ document.getElementById('random-hero').addEventListener('click',()=>{
   chooseSetupHero(Math.floor(Math.random() * HEROES.length));
 });
 
-document.getElementById('reset').addEventListener('click',()=>{
-  if (state && (state.attempts || state.turn>1) && state.stage!=='finished' &&
-      !confirm('Start a new match and replace the current one?')) return;
+function beginInitiative(ticket=null) {
   if (handDialog.open) handDialog.close();
   diceEdit=undefined;
   testRoll=null;
@@ -4203,8 +4208,16 @@ document.getElementById('reset').addEventListener('click',()=>{
   testAbilityMessage=undefined;
   testCard=null;
   cardChoiceDraft=undefined;
+  cardRecipientPicks=undefined;
   dicePicks.clear();
   selectedPotion=undefined;
+  lastTokenResult=undefined;
+  selectedDefence=undefined;
+  luckyHopeDraft=undefined;
+  state=undefined;
+  names=[];
+  startSeat=null;
+  bridgeTicket=ticket;
   rollRequest = {
     setup: {promo: document.getElementById('promos').checked, heroes: setupHeroes.slice()},
     description: 'Decide who starts', count: 2, owners: [0,1]
@@ -4213,7 +4226,41 @@ document.getElementById('reset').addEventListener('click',()=>{
   document.getElementById('match-setup').open = false;
   render();
   match.querySelector('button[data-action="roll-request"]')?.focus();
+}
+function unfinishedGame(){return !!(rollRequest?.setup||(state&&state.stage!=='finished'));}
+function clearBridgeHash(){history.replaceState(history.state,'',location.pathname+location.search);}
+function renderBridgeStatus(){
+ const el=document.getElementById('bridge-status');
+ if(!bridgeTicket){el.hidden=true;el.textContent='';return;}
+ el.hidden=false;
+ const labels=bridgeTicket.heroes.map(id=>HEROES[DTBridge.ids.indexOf(id)]?.name??id);
+ el.textContent=`Linked fixture · ${labels.join(' vs ')} · Game ${bridgeTicket.gameIndex+1}${startSeat===0||startSeat===1?' · '+labels[startSeat]+' starts':''}. Results must be recorded manually in this version. ${bridgePersistFailed?'Warning: fixture link could not be saved locally. Keep this window open or record manually. ':''}`;
+ const b=document.createElement('button');b.type='button';b.textContent='Return to fixture';b.addEventListener('click',()=>openTournamentManager(true));el.append(b);
+}
+function openTournamentManager(linked=false){
+ if(unfinishedGame()&&!confirm('Leave the current game? Unfinished gameplay may not be recoverable.'))return;
+ location.assign(linked&&bridgeTicket?DTBridge.url(DTBridge.returnTicket(bridgeTicket),'return'):DTBridge.MANAGER_URL);
+}
+function acceptBridgeLaunch(){
+ if(!location.hash.startsWith('#dt-bridge='))return;
+ try{
+  const ticket=DTBridge.read(location.hash,'launch');
+  if(HEROES.length!==DTBridge.ids.length||!HEROES.every((h,i)=>h.name.toLowerCase().replaceAll(' ','-')===DTBridge.ids[i]))throw Error('The game character catalogue does not match the integration mapping.');
+  if(bridgeTicket?.ticketId===ticket.ticketId){render();if(!bridgePersistFailed)clearBridgeHash();return;}
+  if(unfinishedGame()&&!confirm('Start this linked fixture and replace the unfinished game?')){clearBridgeHash();return;}
+  for(const [seat,id] of ticket.heroes.entries()){setupHeroes[seat]=DTBridge.ids.indexOf(id);renderSetupHero(seat);}
+  testToggle.checked=false;
+  document.getElementById('promos').checked=false;
+  beginInitiative(ticket);if(!bridgePersistFailed)clearBridgeHash();
+ }catch(e){clearBridgeHash();alert(e.message);}
+}
+document.getElementById('open-tournament-manager').addEventListener('click',()=>openTournamentManager());
+document.getElementById('reset').addEventListener('click',()=>{
+  if ((unfinishedGame()||bridgeTicket) && !confirm('Start a new standalone match and replace the current game or linked fixture?')) return;
+  beginInitiative();
 });
 document.getElementById('promos').checked = rollRequest?.setup?.promo ?? state?.promo ?? false;
 if (!state && !rollRequest) document.getElementById('match-setup').open = true;
-render();
+// Do not accept malformed persisted bridge metadata.
+if(bridgeTicket){try{DTBridge.validate(bridgeTicket,'launch');const seats=rollRequest?.setup?.heroes??state?.players.map((_,seat)=>heroId(state,seat));if(!seats||!bridgeTicket.heroes.every((id,i)=>DTBridge.ids[seats[i]]===id))throw Error('Saved fixture mismatch');}catch{bridgeTicket=null;}}
+render();acceptBridgeLaunch();window.addEventListener('hashchange',acceptBridgeLaunch);

@@ -85,10 +85,11 @@ body:has(#hero-picker[open]){overflow:hidden}
  <div>
   <div>
    <h1><img class="header-logo" src="./dice-throne-logo.png" alt="Dice Throne" width="1024" height="612"></h1>
-   <small>Playtest 0.53.48</small>
+   <small>Playtest 0.53.49</small>
    <label class="test-mode-label"><input id="test-mode" type="checkbox" autocomplete="off"> Test mode</label>
   </div>
   <div class="header-actions">
+  <button id="open-tournament-manager" type="button">Tournament Manager</button>
   <button id="open-player-aid" type="button" aria-haspopup="dialog" aria-controls="viewer">Player aid</button>
   <details class="setup-menu" id="match-setup">
    <summary>Match setup</summary>
@@ -110,6 +111,7 @@ body:has(#hero-picker[open]){overflow:hidden}
  </div>
 </header>
 <aside class="install-strip"><span role="status" id="offline-status">Preparing offline play…</span><button type="button" id="install-app" hidden>Install app</button></aside>
+<section id="bridge-status" hidden style="max-width:1650px;margin:8px auto;padding:10px 14px;border:1px solid var(--line);border-radius:9px" aria-live="polite"></section>
 <main id="match"></main>
 <dialog id="hero-picker" aria-labelledby="hero-picker-title">
  <div class="picker-head">
@@ -277,6 +279,7 @@ body:has(#hero-picker[open]){overflow:hidden}
 <script src="./turn.js"></script>
 <script src="./rolls.js"></script>
 <script src="./engine.js"></script>
+<script src="./integration.js"></script>
 <script src="./app.js"></script>
 <script src="./install.js" defer></script>
 </body>
