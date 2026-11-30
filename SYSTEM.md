@@ -1,6 +1,6 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.48.
+Current version is Playtest 0.53.49.
 
 ## Test mode
 
@@ -23,6 +23,10 @@ Playtest 0.53.3 fixes Wild Shadow! resolving as Concuss! through a legacy branch
 Regression checks cover Mighty Blow against Shadow Defense, a single change with and without enough Daggers for Poison, two changes while in Shadows and Barbarian's Concuss!.
 
 ## Match interface
+
+### Playtest 0.53.49
+
+Integration foundation, paired with Tournament Manager 0.8.0. Shared `docs/integration.js` v1 protocol, fixed deployed app URLs, explicit ordered 45-hero mapping, validated launch/return navigation and `uiBridgeTicket` / `uiStartSeat` autosave metadata. Normal game initiative remains authoritative (including ties); record initial active seat once, never substitute final active player. Standard linked games disable promos and start with Test mode off; normal game controls and rules remain unchanged. Safe replacement confirmation, duplicate active-ticket protection and manual return to the exact fixture. No automatic results, outbox, receipt or fixture sequencing in this release. See `integration-architecture.md`. The user-provided 0.53.48 repository is the baseline. Recovered current game regression suite and added integration assertions passed, live browser handover unverified due to navigation restriction. Changed-file-only patch; no artwork or engine changes.
 
 ### Playtest 0.53.48
 
@@ -376,7 +380,7 @@ A service-worker simulation installed all 99 listed files, replaced the 0.51.1 c
 - `docs/art-shared.js`: standard shared cards and shared assets.
 - `docs/art-shared-marvel.js`: the supplied Marvel/X-Men shared cards. `cardArtwork()` selects these for heroes in the Marvel or X-Men sets.
 - `docs/art-hero-1.js` through `art-hero-45.js`: embedded per-hero artwork. Arrays must remain aligned with hero IDs. Black Widow uses art bundle 26; Captain Marvel uses bundle 27; Doctor Strange uses bundle 28; Loki uses bundle 29; Scarlet Witch uses bundle 30; Spider-Man uses bundle 31; Thor uses bundle 32; Cyclops uses bundle 33; Gambit uses bundle 34; Iceman uses bundle 35; Jean Grey uses bundle 36; Psylocke uses bundle 37; Rogue uses bundle 38; Storm uses bundle 39; Wolverine uses bundle 40; Alchemist uses bundle 41; Krampus uses bundle 42; Mystic Brawler uses bundle 43; Santa uses bundle 44; Deadpool uses bundle 45.
-- `docs/service-worker.js`: complete offline cache manifest, versioned 0.53.48.
+- `docs/service-worker.js`: complete offline cache manifest, versioned 0.53.49.
 - `tests/architecture.test.cjs`: Node-based regression checks. An optional baseline path enables differential checks.
 
 ## Compatibility
