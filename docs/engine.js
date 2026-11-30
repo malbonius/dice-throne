@@ -819,12 +819,15 @@ function defenceName(s,seat,kind){
 }
 
 function createMatch(roll, options) {
+  const health=options?.health??[50,50];
+  if(!Array.isArray(health)||health.length!==2||!health.every(n=>Number.isSafeInteger(n)&&n>=1&&n<=60))throw Error('Starting health must be 1–60 per character.');
   let startRolls;
   do { startRolls = [roll(), roll()]; } while (startRolls[0] === startRolls[1]);
   const active = Number(startRolls[1] > startRolls[0]);
-  const state={ version:1, active, turn:1, stage:'offence', players:[0,1].map(seat => ({hero:HEROES[options?.heroes?.[seat]]?options.heroes[seat]:seat, hp:50, cp:2, deck:28, hand:4, evasive:0, entangle:false, blind:false, targeted:false, concussion:false})),
+  const state={ version:1, active, turn:1, stage:'offence', players:[0,1].map(seat => ({hero:HEROES[options?.heroes?.[seat]]?options.heroes[seat]:seat, hp:health[seat], cp:2, deck:28, hand:4, evasive:0, entangle:false, blind:false, targeted:false, concussion:false})),
     dice:[], held:[], attempts:0, budget:3, pending:null, defenceDice:[], effectDie:null, winner:null,
     log:[] };
+  if(options?.trackStatistics){state.startingHealth=[...health];state.ultimateCounts=[0,0];}
   const names=heroNames(state);
   state.log.push(`Start roll: ${names[0]} ${startRolls[0]}, ${names[1]} ${startRolls[1]}. ${names[active]} starts.`);
   if(options){
@@ -1997,6 +2000,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   function resolveAbility() {return psylocke.withAbility(state,()=>resolveAbilityBody());}
   function resolveAbilityBody() {
     const p=state.pending;
+    // Count successful activation once, including abilities that resume here after choices.
+    if(p.ultimate && state.ultimateCounts && !p.ultimateCounted){state.ultimateCounts[state.active]++;p.ultimateCounted=true;}
     if(deadpool.ability(state))return;
     if(santa.ability(state))return;
     if(mysticBrawler.ability(state))return;

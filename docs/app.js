@@ -2070,7 +2070,7 @@ function advanceRollRequest() {
   } else {
     let index = 0;
     state = request.setup ? createMatch(() => request.initiative[index++], request.setup) : request.next;
-    if(request.setup){startSeat=state.active;testUsed=testUsed||testToggle.checked;}
+    if(request.setup){startSeat=state.active;testUsed=testUsed||testToggle.checked;if(request.setup.trackStatistics)state.startedAt=Date.now();}
     const revealed = request.reveal?.[0];
     if (revealed?.current && revealed.rerolled?.length && !revealed.scalar) {
       const context = rollContext(state);
@@ -4223,7 +4223,7 @@ function beginInitiative(ticket=null) {
   resultId=crypto.randomUUID();testUsed=!!testToggle.checked;capturedResult=null;outboxError=false;
   bridgeTicket=ticket;
   rollRequest = {
-    setup: {promo: document.getElementById('promos').checked, heroes: setupHeroes.slice()},
+    setup: {promo: document.getElementById('promos').checked, heroes: setupHeroes.slice(),health:ticket?[...ticket.health]:[50,50],trackStatistics:true},
     description: 'Decide who starts', count: 2, owners: [0,1]
   };
   selectedCard = null;
@@ -4241,7 +4241,9 @@ function captureCompletedResult(){
    if(heroes[0]===heroes[1])return;
    const winner=heroNames(state).findIndex(n=>state.winner===`${n} wins`);
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date().toISOString(),health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.51'},'result');
+   const completedAt=Date.now();
+   const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.52'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
