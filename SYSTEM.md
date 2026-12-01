@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.60 (January 2027 timing). This patch builds on game 0.53.59.
+Current version is Playtest 0.53.61 (Upkeep damage). This patch builds on game 0.53.60.
+
+## Upkeep damage — Playtest 0.53.61
+
+The Upkeep engine records ordinary effects such as Bleed, Wound, Phoenix Burn, Holy Presence, Nanobot and Cosmic Flare against the affected hero. It combines those amounts with Burn, Poison, Bag of Tricks, Disruption and Cursed Doubloon damage, then applies each hero’s prevention to their own total. Cursed damage bypasses prevention and still counts towards the same Health loss. Both heroes’ damage settles before the game checks for a winner. Isolated damage such as Time Bomb still resolves immediately.
+
+Bleed determines damage and removal on its roll. Wound and Phoenix Burn roll for removal after settlement. If a new Phoenix Burn is inflicted during the same Upkeep, it gets its own check without repeating the earlier damage. The normal response panel can offer the non-active player prevention before the combined damage. Existing saves paused at one of the former per-source screens can resume with their pending damage included in the total.
+
+- Dice Throne Advanced Rules and Clarifications, **Golden Rules**, **Upkeep Phase** and **Nanites and Nanobot activation**
 
 ## January 2027 timing — Playtest 0.53.60
 
