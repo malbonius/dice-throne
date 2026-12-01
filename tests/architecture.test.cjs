@@ -670,6 +670,11 @@ function checkMatchInterface() {
         deadpoolShoot: ['shoot-active.webp', 'shoot-inactive.webp'],
         donut: 'donut.webp',
         guardBreak: 'guard-break.webp',
+        honor: 'honor.webp',
+        spellbound: 'spellbound.webp',
+        cosmicRay: 'cosmic-ray.webp',
+        bagOfTricks: 'bag-of-tricks.webp',
+        mjolnir: 'mjolnir.webp',
         cheer: 'cheer.webp',
         eggNog: 'egg-nog.webp',
         dialSun: 'dawn.webp',
@@ -725,6 +730,7 @@ function checkMatchInterface() {
   assert.deepEqual(saved().discard, [9, 18]);
   element('hand-dialog').close();
   const match = element('match');
+  const arenaMarkup = () => match.innerHTML.slice(match.innerHTML.indexOf('<section class="arena"'));
   const savedMatch = () => JSON.parse(storage.get('dice-throne-card-pilot-v2'));
   const assertEffectControl = (hero, action, attribute = '') => {
     const hasControl = markup => (markup.match(/<button[^>]*>/g) ?? []).some(button =>
@@ -763,6 +769,26 @@ function checkMatchInterface() {
     return results.map(({added,changed})=>[added,changed]);
   })()`, context);
   assert.deepEqual(plain(effectNoticeResults), [[0,0],[0,0],[1,1],[0,0],[0,1],[0,0],[0,0],[0,0],[1,0],[0,1]]);
+  const mjolnirNotices = vm.runInContext(`(() => {
+    const previous = effectNotices[0];
+    effectNotices[0] = null;
+    const row = (direction, card, index) => ({
+      id:'mjolnir', title:'Mjölnir · discard a card to '+direction,
+      control:button('thorPassive',card,'data-index="'+index+'"')
+    });
+    const ready = row('throw','Discard Double Up!',0);
+    const states = [
+      effectNoticeCounts([ready],0,true),
+      effectNoticeCounts([],0,false),
+      effectNoticeCounts([],0,true),
+      effectNoticeCounts([row('throw','Discard Double Up!',1)],0,false),
+      effectNoticeCounts([row('retrieve','Discard Double Up!',1)],0,false),
+      effectNoticeCounts([row('throw','Discard Tip It!',0)],0,false)
+    ];
+    effectNotices[0] = previous;
+    return states.map(({added,changed})=>[added,changed]);
+  })()`, context);
+  assert.deepEqual(plain(mjolnirNotices), [[0,0],[0,0],[0,0],[0,0],[0,1],[0,1]]);
   const deck = element('deck-content');
   const beforeDeck = savedMatch();
   match.click('open-deck', 0);
@@ -1852,9 +1878,14 @@ function checkMatchInterface() {
     {target:0, status:'timeBomb', bombId:8, label:'Remove Time Bomb 0:01'}, 1)`, context);
   assert.match(removeBombChoice, /src="bomb-01.webp"/);
   assert.match(match.innerHTML, /checks Time Bombs[\s\S]+aria-label="Unrolled dice"/);
+  assert.equal((match.innerHTML.match(/aria-label="Time Bomb token effect"/g)??[]).length,1);
+  assert.equal((arenaMarkup().match(/During Upkeep, roll for each/g)??[]).length,1);
   vm.runInContext('Math.random = () => .37;', context);
   match.click('widowBombRoll', 7);
   assert.match(match.innerHTML, /checks Time Bombs[\s\S]+class="die"><img[^>]+alt="3 /);
+  assert.equal((match.innerHTML.match(/aria-label="Time Bomb token effect"/g)??[]).length,1);
+  assert.match(match.innerHTML, /aria-label="Time Bomb token effect"[\s\S]+src="bomb-02.webp"/);
+  assert.equal((arenaMarkup().match(/During Upkeep, roll for each/g)??[]).length,1);
   assert.doesNotMatch(match.innerHTML, /aria-label="Unrolled dice"|data-action="advance-roll"/);
   assert.deepEqual(savedMatch().widowBombRoll, {id: 7, dice: [3]});
   assert.equal(savedMatch().uiRollRequest, undefined);
@@ -1862,6 +1893,76 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /checks Time Bombs[\s\S]+class="die"><img[^>]+alt="3 /);
   match.click('widowBombResolve');
   assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb 1 · 0:01/);
+
+  const showUiScenario = (heroes,stage,extra = {}) => {
+    const view = Object.assign(start(engine,heroes), {rules:'jan2027',stage},extra);
+    for (const player of view.players) player.hand = [];
+    context.testMatch = view;
+    return view;
+  };
+  const redrawUiScenario = () => vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  let uiScenario = showUiScenario([0,25],'upkeep', {widowBombRoll:{id:7,dice:[5]}});
+  Object.assign(uiScenario.players[0],{timeBomb:1,timeBombTimers:[{id:7,ticks:2}]});
+  uiScenario.players[1].hand = [8];
+  redrawUiScenario();
+  match.click('widowBombResolve');
+  assert.equal(savedMatch().response.january,'dice');
+  assert.match(arenaMarkup(),/Turn 1 · Upkeep · Time Bombs/);
+  assert.match(arenaMarkup(),/Barbarian checks Time Bombs[^]*aria-label="Time Bomb token effect"[^]*alt="5 [^]*data-action="passResponse"/);
+  match.click('passResponse');
+  assert.equal(savedMatch().players[0].timeBombTimers[0].ticks,1);
+
+  uiScenario = showUiScenario([27,0],'premonition', {premonitionTask:{seat:0,kind:'return',drawn:[8,9]}});
+  uiScenario.players[0].hand = [8,9];
+  redrawUiScenario();
+  const placements = [...match.innerHTML.matchAll(/class="premonition-placement">([^]*?)<\/div>/g)];
+  assert.equal(placements.length,2);
+  for (const [,buttons] of placements) assert.match(buttons,/data-status="top"[^>]*>Put on top<\/button><button[^>]*data-status="bottom"[^>]*>Put on bottom<\/button>/);
+  match.click('returnPremonition',8,'data-status="bottom"');
+  assert.equal(savedMatch().players[0].deck[0],8);
+
+  uiScenario = showUiScenario([0,28],'offence');
+  uiScenario.players[0].boundAbilities = [{id:1,key:'Smack'}];
+  uiScenario.players[0].spellbound = 1;
+  redrawUiScenario();
+  assert.match(match.innerHTML,/<span class="spellbound-heading"><strong class="ability-name">Smack<\/strong><span class="spellbound-indicator"[^>]*aria-label="Spellbound"[^>]*><img[^>]*src="spellbound.webp"/);
+  assert.equal((match.innerHTML.match(/src="spellbound.webp"/g)??[]).length,1);
+  assert.doesNotMatch(match.innerHTML,/Spellbound · Smack/);
+
+  uiScenario = showUiScenario([26,0],'cosmicRayRoll', {
+    pending:{name:'Light Torpedo',attack:true,damage:7,type:'undefendable'},
+    cosmicRayRoll:{seat:0,dice:[3,4],resume:'targeting',locked:false}
+  });
+  redrawUiScenario();
+  assert.match(match.innerHTML,/aria-label="Cosmic Ray token effect"[^]*add one chosen value/);
+  assert.equal((arenaMarkup().match(/add one chosen value/g)??[]).length,1);
+  assert.doesNotMatch(match.innerHTML,/Choose one of the two dice to add to your attack/);
+  uiScenario.cosmicRayRoll.locked = true;
+  redrawUiScenario();
+  assert.match(match.innerHTML,/aria-label="Cosmic Ray token effect"[^]*These Ultimate dice cannot be altered/);
+
+  uiScenario = showUiScenario([13,0],'targeting', {pending:{name:'Budō',damage:6,attack:true}});
+  uiScenario.players[0].honor = 2;
+  redrawUiScenario();
+  assert.equal((match.innerHTML.match(/<summary>[^\n]*Honor · add damage/g)??[]).length,1);
+  assert.match(match.innerHTML,/<legend class="effect-amount-legend-hidden">Honor · add damage<\/legend>/);
+  assert.match(match.innerHTML,/data-action="spendHonor"[^>]*data-amount="2"/);
+
+  uiScenario = showUiScenario([0,31],'defenceResponse', {
+    pending:{name:'Smack',attack:true,damage:4,grossDamage:4}, defenceDice:[1,3,5]
+  });
+  uiScenario.players[1].hand = [5,9];
+  redrawUiScenario();
+  assert.doesNotMatch(match.innerHTML,/discard a card to throw|data-action="thorPassive"/);
+  uiScenario.response = {seat:1,action:{type:'resolveDefence'},january:'defence'};
+  redrawUiScenario();
+  assert.equal((match.innerHTML.match(/data-action="thorPassive"/g)??[]).length,2);
+  assert.match(match.innerHTML,/data-action="thorPassive"[^]*Discard Triple Up![^]*data-action="inspect-card"/);
+  assert.match(match.innerHTML,/data-action="thorPassive"[^]*Discard Getting Paid![^]*data-action="inspect-card"/);
+  match.click('thorPassive',1);
+  assert.deepEqual(savedMatch().players[1].hand,[5]);
+  assert.equal(savedMatch().players[1].discard.at(-1),9);
+  assert.equal(savedMatch().players[1].mjolnirSeat,0);
 
   const inlineEffects = [
     {heroes:[0,28], stage:'upkeep', prepare(view) {
@@ -1892,11 +1993,17 @@ function checkMatchInterface() {
     context.testMatch=plain(view);
     vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .37; render();',context);
     if(roll==='rollNevermore')assert.match(match.innerHTML,/aria-label="Nevermore Die Roll effects"/);
+    if(roll==='rollTrickBag'){
+      assert.equal((match.innerHTML.match(/aria-label="Bag of Tricks token effect"/g)??[]).length,1);
+      assert.equal((arenaMarkup().match(/On 1, lose 1 CP/g)??[]).length,1);
+      assert.doesNotMatch(match.innerHTML,/On 1 lose 1 CP/);
+    }
     assert.match(match.innerHTML,/aria-label="Unrolled dice"/,roll);
     match.click(roll,index);
     assert.match(match.innerHTML,/class="die"><img[^>]+alt="3 /,roll);
     assert.match(match.innerHTML,new RegExp(`data-action="${resolve}"`),roll);
     assert.doesNotMatch(match.innerHTML,/data-action="advance-roll"|aria-label="Unrolled dice"/,roll);
+    if(roll==='rollTrickBag')assert.equal((arenaMarkup().match(/On 1, lose 1 CP/g)??[]).length,1);
     if(roll==='rollNevermore'){
       assert.match(match.innerHTML,/class="nevermore-outcomes"><li>That opponent gains Hex\.<\/li>[\s\S]*<li>Reduce Nevermore’s dial to 0\. Then return Nevermore to the Raveness\.<\/li><\/ol>/);
       assert.equal((match.innerHTML.match(/class="nevermore-outcomes">((?:<li>[^<]+<\/li>)+)/)?.[1].match(/<li>/g)??[]).length,6);
