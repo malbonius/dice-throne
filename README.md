@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.68
+# Dice Throne Offline — Playtest 0.53.69
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.68
+## Latest update — 0.53.69
 
-In January 2027 matches, additional Attack Modifiers are available before targeting, including Reload, Grim Pursuit and Shock Bot. Budō grants Honor before targeting. Sneak Attack and Gambit’s Heart Ace give the opponent a chance to change the die. Warrior of Wakanda! and Surprise Bite! close when the defender rolls or declines defence. Apply this patch over 0.53.67.
+Available Effects shows one heading per quantity picker. Premonition’s deck placement buttons sit side by side, and Spellbound marks the affected ability. Time Bomb keeps its dice and token reference on the same screen, including during a dice response. Bag of Tricks and Cosmic Ray each show their roll instructions once. Mjölnir’s discard options only appear when the action is legal, and the badge waits for an actual change to those options. Apply this patch over 0.53.68.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.68 | Moved more Attack Modifiers before targeting, restored Sneak Attack and Heart Ace dice responses, and fixed two defence cut-offs. |
 | 0.53.67 | Added ordering choices for simultaneous Upkeep and end-of-turn effects and for post-damage removal rolls. |
 | 0.53.66 | Moved the audited self-effects and Attack Modifiers before targeting, and corrected Elude!, Devise and Sun Marked. |
 | 0.53.65 | Moved Walk the Plank’s target effects and enabled both uses of transferred Grim Pursuit. |

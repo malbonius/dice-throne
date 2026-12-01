@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.68 (January 2027 Roll Phase timing). This patch builds on game 0.53.67.
+Current version is Playtest 0.53.69 (match interface fixes). This patch builds on game 0.53.68.
+
+## Match interface fixes — Playtest 0.53.69
+
+Quantity pickers with their own disclosure use its visible heading and keep a visually hidden fieldset legend for assistive technology. This covers Honor and other uses of the same control, including Ocean, Premonition and a single Chi picker. The two Chi pickers retain their separate labels when both are available.
+
+Premonition shows each drawn card with its View button and a row of two deck placement buttons. Spellbound uses the existing ability key to mark the matching ability and its variants in the Offensive Roll Phase list. Time Bomb shows its effect and empty die tray before rolling and keeps the panel during any dice response. Bag of Tricks and Cosmic Ray display the roll explanation beside the token icon.
+
+Thor’s passive shares its action legality check with Available Effects. The panel retains the last acknowledged Mjölnir options across response windows and updates its badge when the pile of eligible discards or the direction of the move changes.
 
 ## January 2027 Roll Phase timing — Playtest 0.53.68
 
