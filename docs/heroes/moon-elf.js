@@ -38,14 +38,13 @@ const moonElf = (() => {
     cards,
     effects,
 
-    resolveCardRoll({id, opponent, counts, hit, s, updateDamage, grantAttackStatus}) {
+    resolveCardRoll({id, opponent, counts, hit, s, grantAttackStatus}) {
       if(id===31){
-       hit.grossDamage+=counts.Arrow??0;
-       updateDamage(hit);
+       addAttackDamage(hit, counts.Arrow??0);
        grantAttackStatus(s,opponent,'entangle');
       }
       if(id===30){
-       if(counts.Arrow){hit.grossDamage+=2;updateDamage(hit);}
+       if(counts.Arrow)addAttackDamage(hit,2);
        else grantAttackStatus(s,opponent,counts.Foot?'entangle':'blind');
       }
     },

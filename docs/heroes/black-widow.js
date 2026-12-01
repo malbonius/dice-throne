@@ -86,7 +86,10 @@ const blackWidow=(()=>{
     effects:{widowVengeance(p,c,{attacker,grantStatus}){p.damage+=c.Batons??0;if(c.Espionage)p.timeBomb=true;if(c.Widow>=2)grantStatus(attacker,'covertOps');}},
     cardChoices(card,{s,seat,one}){
       const hit=s.pending;
-      if(card===29)return s.widowAgility?.seat===seat&&[5,6].includes(s.widowAgility.dice[0])?one:[];
+      if(card===29){
+        const phase=s.sideDamage?{...s,stage:s.sideDamage.resume}:s;
+        return s.widowAgility?.seat===seat&&rollPhase(phase)&&[5,6].includes(s.widowAgility.dice[0])?one:[];
+      }
       if(card===30)return seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
       if(card===31)return incoming(s,seat)&&hit?.attack&&seat!==s.active&&!hit.ultimate?one:[];
       return one;

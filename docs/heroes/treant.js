@@ -43,7 +43,7 @@ const treant = (() => {
     cards,
     effects,
 
-    resolveCardRoll({id, p, opponent, counts, hit, s, seat, updateDamage, grantStatus, grantAttackStatus, queueGrowth, startSideDamage}) {
+    resolveCardRoll({id, p, opponent, counts, hit, s, seat, grantStatus, grantAttackStatus, queueGrowth, startSideDamage}) {
       if(id===29){
        if(counts.Leaf)grantStatus(p,'wellspring');
        const damage=Number(!!counts.Branch);
@@ -52,8 +52,7 @@ const treant = (() => {
       }
       if(id===31){
        const damage=counts.Branch??0;
-       hit.grossDamage+=damage;
-       updateDamage(hit);
+       addAttackDamage(hit, damage);
        if(damage>=3)grantAttackStatus(s,opponent,'barbed');
       }
     },

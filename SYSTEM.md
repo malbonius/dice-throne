@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.65 (Walk the Plank and Grim Pursuit). This patch builds on game 0.53.64.
+Current version is Playtest 0.53.66 (Offensive timing and hero rulings). This patch builds on game 0.53.65.
+
+## Offensive timing and hero rulings — Playtest 0.53.66
+
+The shared activation path applies self-effects such as Covered Shot’s Evasive, Combo Strike’s Chi and Holy Attack’s healing before targeting. Effects that require a specific recipient still apply to that recipient. Existing saves paused at targeting resolve any outstanding self-effects once.
+
+Get Some!, Volley!, Red Hot!, Throwing Stars! and Stomp! are playable when the Attack is established, before applying target effects. Take That! and Huzzah! use the same eligibility check. The cards add damage to the pending Attack, while their target-dependent statuses wait for the target step. Dryad can prevent a queued negative status.
+
+Elude! follows its printed Roll Phase timing and the clarification that its Agility die must still be open. Devise and Devise II award CP if the qualifying result can be made without the Manifest slot. This implements the board’s wording when several dice sets qualify. Sun Marked heals during a qualifying Attack under Parlay, following the general Parlay ruling that the Attack still takes place. These changes apply in both profiles.
 
 ## Walk the Plank and Grim Pursuit — Playtest 0.53.65
 

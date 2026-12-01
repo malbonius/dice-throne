@@ -54,8 +54,7 @@ const ninja = (() => {
 
     resolveCardRoll({id, p, counts, hit, updateDamage, grantStatus}) {
       if(id===28){
-       hit.grossDamage+=counts.Shuriken??0;
-       updateDamage(hit);
+       addAttackDamage(hit, counts.Shuriken??0);
       }
       if(id===32){
        if(counts.Mask)grantStatus(p,'smoke');

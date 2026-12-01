@@ -34,6 +34,15 @@ function updateDamage(hit) {
   hit.damage = attackFullyAvoided(hit) ? 0 : damageAfterPrevention(damageSubtotal(hit), {halves});
 }
 
+function addAttackDamage(hit, amount) {
+  if (hit.grossDamage === undefined) {
+    hit.damage += amount;
+  } else {
+    hit.grossDamage += amount;
+    updateDamage(hit);
+  }
+}
+
 function shadowAvoids(state) {
   return !!state.players[1 - state.active].shadows && !state.pending?.ultimate;
 }

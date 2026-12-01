@@ -55,7 +55,16 @@ const psylocke=(()=>{
  }
  function forcedChoices(s,seat){return seat!==s.active&&!s.pending?.forcedUsed?(s.pending?.paralyzePrevented??[]).map(key=>({key,label:`Gain 1 ${statusLabel(key)} prevented by Paralyze`})):[];}
  function damage(s,n){const h=s.pending;if(h.grossDamage===undefined){h.damage+=n;h.psyModifiers=(h.psyModifiers??0)+n;}else {h.grossDamage+=n;updateDamage(h);}}
- function ability(s){const h=s.pending;if(!h.psy||h.psyPrepared)return false;h.psyPrepared=true;const p=s.players[s.active],i=h.psy;if(i.devise&&!i.swapped)gainCP(p,1);if(i.agility)grantStatus(p,'agility',i.agility);if(i.infiltration)grantStatus(p,'infiltration',i.infiltration);if(!i.agility&&!i.infiltration&&!i.devise)return false;s.stage='psyAbility';return true;}
+ function usedManifestForDevise(s) {
+  const seat=s.active, p=s.players[seat];
+  if(!p.manifestSwapped)return false;
+  if(!Number.isInteger(p.manifestIndex))return true;
+  const dice=effectiveDice(s.dice,p);
+  const symbols=scarletWitch.symbols(s,seat,dice).filter((_,index)=>index!==p.manifestIndex);
+  const devise=abilitiesFor(s,seat).find(ability=>ability.devise);
+  return !qualifies(devise,symbols,id);
+ }
+ function ability(s){const h=s.pending;if(!h.psy||h.psyPrepared)return false;h.psyPrepared=true;const p=s.players[s.active],i=h.psy;if(i.devise&&!usedManifestForDevise(s))gainCP(p,1);if(i.agility)grantStatus(p,'agility',i.agility);if(i.infiltration)grantStatus(p,'infiltration',i.infiltration);if(!i.agility&&!i.infiltration&&!i.devise)return false;s.stage='psyAbility';return true;}
  return {
   leafletPositives: {agility: true, infiltration: true},
   id,board,upgrades,cards,promoId:33,enter,leave,setState,withAbility,withoutAbility,useAbility,suppressed,tag,block,blockDirect,flush,pendingPositives,pauseEnd,initialRoll,start,swaps,canBoost,infiltrationChoices,forcedChoices,ability,

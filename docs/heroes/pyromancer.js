@@ -41,9 +41,9 @@ const pyromancer = (() => {
     effects,
     effectDiceCount: {pyroblast: 1},
 
-    resolveCardRoll({id, p, opponent, counts, hit, s, updateDamage, grantStatus, grantAttackStatus}) {
+    resolveCardRoll({id, p, opponent, counts, hit, s, grantStatus, grantAttackStatus}) {
       if(id===32){
-       hit.grossDamage+=3*(counts.Flame??0);updateDamage(hit);
+       addAttackDamage(hit,3*(counts.Flame??0));
        if(counts.Blaze)grantAttackStatus(s,opponent,'burn');
        if(counts.Soul)grantStatus(p,'fireMastery',2*counts.Soul);
        if(counts.Meteor)grantAttackStatus(s,opponent,'knockdown');
@@ -54,10 +54,10 @@ const pyromancer = (() => {
       p.fireMastery=statusCap(p,'fireMastery');
     },
 
-    applyCard({id, s, p, choice, grantStatus, statusCap, updateDamage}) {
+    applyCard({id, s, p, choice, grantStatus, statusCap}) {
       if(id===29){p.cp-=Math.min(p.cp,choice.spend);grantStatus(p,'fireMastery',1+choice.spend);return true;}
       if(id===30){p.masteryCap=statusCap(p,'fireMastery')+1;grantStatus(p,'fireMastery',2);return true;}
-      if(id===31){s.pending.grossDamage+=p.fireMastery??0;updateDamage(s.pending);return true;}
+      if(id===31){addAttackDamage(s.pending,p.fireMastery??0);return true;}
     },
 
     cardRollSize(id) {

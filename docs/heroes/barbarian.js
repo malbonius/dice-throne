@@ -62,10 +62,9 @@ const barbarian = (() => {
       return 0;
     },
 
-    resolveCardRoll({id, p, opponent, counts, hit, s, bounded, updateDamage, grantAttackStatus}) {
+    resolveCardRoll({id, p, opponent, counts, hit, s, bounded, grantAttackStatus}) {
       if (id === getSomeId) {
-        hit.grossDamage += counts.Sword ?? 0;
-        updateDamage(hit);
+        addAttackDamage(hit, counts.Sword ?? 0);
         grantAttackStatus(s, opponent, 'concussion');
       }
       if (id === feelinGoodId) p.hp = bounded(p.hp + 1 + 2 * (counts.Life ?? 0), 60);

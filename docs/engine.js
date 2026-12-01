@@ -324,6 +324,13 @@ function canPlayFromHand(state, seat) {
   return [0,1].includes(seat) && (!state.response || state.response.seat === seat);
 }
 
+function canPlayOffensiveModifier(state, seat) {
+ const hit=state.pending;
+ return seat===state.active&&hit&&!hit.pure&&!hit.evaded&&
+   (hit.attack??((hit.grossDamage??hit.damage)>0&&!hit.nonAttack))&&
+   ['targeting','defence','defenceResponse','damage','locked'].includes(state.stage);
+}
+
 function cardChoices(s,seat,id) {
  if(january2027(s)){
   if(s.stage==='defenceException')return [];
@@ -417,16 +424,16 @@ function cardChoices(s,seat,id) {
  if(hero===barbarian.id&&id===barbarian.headBashId)return barbarian.canPlayHeadBash(s,seat)?one:[];
  const attackModifier=hero===barbarian.id?id===barbarian.attackModifierId:
   (id===31&&hero<3)||(id===30&&hero===1)||(id===32&&hero===2);
- if(attackModifier&&(s.pending?.pure||!(seat===s.active&&(s.pending?.attack??((s.pending?.grossDamage??s.pending?.damage)>0))&&!s.pending.evaded&&['damage','defence','defenceResponse','locked'].includes(s.stage))))return [];
+ if(attackModifier&&!canPlayOffensiveModifier(s,seat))return [];
  if(hero===3&&id===31&&p.shadows)return [];
  if(hero===3&&id===28&&s.players[1-seat].poison>=3)return [];
  if(hero===7){
   if(id===27)return spiritDiscards(p,3).map(spirits=>({label:discardLabel(spirits),spirits}));
-  if(id===31)return seat===s.active&&s.pending?.attack&&!s.pending.pure&&!s.pending.evaded&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+  if(id===31)return canPlayOffensiveModifier(s,seat)?one:[];
   if(id===32)return heroes;
  }
  if(hero===6){
-  if(id===28)return seat===s.active&&s.pending?.attack&&!s.pending.pure&&!s.pending.evaded&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+  if(id===28)return canPlayOffensiveModifier(s,seat)?one:[];
   if(id===30)return heroes.flatMap(({label,target})=>p.hand.filter(other=>other!==id)
     .map(discard=>({label:`Give Smoke Bomb to ${label} · discard ${seatCard(s,seat,discard).name}`,target,discard})));
  }
@@ -573,7 +580,7 @@ function tokenChoices(s,seat) {
  options.dryad=canSpendSpirit(p,'dryad')&&active&&hit&&!hit.pure&&!hit.evaded&&
    (hit.attack??(hit.abilityDamage>0))&&['targeting','spiritPayment','overgrowthWells','defence','defenceResponse','damage','locked'].includes(s.stage);
  if(canSpendSpirit(p,'dryad')&&!active&&s.stage==='dryadResponse')
-  options.dryadPrevent=negativeStatuses.filter(key=>key!=='hex'&&hit[key]&&!hit.dryadBlocked?.includes(key));
+  options.dryadPrevent=negativeStatuses.filter(key=>key!=='hex'&&(hit[key]||hit.cardStatuses?.[key])&&!hit.dryadBlocked?.includes(key));
  options.flight=flightMode(s,seat);
  if(p.cleanse&&!thor.isolated(s))options.cleanse=statusKeys.filter(key=>key!=='covertOps'&&key!=='cleanse'&&p[key]);
  if(thor.isolated(s)){options.sapling=false;options.saplingDraw=false;}
@@ -784,6 +791,11 @@ const isSelling=s=>s.cards&&!s.deadpoolTask&&!s.deadpoolRps&&!s.deadpoolDonutRol
 function grantAttackStatus(s,defender,key,amount=1){
  if(psylocke.block(s,defender,key,amount))return;
  const p=s.pending;
+ if(s.stage==='targeting'&&p.grossDamage===undefined){
+  const statuses=p.cardStatuses??={};
+  statuses[key]=(statuses[key]??0)+amount;
+  return;
+ }
  if(['defence','defenceResponse'].includes(s.stage) && !p.incomingStatus.includes(key)){
   p.incomingStatus.push(key);
   p.priorStatus[key]=defender[key]||0;
@@ -2045,8 +2057,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(psylocke.suppressed(state)){for(const key of negativeStatuses)if(!(key==='phoenixBurn'&&state.pending.phoenixBurnPassive))state.pending[key]=false;state.pending.stun=false;}
     const p = state.pending;
     if(p.stun)p.rollLock='stun';
-    if(!p.dryadChecked&&!p.ultimate&&!p.stun&&(!psylocke.suppressed(state)||p.phoenixBurnPassive)&&canSpendSpirit(defender,'dryad')&&
-       (p.damage>0||p.masteryDamage*(attacker.fireMastery??0)>0||p.cyclops&&p.focusFire||p.gambit&&p.disruption||p.iceman&&p.diceCube)&&negativeStatuses.some(key=>key!=='hex'&&p[key])){
+    if(!p.dryadChecked&&!p.ultimate&&!p.stun&&canSpendSpirit(defender,'dryad')&&
+       (p.damage>0||p.masteryDamage*(attacker.fireMastery??0)>0||p.cyclops&&p.focusFire||p.gambit&&p.disruption||p.iceman&&p.diceCube)&&
+       negativeStatuses.some(key=>key!=='hex'&&(p[key]||p.cardStatuses?.[key]))){
       state.stage='dryadResponse';
       return;
     }
@@ -2061,24 +2074,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       return;
     }
     if(cursedPirate.resolvePlankTarget(state))return;
-    for(const key of p.paladinGain??[])grantStatus(attacker,key);
-    if (p.evasive) grantStatus(state.players[p.grantSeat??state.active],'evasive',p.evasive);
-    if(p.chiGain)grantStatus(attacker,'chi',p.chiGain);
-    if(january2027(state)&&p.afterChi){
-      if(p.afterChiCap)attacker.chiCap=statusCap(attacker,'chi')+p.afterChiCap;
-      grantStatus(attacker,'chi',p.afterChi);
-      delete p.afterChi;
-      delete p.afterChiCap;
-      if(p.afterEvasive){grantStatus(attacker,'evasive',p.afterEvasive);delete p.afterEvasive;}
-    }
-    if(january2027(state)&&p.paladinAfter?.includes('accuracy')){
-      for(const key of p.paladinAfter??[])grantStatus(attacker,key);
-      delete p.paladinAfter;
-    }
-    if(p.cleanseGain)grantStatus(state.players[p.seraphTarget??state.active],'cleanse',p.cleanseGain);
-    if(p.flightGain)grantStatus(state.players[p.seraphTarget??state.active],'flight',p.flightGain);
-    if(p.holyGain)grantStatus(attacker,'holyPresence',p.holyGain);
-    if(p.blessing)grantStatus(attacker,'blessing');
+    resolveOffensiveSelfEffects(p);
+    if(p.evasive)grantStatus(state.players[p.grantSeat],'evasive',p.evasive);
+    if(p.cleanseGain)grantStatus(state.players[p.seraphTarget],'cleanse',p.cleanseGain);
+    if(p.flightGain)grantStatus(state.players[p.seraphTarget],'flight',p.flightGain);
     gainMastery(p);
     if(p.masteryDamage)p.damage+=p.masteryDamage*(attacker.fireMastery??0);
     p.abilityDamage??=p.damage-(p.cyclopsModifiers??0)-(p.gambitModifiers??0)-(p.icemanModifiers??0)-(p.jeanModifiers??0)-(p.psyModifiers??0)-(p.rogueModifiers??0)-(p.stormModifiers??0)-(p.wolverineModifiers??0)-(p.alchemistModifiers??0)-(p.krampusModifiers??0)-(p.mysticModifiers??0)-(p.santaModifiers??0)-(p.deadpoolModifiers??0);
@@ -2091,7 +2090,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       p.damage+=p.kineticBonus;
     }
     if(psylocke.suppressed(state))for(const key of negativeStatuses)if(!(key==='phoenixBurn'&&p.phoenixBurnPassive))p[key]=false;
-    p.incomingStatus=negativeStatuses.filter(k=>p[k]&&!p.dryadBlocked?.includes(k));
+    p.incomingStatus=negativeStatuses.filter(k=>(p[k]||p.cardStatuses?.[k])&&!p.dryadBlocked?.includes(k));
     p.priorStatus=Object.fromEntries(p.incomingStatus.map(k=>[k,defender[k]||0]));
     if(p.krampusCoalApplied)p.priorStatus.coal=p.krampusCoalPrior;
     if(p.krampusCoalApplied&&p.dryadBlocked?.includes('coal'))defender.coal=Math.min(defender.coal??0,p.krampusCoalPrior??0);
@@ -2102,6 +2101,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.timeBomb)p.priorBombIds=(defender.timeBombTimers??[]).map(b=>b.id);
     if(p.jawsTargeted&&p.incomingStatus.includes('prey'))p.priorStatus.prey=p.jawsPrior;
     for(const k of p.incomingStatus){
+      if(p.cardStatuses?.[k])psylocke.withoutAbility(state,()=>grantStatus(defender,k,p.cardStatuses[k]));
+      if(!p[k])continue;
       if(k==='prey'&&p.jawsTargeted)continue;
       if(k==='prey'&&p.damage>0&&!p.pure&&!attacker.parlay&&defender.prey+p.prey>2)
         p.preyOverflow=p.prey;
@@ -2114,6 +2115,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       else if(k==='phoenixBurn'&&p.phoenixBurnPassive)psylocke.withoutAbility(state,()=>grantStatus(defender,k));
       else grantStatus(defender,k,k==='delayedPoison'||k==='nanite'||k==='bleed'||k==='shame'||k==='prey'||k==='wound'||k==='focusFire'||k==='diceCube'||k==='influence'?p[k]:1);
     }
+    delete p.cardStatuses;
     if(p.advanceBombs==='after')blackWidow.advanceAll(state);
     if(p.pirateInflict)cursedPirate.inflictCoins(state,state.active,p.pirateInflict);
     if(p.artSynth)grantStatus(attacker,'synth',p.artSynth);
@@ -2159,11 +2161,6 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       p.grossDamage=p.damage;
       if(p.prevention||p.decrepReduction||p.witherReduction||p.blindingHalf||p.shameReduction)updateDamage(p);
     }
-    if (p.heal) {
-      const health = attacker.hp;
-      attacker.hp = bounded(attacker.hp + p.heal,60);
-      add(`${names[state.active]} heals ${attacker.hp-health}.`);
-    }
     const guardBeforeWebbed=january2027(state)&&p.attack&&!p.ultimate&&!p.pure&&!p.undefendable&&!p.parlayBlocked&&attacker.guardBreak;
     if(!guardBeforeWebbed)spiderMan.convert(state);
     p.shadowSkippedDefence=shadowAvoids(state)&&p.attack&&!p.undefendable&&!p.pure&&!p.stun;
@@ -2196,12 +2193,48 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       p.freeResume=state.stage;
       state.stage='artFreeBots';
     }
-    if(p.attack&&!p.pure&&!p.parlayBlocked&&defender.sunMarked){
+    if(p.attack&&!p.pure&&defender.sunMarked){
       p.sunMarkedResume=state.stage;
       state.stage='sunMarked';
     }
   }
+  function resolveOffensiveSelfEffects(p) {
+    for(const key of p.paladinGain??[])grantStatus(attacker,key);
+    delete p.paladinGain;
+    if(p.evasive&&(p.grantSeat??state.active)===state.active){
+      grantStatus(attacker,'evasive',p.evasive);
+      p.evasive=0;
+    }
+    if(p.chiGain){
+      grantStatus(attacker,'chi',p.chiGain);
+      p.chiGain=0;
+    }
+    if(january2027(state)&&p.afterChi){
+      if(p.afterChiCap)attacker.chiCap=statusCap(attacker,'chi')+p.afterChiCap;
+      grantStatus(attacker,'chi',p.afterChi);
+      delete p.afterChi;
+      delete p.afterChiCap;
+      if(p.afterEvasive){grantStatus(attacker,'evasive',p.afterEvasive);delete p.afterEvasive;}
+    }
+    if(january2027(state)&&p.paladinAfter?.includes('accuracy')){
+      for(const key of p.paladinAfter)grantStatus(attacker,key);
+      delete p.paladinAfter;
+    }
+    if((p.seraphTarget??state.active)===state.active){
+      if(p.cleanseGain){grantStatus(attacker,'cleanse',p.cleanseGain);p.cleanseGain=0;}
+      if(p.flightGain){grantStatus(attacker,'flight',p.flightGain);p.flightGain=0;}
+    }
+    if(p.holyGain){grantStatus(attacker,'holyPresence',p.holyGain);p.holyGain=0;}
+    if(p.blessing){grantStatus(attacker,'blessing');p.blessing=false;}
+    if(p.heal){
+      const health=attacker.hp;
+      attacker.hp=bounded(health+p.heal,60);
+      p.heal=0;
+      add(`${names[state.active]} heals ${attacker.hp-health}.`);
+    }
+  }
   function enterTargeting(p) {
+    resolveOffensiveSelfEffects(p);
     gainMastery(p);
     state.stage='targeting';
   }
@@ -2238,6 +2271,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.overgrowth){state.stage='overgrowthWells';return;}
     if(p.smoke)grantStatus(state.players[p.ninjaSeat??state.active],'smoke');
     p.smoke=false;
+    resolveOffensiveSelfEffects(p);
     if(p.monkRewards){
       state.monkChoice={seat:state.active,left:p.monkRewards,afterDefence:false};
       p.monkRewards=0;
@@ -3485,7 +3519,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(heroId(state,state.active)===wolverine.id)state.pending.wolverine={heal:ability.clawHeal?(matching>=3?(ability.clawHealUp?(matching>=4?4:3):2):0):ability.wHeal,draw:ability.wDraw,drawAfter:ability.wDrawAfter,rage:ability.rage,alpha:ability.alpha,remove:ability.removeSelf,choice:ability.barrageChoice,severeChoice:ability.severeChoice};
       if(heroId(state,state.active)===storm.id){const key=storm.slots.includes(ability.upgradeSlot??ability.name)?ability.upgradeSlot??ability.name:undefined;const wasCharged=!!attacker.lightningCharges?.[key];state.pending.storm={key,charge:ability.charge,wasCharged,eligible:wasCharged&&attacker.stormChargeUsed?.[key]!==state.turn,lightning:ability.lightning,tornado:ability.tornado,windShear:ability.windShear,maelstrom:ability.maelstrom};}
       if(heroId(state,state.active)===rogue.id){state.pending.rogue={skyward:ability.skyward,ionic:ability.ionic,ionic2:ability.ionic2,brawl:ability.brawl,cp:ability.brawlUp||matching>=3};state.pending.influence=(ability.influence??0)+Number(!!ability.brawlUp&&matching>=3);}
-      if(heroId(state,state.active)===psylocke.id){state.pending.psy={agility:ability.agility,infiltration:ability.infiltration,devise:ability.devise,swapped:!!attacker.manifestSwapped};state.pending.paralyze=ability.paralyze;}
+      if(heroId(state,state.active)===psylocke.id){state.pending.psy={agility:ability.agility,infiltration:ability.infiltration,devise:ability.devise};state.pending.paralyze=ability.paralyze;}
       if(heroId(state,state.active)===jeanGrey.id){state.pending.jean={dark:!!attacker.darkPhoenix,triple:matching>=3,acuity:ability.acuity,flame:ability.flame,field:ability.field,fieldLast:ability.fieldLast,occlusion:ability.occlusion,acuityFirst:ability.acuityFirst,essence:ability.essence};if(ability.astralCombat&&attacker.darkPhoenix)state.pending.undefendable=true;}
       if(heroId(state,state.active)===iceman.id){state.pending.iceman={store:(ability.store??0)+Number(matching>=ability.storeMatch),shards:ability.shards,cp:ability.iceCP,glide:ability.iceGlide,chill:ability.chill,transferBefore:ability.transferBefore,transferAfter:ability.transferAfter,path:iceman.paths[ability.name],shardSnapshot:attacker.iceShard??0};state.pending.diceCube=ability.cubes;}
       delete state.iceGlideTarget;

@@ -955,3 +955,158 @@ test('Headless Horseman still adds damage for each Horseshoe rolled by Grim Purs
   state = step(state, 'resolveGrimRoll');
   assert.equal(state.pending.damage, 8);
 });
+
+test('Covered Shot, Holy Attack and Combo Strike apply their self-effects before targeting', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = announce(begin([1, 0], rules), 'Covered Shot', [1, 2, 4, 4, 5]);
+    state = step(state, 'accept');
+    assert.equal(state.stage, 'targeting');
+    assert.equal(state.players[0].evasive, 1);
+    state = step(plain(state), 'resolveTarget');
+    assert.equal(state.players[0].evasive, 1);
+
+    state = announce(begin([5, 0], rules), 'Holy Attack', [1, 2, 3, 4, 6]);
+    state.players[0].hp = 45;
+    state = step(state, 'accept');
+    assert.equal(state.stage, 'targeting');
+    assert.equal(state.players[0].hp, 46);
+    state = step(plain(state), 'resolveTarget');
+    assert.equal(state.players[0].hp, 46);
+    assert.equal(state.pending.damage, 6);
+
+    state = announce(begin([4, 0], rules), 'Combo Strike', [1, 1, 2, 3, 6]);
+    state = step(state, 'accept');
+    assert.equal(state.players[0].chi??0, 0);
+    state = step(step(state, 'rollEffect', {}, [4]), 'resolveEffect');
+    assert.equal(state.stage, 'targeting');
+    assert.equal(state.players[0].chi, 2);
+    state = step(plain(state), 'resolveTarget');
+    assert.equal(state.players[0].chi, 2);
+  }
+});
+
+test('a failed ability awards no early self-effects and a chosen recipient still gets Evasive', () => {
+  let state = announce(begin([1, 0]), 'Covered Shot', [1, 2, 4, 4, 5]);
+  state.players[0].blind = true;
+  state = step(step(state, 'accept', {}, [1]), 'resolveBlind');
+  assert.equal(state.players[0].evasive, 0);
+
+  state = begin([1, 0]);
+  state.players[0].upgrades['Covered Shot'] = 22;
+  state = step(announce(state, 'Evasive Action', [1, 2, 4, 4, 5]), 'accept');
+  assert.equal(state.stage, 'choice');
+  state = step(state, 'chooseEffect', {target: 1});
+  assert.equal(state.players[0].evasive, 0);
+  assert.equal(state.players[1].evasive, 1);
+});
+
+test('the audited Attack Modifiers can be played before targeting in either rules profile', () => {
+  const cases = [
+    {hero: 0, name: 'Smack', faces: [1, 1, 2, 4, 5], card: 31, cardDice: [1, 4, 4, 5, 6], damage: 5, status: 'concussion'},
+    {hero: 1, name: 'Covered Shot', faces: [1, 2, 4, 4, 5], card: 30, cardDice: [4], damage: 7, status: 'entangle'},
+    {hero: 2, name: 'Fireball', faces: [1, 2, 3, 4, 6], card: 31, damage: 5},
+    {hero: 6, name: 'Slash', faces: [1, 1, 2, 3, 5], card: 28, cardDice: [4, 5, 6], damage: 8},
+    {hero: 7, name: 'Vengeful Vines', faces: [1, 2, 3, 4, 6], card: 31, cardDice: [1, 2, 3, 4, 5], damage: 10, status: 'barbed'}
+  ];
+  for (const rules of ['jan2027', 'classic']) {
+    for (const {hero, name, faces, card, cardDice, damage, status} of cases) {
+      let state = begin([hero, 0], rules);
+      if (state.stage==='upkeep') {
+        state = step(state, 'resolveUpkeep');
+        if (state.growth) state = step(state, 'growSpirit', {status: 'seedling'});
+      }
+      state = announce(state, name, faces);
+      state.players[0].hand = [card];
+      assert.equal(cardChoices(state, 0, card).length, 0);
+      state = step(state, 'accept');
+      assert.equal(state.stage, 'targeting');
+      assert.equal(cardChoices(state, 0, card).length, 1, name);
+      state = step(state, 'playCard', {seat: 0, id: card, choice: 0}, cardDice);
+      if (cardDice) {
+        assert.ok(state.cardRoll);
+        state = step(state, 'finishCardRoll');
+      }
+      if (status&&name!=='Vengeful Vines') assert.ok(!state.players[1][status]);
+      state = step(plain(state), 'resolveTarget');
+      assert.equal(state.pending.damage, damage, name);
+      if (status) assert.ok(state.players[1][status], name);
+      assert.deepEqual([...state.players[0].discard], [card]);
+    }
+  }
+});
+
+test('Dryad can prevent a queued Attack Modifier status through Paralyze', () => {
+  let state = announce(begin([0, 7]), 'Smack', [1, 1, 2, 4, 5]);
+  Object.assign(state.players[0], {paralyze: true, hand: [31]});
+  state.players[1].dryad = 1;
+  state = step(state, 'accept');
+  state = step(state, 'playCard', {seat: 0, id: 31, choice: 0}, [1, 4, 4, 5, 6]);
+  state = step(state, 'finishCardRoll');
+  assert.equal(state.players[1].concussion, false);
+  state = step(state, 'resolveTarget');
+  assert.equal(state.stage, 'dryadResponse');
+  state = step(state, 'dryadPrevent', {status: 'concussion'});
+  state = step(state, 'acceptStatuses');
+  assert.equal(state.players[1].concussion, false);
+  assert.equal(state.pending.damage, 5);
+});
+
+test('Sun Marked heals under Parlay without restoring blocked attack damage', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = step(begin([23, 0], rules), 'resolveUpkeep');
+    Object.assign(state.players[0], {hp: 40, parlay: true});
+    state = step(announce(state, 'Radiant Energy', [1, 2, 3, 6, 6]), 'accept');
+    state = step(state, 'resolveTarget');
+    assert.equal(state.stage, 'sunMarked');
+    assert.equal(state.pending.attack, true);
+    assert.equal(state.pending.damage, 0);
+    state = step(state, 'resolveSunMarked');
+    assert.equal(state.players[0].hp, 42);
+    assert.equal(state.players[1].hp, 50);
+    assert.ok(state.players[1].sunMarked);
+  }
+});
+
+test('Elude is playable on an open Agility roll during the Roll Phase but not during Upkeep', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = begin([25, 0], rules);
+    state.stage = 'upkeep';
+    Object.assign(state.players[0], {agility: 1, burn: true, hand: [29]});
+    state = step(state, 'spendAgility', {}, [5]);
+    assert.ok(state.widowAgility);
+    assert.equal(cardChoices(state, 0, 29).length, 0);
+    assert.equal(step(state, 'playCard', {seat: 0, id: 29, choice: 0}), state);
+
+    state = announce(begin([0, 25], rules), 'Smack', [1, 1, 2, 4, 5]);
+    state = step(step(step(state, 'accept'), 'resolveTarget'), 'skipDefence');
+    Object.assign(state.players[1], {agility: 1, hand: [29]});
+    if (rules==='jan2027') state = step(state, 'settle');
+    state = step(state, 'spendAgility', {}, [5]);
+    if (rules==='jan2027') state = step(state, 'resolveAgility');
+    assert.equal(cardChoices(state, 1, 29).length, 1);
+    state = play(state, 1, 29);
+    state = step(state, 'resolveAgility');
+    assert.equal(state.pending.damage, 0);
+    assert.equal(cardChoices(state, 1, 29).length, 0);
+  }
+});
+
+test('Devise checks whether its qualifying dice need the Manifest slot', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    for (const [faces, slot, beforeAnnouncing, cp] of [
+      [[1, 3, 5, 6, 2, 1], 4, true, 6],
+      [[1, 3, 5, 2, 2, 6], 4, true, 5],
+      [[1, 3, 5, 6, 2, 6], 3, false, 5],
+      [[1, 3, 5, 6, 2, 6], null, true, 6]
+    ]) {
+      let state = step(step(begin([36, 0], rules), 'begin'), 'roll', {}, faces);
+      if (beforeAnnouncing&&slot!==null) state = step(state, 'manifestSwap', {index: slot});
+      state = step(state, 'declare', {ability: 'Devise'});
+      assert.equal(state.stage, 'announce');
+      if (!beforeAnnouncing) state = step(state, 'manifestSwap', {index: slot, ...(rules==='classic'?{effectSeat:0}:{})});
+      state = step(plain(state), 'accept');
+      assert.equal(state.stage, 'psyAbility');
+      assert.equal(state.players[0].cp, cp);
+    }
+  }
+});
