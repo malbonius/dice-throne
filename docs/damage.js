@@ -25,10 +25,13 @@ function damageSubtotal(hit) {
   return Math.max(0, hit.grossDamage - (hit.prevention ?? 0) - attackReduction(hit));
 }
 
+function attackFullyAvoided(hit) {
+  return hit.evaded || hit.parlayBlocked || hit.illusionPreventAll || hit.invulnerabilityAll;
+}
+
 function updateDamage(hit) {
-  const avoided = hit.evaded || hit.parlayBlocked || hit.illusionPreventAll || hit.invulnerabilityAll;
   const halves = Number(!!hit.halfDefence) + Number(!!hit.blindingHalf) + (hit.protect ?? 0) + (hit.illusionHalves ?? 0);
-  hit.damage = avoided ? 0 : damageAfterPrevention(damageSubtotal(hit), {halves});
+  hit.damage = attackFullyAvoided(hit) ? 0 : damageAfterPrevention(damageSubtotal(hit), {halves});
 }
 
 function shadowAvoids(state) {
@@ -39,14 +42,15 @@ function incomingDamage(state) {
   return shadowAvoids(state) ? 0 : state.pending?.damage ?? 0;
 }
 
-function retributionDamage(hit) {
-  return hit.retribution && !hit.evaded && !hit.shadowAvoided ? roundedHalfDamage(damageSubtotal(hit)) : 0;
+function retributionDamage(hit, shadowAvoided) {
+  return attackFullyAvoided(hit) || shadowAvoided ? 0 : roundedHalfDamage(damageSubtotal(hit));
 }
 
 function returnIncoming(hit) {
   const amount = hit.returnDamage + (hit.necroReturn ?? 0) + (hit.disengageDamage ?? 0) +
     (hit.backStrikeDamage ?? 0) + (hit.artSelfDamage ?? 0) + (hit.vineDamage ?? 0) +
-    (hit.absolutionReturn ?? 0) + retributionDamage(hit) + (hit.damage > 0 ? hit.recoil ?? 0 : 0);
+    (hit.absolutionReturn ?? 0) + (hit.retribution ? retributionDamage(hit, hit.shadowAvoided) : 0) +
+    (hit.damage > 0 ? hit.recoil ?? 0 : 0);
   return damageAfterPrevention(amount, {
     flat: hit.returnPrevention ?? 0,
     halves: hit.returnProtect,

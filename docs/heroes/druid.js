@@ -42,6 +42,7 @@ const druid=(()=>{
     const p=s.players[seat];
     if(!p.shapeShift||s.retry||s.stage==='finished'||s.stage==='nyraDamage'||seat!==s.active&&attackLocked(s)||
        s.shapeOverflow&&s.shapeOverflow.seat!==seat||s.response&&s.response.seat!==seat)return [];
+    if(seat!==s.active&&january2027(s)&&(s.stage!=='announce'||s.response?.january!=='offence'))return [];
     if(seat!==s.active&&s.pending&&!['offence','announce','defenceResponse','preventStatus','damage','main1','main','discard'].includes(s.stage))return [];
     return ['druid','bear','cat'].filter(form=>p.druidForm!==form);
   }

@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.62 (Roll Phase timing). This patch builds on game 0.53.61.
+Current version is Playtest 0.53.63 (Retribution, Shame and Shape Shift). This patch builds on game 0.53.62.
+
+## Retribution, Shame and Shape Shift — Playtest 0.53.63
+
+Full avoidance or prevention cancels Retribution damage, including when Illusion resolves after the token was spent. Half-prevention effects preserve Retribution eligibility when they reduce the final damage to zero.
+
+Shame is committed as soon as the ability is known to be an Attack. A failed Blind check or a variable effect that produces no Attack preserves the tokens. Normal and undefendable damage use the committed reduction. A token gained after commitment carries forward to the next Attack. Retribution and Shame corrections apply to both rules profiles.
+
+In the January 2027 profile, the defending Druid chooses a form in the response to the offensive announcement, before the ability resolves. Classic matches retain their original Shape Shift windows.
+
+Timing follows the supplied Dice Throne Advanced Rules and Clarifications entries on Retribution and Prevent Half vs Prevent All, Shame, and Shape Shift.
 
 ## Roll Phase timing — Playtest 0.53.62
 

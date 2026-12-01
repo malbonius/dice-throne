@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.62
+# Dice Throne Offline — Playtest 0.53.63
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.62
+## Latest update — 0.53.63
 
-A replacement Powder Keg detonates the old one immediately as isolated damage. Stun and Ultimate lockouts carry through the affected reactions, including isolated damage from an Ultimate. Necromancer rolls to remove activated Undead after damage settles. Apply this patch over 0.53.61.
+Full avoidance stops Retribution, and a successful Attack uses the Shame already on the attacker before targeting. In January 2027 matches, Druid makes the defending Shape Shift choice at the attack announcement. Apply this patch over 0.53.62.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.62 | Corrected Powder Keg explosions, Stun and Ultimate lockouts, and Undead removal timing. |
 | 0.53.61 | Combined ordinary Upkeep damage and moved Wound and Phoenix Burn removal rolls after damage. |
 | 0.53.60 | Added January 2027 action priority, response prompts and deck exhaustion rules for new matches. |
 | 0.53.59 | Added new and changed badges to each hero’s Available effects panel. |

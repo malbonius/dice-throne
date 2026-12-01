@@ -625,3 +625,110 @@ test('the attacker can play Head Bash after a qualifying Stun hit before the ext
   assert.equal(state.stage,'offence');
   assert.equal(state.turn,1);
 });
+
+test('Retribution respects full Illusion prevention before or after the token is spent', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    for (const spendFirst of [true, false]) {
+      let state = announce(begin([5, 28], rules), 'Holy Attack', [1, 2, 3, 4, 6]);
+      state.players[0].hp = 45;
+      state = step(step(step(state, 'accept'), 'resolveTarget'), 'skipDefence');
+      state.pending.returnDamage = 1;
+      Object.assign(state.players[1], {illusion: 1, retribution: true});
+      const defenderEffect = rules === 'classic' ? {effectSeat: 1} : {};
+      const response = current => rules === 'jan2027' ? step(current, 'settle') : current;
+      if (spendFirst) {
+        state = step(response(state), 'retribution', defenderEffect);
+        assert.equal(state.pending.retribution, true);
+      }
+      state = step(response(state), 'spendIllusion', defenderEffect);
+      state = step(step(state, 'arrangeIllusion', {index: 0}), 'arrangeIllusion', {index: 1});
+      state = step(step(state, 'pickIllusion', {index: 2}), 'finishIllusion');
+      assert.equal(state.pending.illusionPreventAll, true);
+      state.players[1].hand = [9];
+      state = response(plain(state));
+      if (rules === 'jan2027') assert.equal(state.response?.january, 'damage');
+      assert.equal(step(state, 'retribution', defenderEffect), state);
+      state = state.response ? step(state, 'passResponse') : step(state, 'settle');
+      assert.deepEqual(Array.from(state.players, player => player.hp), [45, 50]);
+    }
+  }
+});
+
+test('two Protect spends can reduce damage to zero and still allow Retribution', () => {
+  let state = announce(begin([5, 0], 'classic'), 'Holy Attack', [1, 2, 3, 4, 6]);
+  state.players[0].hp = 45;
+  state = step(step(step(state, 'accept'), 'resolveTarget'), 'skipDefence');
+  Object.assign(state.players[1], {protect: true, retribution: true});
+  state = step(state, 'protect', {effectSeat: 1});
+  grantStatus(state.players[1], 'protect');
+  state = step(state, 'protect', {effectSeat: 1});
+  assert.equal(state.pending.damage, 0);
+  state = step(state, 'retribution', {effectSeat: 1});
+  assert.equal(state.pending.retribution, true);
+  state = step(state, 'settle');
+  assert.deepEqual(Array.from(state.players, player => player.hp), [43, 50]);
+});
+
+test('Shame is committed at activation and Shame gained later stays for the next attack', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = announce(begin([13, 0], rules), 'Katana Slice', [1, 2, 3, 4, 5]);
+    Object.assign(state.players[0], {shame: 2, hand: [7]});
+    assert.ok(cardChoices(state, 0, 7).some(choice => choice.status === 'shame'));
+    state = step(state, 'accept');
+    assert.equal(state.stage, 'targeting');
+    assert.equal(state.players[0].shame, 0);
+    assert.equal(state.pending.shameReduction, 2);
+    assert.ok(!cardChoices(state, 0, 7).some(choice => choice.status === 'shame'));
+    grantStatus(state.players[0], 'shame');
+    state = step(plain(state), 'resolveTarget');
+    assert.equal(state.pending.damage, 3);
+    assert.equal(state.players[0].shame, 1);
+  }
+});
+
+test('Shame survives Blind failure and variable effects that produce no attack', () => {
+  let state = announce(begin([13, 0]), 'Katana Slice', [1, 2, 3, 4, 5]);
+  Object.assign(state.players[0], {shame: 2, blind: true});
+  state = step(step(state, 'accept', {}, [1]), 'resolveBlind');
+  assert.equal(state.players[0].shame, 2);
+  assert.equal(state.stage, 'main');
+
+  for (const [effectDice, damage] of [[[4, 4, 4], 0], [[1, 1, 4], 4]]) {
+    state = announce(begin([8, 0]), 'X Marks the Spot', [1, 2, 4, 4, 5]);
+    state.players[0].shame = 2;
+    state = step(state, 'accept');
+    assert.equal(state.players[0].shame, 2);
+    state = step(step(state, 'rollEffect', {}, effectDice), 'resolveEffect');
+    assert.equal(state.players[0].shame, damage ? 0 : 2);
+    if (damage) {
+      assert.equal(state.stage, 'targeting');
+      state = step(state, 'resolveTarget');
+      assert.equal(state.pending.damage, 2);
+    }
+  }
+});
+
+test('January Druid can choose Bear at announcement but cannot shift after rolling defence', () => {
+  let state = announce(begin([0, 20]), 'Smack', [1, 1, 1, 2, 4]);
+  state.players[1].shapeShift = 1;
+  const bear = {target: 1, status: 'bear'};
+  const announcement = step(state, 'accept');
+  assert.equal(announcement.response?.january, 'offence');
+  let shifted = step(plain(announcement), 'spendShapeShift', bear);
+  assert.equal(shifted.players[1].druidForm, 'bear');
+  shifted = step(step(shifted, 'accept'), 'resolveTarget');
+  shifted = step(shifted, 'defend', {}, [1, 4, 5, 6]);
+  assert.equal(shifted.defenceDice.length, 4);
+
+  state = step(step(announcement, 'passResponse'), 'resolveTarget');
+  assert.equal(step(state, 'spendShapeShift', bear), state);
+  state = step(state, 'defend', {}, [4, 5]);
+  assert.equal(state.defenceDice.length, 2);
+  state.players[1].hand = [8];
+  state = step(state, 'resolveDefence');
+  assert.equal(state.response?.january, 'defence');
+  assert.equal(step(state, 'spendShapeShift', bear), state);
+  state = step(state, 'passResponse');
+  assert.equal(state.players[1].druidForm, 'druid');
+  assert.equal(state.pending.damage, 6);
+});

@@ -579,7 +579,7 @@ function tokenChoices(s,seat) {
  options.evadeSide=!!(p.evasive&&(s.stage==='sideDamage'||s.stage==='locked'&&active)&&incoming>0);
  options.ninjutsu=!!(p.ninjutsu&&active&&hit&&!hit.pure&&!hit.evaded&&
    (hit.attack??(hit.abilityDamage>0))&&['ninjaGain','targeting','sneakOffer','defence','defenceResponse','damage','locked'].includes(s.stage));
- options.retribution=!!(p.retribution&&!active&&damageWindow&&hit.attack&&!hit.ultimate&&!hit.evaded&&!shadowAvoids(s)&&damageSubtotal(hit)>0);
+ options.retribution=!!(p.retribution&&!active&&damageWindow&&hit.attack&&!hit.ultimate&&retributionDamage(hit,shadowAvoids(s))>0);
  if(!p.chi)return options;
  const oldChi=p.chi-(p.chiFresh??0);
  const boostWindow=['effect','effectResponse','targeting','defence','defenceResponse','damage','locked','sneakOffer'].includes(s.stage);
@@ -1306,6 +1306,19 @@ function startArtRoll(s,seat,kind,count,roll) {
  s.artRoll={seat,kind,dice:rollBatch(roll,count),resume:s.stage};
  s.stage='artRoll';
 }
+function commitAttackShame(state) {
+ const hit=state.pending;
+ if(!hit||hit.shameReduction!==undefined||hit.nonAttack||!(hit.damage>0))return;
+ // A blank Naughty or Nice roll can still cancel the attack.
+ if(hit.santa?.naughty&&!hit.santa.rolled)return;
+ const attacker=state.players[state.active];
+ hit.shameReduction=hit.pure||hit.ultimate?0:attacker.shame??0;
+ if(attacker.shame)attacker.shame=0;
+ if(hit.shameReduction){
+   state.log.unshift(`Shame reduces ${heroNames(state)[state.active]}’s attack by ${hit.shameReduction} damage.`);
+ }
+}
+
 function transition(previous, action, roll, random=Math.random, responseMode=false){
  const context=psylocke.enter(previous,action);
  try{return transitionStep(previous,action,roll,random,responseMode);}finally{psylocke.leave(context);}
@@ -2058,6 +2071,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     p.abilityDamage??=p.damage-(p.cyclopsModifiers??0)-(p.gambitModifiers??0)-(p.icemanModifiers??0)-(p.jeanModifiers??0)-(p.psyModifiers??0)-(p.rogueModifiers??0)-(p.stormModifiers??0)-(p.wolverineModifiers??0)-(p.alchemistModifiers??0)-(p.krampusModifiers??0)-(p.mysticModifiers??0)-(p.santaModifiers??0)-(p.deadpoolModifiers??0);
     p.damage+=p.chiBoost??0;
     p.attack=!p.nonAttack&&p.damage>0;
+    commitAttackShame(state);
     checkCursed(p.attack);
     if(p.attack&&!p.pure&&attacker.kineticEnergy!==undefined){
       p.kineticBonus=Math.floor(attacker.kineticEnergy/2);
@@ -2125,12 +2139,6 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     if(p.attack&&!p.pure&&!p.ultimate&&attacker.decrepify)p.decrepReduction=1;
     if(p.attack&&!p.pure&&!p.ultimate&&attacker.wither)p.witherReduction=attacker.wither;
-    if(p.attack&&attacker.shame){
-      if(!p.pure&&!p.ultimate)p.shameReduction=attacker.shame;
-      if(!p.ultimate)attacker.shame=0;
-      else p.clearShameOnSettle=true;
-      if(p.shameReduction)add(`Shame reduces ${names[state.active]}’s attack by ${p.shameReduction} damage.`);
-    }
     const parlayBlocked=!!attacker.parlay;
     p.damage+=(p.collateral??0);
     if(parlayBlocked){p.damage=0;p.parlayBlocked=true;}
@@ -2192,6 +2200,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   }
   function continueOffence(p) {return psylocke.withAbility(state,()=>continueOffenceBody(p));}
   function continueOffenceBody(p) {
+    commitAttackShame(state);
     gainTitheCP(p);
     if(p.duelist?.steps&&!p.duelist.moved){
       p.duelist.moved=true;
@@ -2241,6 +2250,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   function resolveAbility() {return psylocke.withAbility(state,()=>resolveAbilityBody());}
   function resolveAbilityBody() {
     const p=state.pending;
+    commitAttackShame(state);
     if(p.ultimate)p.rollLock='ultimate';
     // Count successful activation once, including abilities that resume here after choices.
     if(p.ultimate && state.ultimateCounts && !p.ultimateCounted){state.ultimateCounts[state.active]++;p.ultimateCounted=true;}
