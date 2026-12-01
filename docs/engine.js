@@ -107,13 +107,14 @@ function pendingRollCard(s,seat) {
  return s.cardRoll?.seat===seat?s.cardRoll.id:undefined;
 }
 function hasCardsToDraw(s,seat) {
- const {deck,discard}=s.players[seat], excluded=pendingRollCard(s,seat);
- return deck.length>0||discard.some(id=>id!==excluded);
+ const {deck,discard,noDeckReshuffle}=s.players[seat], excluded=pendingRollCard(s,seat);
+ return deck.length>0||!noDeckReshuffle&&discard.some(id=>id!==excluded);
 }
 function drawCards(p,count,random,excluded) {
  if(p.resurrected)return;
  while(count-->0){
   if(!p.deck.length) {
+   if(p.noDeckReshuffle) break;
    const refill=p.discard.filter(id=>id!==excluded);
    if(!refill.length) break;
    p.deck=shuffle(refill,random);
@@ -134,12 +135,32 @@ function cardsFor(seat,p,includePromo,random){
 }
 function abilitiesFor(state,seat,{includeCovered=false}={}){
  const equipped=state.players[seat].upgrades??{};
- return boardFor(state,seat).abilities.flatMap(base=>{
+ const abilities=boardFor(state,seat).abilities.flatMap(base=>{
   if(!includeCovered&&(base.upgradeSlot??base.name)===state.players[seat].covered)return [];
   const id=equipped[base.upgradeSlot??base.name];
   if(!id)return [base];
   const c=seatCard(state,seat,id);
   return [{...base,...c.ability,label:c.name,...c.ability?.variants?.[base.variant]},...(c.extra?[c.extra]:[])];
+ });
+ if(!january2027(state))return abilities;
+ return abilities.map(ability=>{
+  if(ability.afterChi){
+   const [requirement,oldEffect]=ability.text.split(' · ');
+   const damage=(oldEffect??requirement).split(/[,;] then/)[0];
+   const gain=[ability.afterChiCap&&`Raise the Chi stack limit by ${ability.afterChiCap}.`,
+    `Gain ${ability.afterChi} Chi.`,ability.afterEvasive&&`Gain ${ability.afterEvasive} Evasive.`].filter(Boolean).join(' ');
+   return {...ability,text:`${oldEffect?`${requirement} · `:''}${gain} ${damage}.`};
+  }
+  if(ability.paladinAfter?.includes('accuracy')){
+   const damage=ability.damage();
+   return {...ability,text:`3 Swords + Prayer · Gain Crit and Accuracy. Deal ${damage} undefendable damage.`};
+  }
+  if(ability.afterCP&&ability.paladinAfter?.includes('crit')){
+   const damage=ability.damage();
+   return {...ability,text:`4 Prayers · Deal ${damage}${ability.type==='undefendable'?' undefendable':''} damage. At the end of the Roll Phase, gain Crit and ${ability.afterCP} CP.`};
+  }
+  if(ability.webAfter)return {...ability,text:ability.text.replace(/, then inflict Webbed after damage calculation\./, '. At the end of the Roll Phase, inflict Webbed.')};
+  return ability;
  });
 }
 function price(state,seat,id) {
@@ -155,11 +176,160 @@ function discardRandom(p,random){
  return discarded;
 }
 const attackLocked=s=>s.deadpoolTask?.locked||s.deadpoolFourthResume?.locked||s.santaTask?.locked||s.santaNogRoll?.locked||s.mysticTask?.locked||s.krampusTask?.locked||s.krampusActivation?.locked||s.jeanTask?.locked||s.pending?.ultimate&&['jeanAbility','jeanResolved','psyAbility','paralyzeAfter','rogueAbility','rogueInfluence','rogueSkyward','stormCharge','stormAbility','stormResolved','stormChoices','deadpoolAbility','deadpoolPrepared','deadpoolResolved','santaAbility','santaTarget','santaRoll','santaPrepared','mysticAbility','mysticStrongTarget','mysticContest','mysticPrepared','mysticResolved','krampusAbility','krampusPrepared','krampusResolved','alchemistAbility','alchemistChoices','alchemistPotions','alchemistDefence','wolverineAbility','wolverineResolved','wolverineBarrage','wolverineRemove','wolverineSevere','alphaRoll'].includes(s.stage)||s.iceTask?.locked||s.pending?.ultimate&&['iceAbility','iceResolved'].includes(s.stage)||s.gambitTask?.locked||s.pending?.ultimate&&s.stage==='gambitAbility'||s.cyclopsTask?.locked||s.pending?.ultimate&&s.stage==='cyclopsAbility'||s.thorTask?.locked||s.pending?.ultimate&&s.stage==='thorAbility'||s.lokiBag?.locked||s.pending?.ultimate&&['lokiChoices','lokiAbility'].includes(s.stage)||s.pending?.ultimate&&['strangeSpells','strangeAbility'].includes(s.stage)||s.cosmicRayRoll?.locked||s.pending?.ultimate&&['widowAbility','widowSearch'].includes(s.stage)||s.sideDamage?.pantherLocked||s.pending?.ultimate&&s.stage==='pantherAbility'||s.pending?.ultimate&&s.stage==='sunMarked'||s.pending?.ultimate&&['forgeSearch','forgeAbility'].includes(s.stage)||s.pending?.ultimate&&s.stage==='duelMove'||s.ravenActivation?.locked||s.pending?.ultimate&&['ravenAbility','prey','druidReady'].includes(s.stage)||s.undeadRoll?.resume==='locked'||s.stage==='undeadRemove'&&s.undeadResume==='locked'||s.stage==='locked'||s.horseRoll?.resume==='locked'||s.gunReload?.resume==='locked'||s.artRoll?.resume==='locked'||s.seraphRoll?.resume==='locked'||s.stage==='sideDamage'&&s.sideDamage.resume==='locked'||s.ninjutsuReturnStage==='locked'||s.pending?.ultimate&&['sneakOffer','growSpirits','evasion'].includes(s.stage);
+const january2027 = s => s.rules === 'jan2027';
+
+function januarySubsidiaryRoll(s) {
+ const ctx=rollContext(s);
+ if(!ctx?.dice.length || ctx.dice===s.dice || ctx.dice===s.defenceDice) return false;
+ // Gunslinger's contest is his Defensive Roll Attempt.
+ return s.gunContest?.kind!=='duel'||ctx.dice!==s.gunContest.dice;
+}
+
+const januaryDiceCards = new Set([8,11,12,13,14,16,18]);
+function januaryCardChangesDice(s,seat,id) {
+ if(januaryDiceCards.has(id))return true;
+ const hero=heroId(s,seat);
+ return hero===shadowThief.id&&id===29 || hero===thor.id&&id===28 ||
+   hero===cyclops.id&&id===27 || hero===gambit.id&&[29,32].includes(id) ||
+   hero===cursedPirate.id&&id===29 || hero===blackWidow.id&&id===29&&!!s.widowAgility;
+}
+
+function januaryIsolatedCard(s,seat,id) {
+ if(id===10)return true;
+ const hero=heroId(s,seat);
+ return hero===blackPanther.id&&id===32 || hero===captainMarvel.id&&[30,31].includes(id) ||
+   hero===doctorStrange.id&&id===31 || hero===scarletWitch.id&&id===28 ||
+   hero===cyclops.id&&id===28 || hero===thor.id&&id===29 || hero===sunElf.id&&id===33 ||
+   hero===shadowThief.id&&id===31&&s.sideDamage?.source==='Chain Lightning';
+}
+
+const januaryDiceEffects = new Set([
+ 'titheReroll','nyraReroll','seedling','mesmerize','manifestSwap','spendProbability','spendRadiance',
+ 'spendOnomatopoeia','spendInfiltration','scarletDefenceChange','spiderSenseReroll','extraDefence',
+ 'abilityReroll','effectRetry','mysticWildReroll','gambitMagicReroll','rerollReload','rerollDuel','widowDefenceReroll',
+ 'rerollUndead','rerollSkyward'
+]);
+const januaryPreventionEffects = new Set([
+ 'protect','evade','evadeReturn','evadeSide','evadeUpkeep','smoke','preventChi','spendAgility',
+ 'spendVibraniumSuit','spendForceField'
+]);
+
+function januaryDiceEffect(s,seat,a) {
+ if(januaryDiceEffects.has(a.type))return true;
+ switch(a.type){
+  case 'spendCheer': return santa.cheerChoices(s,seat)[a.choice]?.kind==='current';
+  case 'spendAcuity': return jeanGrey.acuityChoices(s,seat)[a.choice]?.kind==='reroll';
+  case 'spendTactical': return tacticalChoices(s,seat)[a.choice]?.kind==='reroll';
+  case 'spendSupport': return cyclops.supportChoices(s,seat)[a.choice]?.kind==='reroll';
+  case 'spendDissolution': return Number.isInteger(gambit.dissolveChoices(s,seat)[a.choice]?.index);
+  case 'forgemasterAction': return Number.isInteger(forgemaster.choices(s,seat)[a.choice]?.index);
+  case 'spendFeather': return a.status!=='activate';
+  default: return false;
+ }
+}
+
+function januarySpecialEffect(s,seat,type) {
+ if(seat===s.active)return false;
+ if(type==='dryadPrevent')return s.stage==='dryadResponse';
+ if(type==='spendInvisibility'||type==='cyclopsRecourse')return s.stage==='defenceException';
+ if(type==='spendPotion')return s.stage==='alchemistPotions'&&s.alchemistSpend?.defensive&&s.alchemistSpend.seat===seat;
+ return false;
+}
+
+function januaryEffectAllowed(s,seat,a) {
+ if(!january2027(s))return true;
+ if(s.stage==='discard'||s.stage==='finished'||s.response?.january&&s.response.seat!==seat)return false;
+ if(s.stage==='defenceException'||['spendInvisibility','cyclopsRecourse'].includes(a.type))return januarySpecialEffect(s,seat,a.type)&&!attackLocked(s);
+ if(seat!==s.active&&(attackLocked(s)||!s.response?.january&&!januarySpecialEffect(s,seat,a.type)))return false;
+ if(januarySubsidiaryRoll(s))return januaryDiceEffect(s,seat,a);
+ if(s.sideDamage)return januaryPreventionEffects.has(a.type);
+ return true;
+}
+
+// Voluntary actions that share the same eligibility checks as Available effects.
+const januaryVoluntaryEffects = new Set([
+ ...januaryDiceEffects,...januaryPreventionEffects,'useCleanse','boostChi','flight','crit','accuracy','retribution',
+ 'dryad','dryadPrevent','wellspring','sapling','saplingDraw','ninjutsu','backStrike','bloodPower',
+ 'healNyra','spendHonor','spendReload','spendGrim','necroAction','artificerAction','spendTactical','titheDraw',
+ 'forgemasterAction','spendShapeShift','spendFeather','thorDraw','thorPassive','spendChargedGem','spendSunDawn',
+ 'spendIllusion','spendInvisibility','prepareSpell','spendDejaVu','spendCovertOps','spendCrackle','spendConjure',
+ 'spendCosmicRay','spendBattlePlan','cyclopsRecourse','spendSupport','spendDissolution','gambitExplode',
+ 'iceConvert','iceFreezerConvert','spendAcuity','spendFlameBlast','manifestBoost','spendIonic','expandIonic',
+ 'rogueLeachBoost','spendSkyward','spendTornado','spendWindShear','spendRage','alchemistLab','spendPotion',
+ 'spendGift','activateReject','spendOcean','spendEggNog','spendCheer','spendDonut','spendRps'
+]);
+
+const januaryRollCommits = new Set([
+ 'finishCardRoll','resolveBlind','resolveEffect','chooseThorChain','resolveChargedGem','resolveGuardBreak',
+ 'resolvePrey','resolveEvade','resolveSeraphRoll','resolveGunContest','resolveReload','resolveGrimRoll',
+ 'resolveUndead','resolveBackStrike','resolveMesmerize','resolveBleed','resolveNevermore','resolveWound',
+ 'resolveArtRoll','resolvePirateKeg','resolveNinjutsu','resolvePhoenixBurn','resolveDonut','deadpoolLuckyResolve',
+ 'resolveEggNog','resolveSantaRoll','resolveMysticContest','resolveAlchemistLab','resolveRageRecovery','resolveAlpha',
+ 'resolveRogueRoll','resolveScarletJinx','resolveTrickBag','chooseCosmicRay','resolveAgility','widowBombResolve'
+]);
+
+function januaryResponseKind(s,type) {
+ if(attackLocked(s)||s.pending?.stun&&!['offence','announce'].includes(s.stage))return null;
+ if(januarySubsidiaryRoll(s))return januaryRollCommits.has(type)?'dice':null;
+ if(s.stage==='announce'&&type==='accept')return 'offence';
+ if(s.stage==='defenceResponse'&&type==='resolveDefence'||s.gunContest?.kind==='duel'&&type==='resolveGunContest')return 'defence';
+ if(s.stage==='damage'&&type==='settle'&&(incomingDamage(s)>0||returnDamageFor(s)>0))return 'damage';
+ if(s.stage==='upkeep'&&type==='resolveUpkeep'){
+  const player=s.players[s.active];
+  const pendingCheck=player.bleed&&!s.bleedChecked || player.powderKeg&&!s.pirateKegChecked ||
+    player.holyPresence&&!s.holyPresenceChecked;
+  if(!pendingCheck&&upkeepIncoming(s)>0)return 'damage';
+ }
+ if(s.stage==='sideDamage'&&type==='resolveSideDamage'&&sideIncoming(s.sideDamage)>0)return 'isolated';
+ return null;
+}
+
+function resumeGuardBreak(state) {
+ const hit=state.pending;
+ state.stage=hit.guardResume;
+ if(!january2027(state))return;
+ spiderMan.convert(state);
+ if(!hit.webbedConverted)return;
+ if(state.stage==='prey')hit.preyResume='damage';
+ if(state.stage==='defence')state.stage='damage';
+}
+
+function januaryCanRespond(s,seat,kind) {
+ if(handPlays(s,seat).length)return true;
+ const legalActions=legal({...s,response:null});
+ if(kind==='defence'&&(legalActions.extraDefence||legalActions.rerollDuel||legalActions.abilityReroll||spiderMan.canSenseReroll(s,seat)||
+   heroId(s,seat)===blackWidow.id&&blackWidow.count(s.players[seat])>=4&&!s.pending?.widowDefenceRerolled))return true;
+ if(kind==='isolated'){
+  const tokens=tokenChoices(s,seat),player=s.players[seat];
+  return tokens.protect||tokens.prevent||tokens.evadeSide||tokens.smoke||
+    jeanGrey.fieldChoices(s,seat).length||blackPanther.incoming(s,seat)&&player.vibraniumSuit||
+    blackWidow.incoming(s,seat)&&player.agility;
+ }
+ if(kind==='dice')return !!(tokenChoices(s,seat).seedling.some(Boolean)||titheChoices(s,seat).dice?.some(Boolean)||
+   nyraRerolls(s,seat).some(Boolean)||canMesmerize(s,seat)||deadpool.onomChoices(s,seat).length||
+   santa.cheerChoices(s,seat).some(option=>option.kind==='current')||
+   jeanGrey.acuityChoices(s,seat).some(option=>option.kind==='reroll')||
+   tacticalChoices(s,seat).some(option=>option.kind==='reroll')||
+   cyclops.supportChoices(s,seat).some(option=>option.kind==='reroll')||
+   raveness.featherChoices(s,seat).some(option=>option.kind!=='activate')||
+   forgemaster.choices(s,seat).some(option=>Number.isInteger(option.index))||
+   gambit.dissolveChoices(s,seat).some(option=>Number.isInteger(option.index))||
+   psylocke.swaps(s,seat).length||psylocke.infiltrationChoices(s,seat).length||
+   scarletWitch.probabilityChoices(s,seat).length||captainMarvel.radianceDice(s,seat).length);
+ return hasEffectResponse(s,seat);
+}
+
 function canPlayFromHand(state, seat) {
   return [0,1].includes(seat) && (!state.response || state.response.seat === seat);
 }
 
 function cardChoices(s,seat,id) {
+ if(january2027(s)){
+  if(s.stage==='defenceException')return [];
+  if(!canPlayFromHand(s,seat)||seat!==s.active&&(!s.response?.january||attackLocked(s)))return [];
+  if(januarySubsidiaryRoll(s)&&!januaryCardChangesDice(s,seat,id))return [];
+  if(s.sideDamage&&!januarySubsidiaryRoll(s)&&!januaryIsolatedCard(s,seat,id))return [];
+ }
  if(s.deadpoolRps||s.deadpoolRemoval||s.deadpoolTask&&s.stage==='deadpoolChoices')return [];
  if((s.deadpoolDonutRoll||s.deadpoolLucky)&&![8,9,11,12,13,14,16,18].includes(id))return [];
  if(s.santaGift||s.santaRemoval&&!s.santaNogRoll&&!s.deadpoolDonutRoll||s.santaTask&&s.stage==='santaChoices')return [];
@@ -647,10 +817,10 @@ function applyCard(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   blackWidow.removeBomb(s.players[choice.target],choice.bombId);
   return;
  }
- if(id===7&&!bypassSanta&&choice.target!==seat&&['cheer','eggNog','donut','rps','onomatopoeia'].includes(choice.status)&&(santa.cheerChoices(s,choice.target).length||santa.canNog(s,choice.target)||deadpool.onomChoices(s,choice.target).length||deadpool.canRps(s,choice.target)||deadpool.canDonut(s,choice.target))){s.santaRemoval={seat:choice.target,source:seat,choice};return;}
+ if(!january2027(s)&&id===7&&!bypassSanta&&choice.target!==seat&&['cheer','eggNog','donut','rps','onomatopoeia'].includes(choice.status)&&(santa.cheerChoices(s,choice.target).length||santa.canNog(s,choice.target)||deadpool.onomChoices(s,choice.target).length||deadpool.canRps(s,choice.target)||deadpool.canDonut(s,choice.target))){s.santaRemoval={seat:choice.target,source:seat,choice};return;}
  if([1,4,7].includes(id)){
   if(!s.players[choice.target][choice.status])return;
-  if(id===7&&choice.status==='tactical'&&seat!==s.active&&choice.target===s.active&&tacticalChoices(s,choice.target).length){
+  if(!january2027(s)&&id===7&&choice.status==='tactical'&&seat!==s.active&&choice.target===s.active&&tacticalChoices(s,choice.target).length){
    s.tacticalRemoval={seat:choice.target};
    return;
   }
@@ -786,7 +956,7 @@ function playOneCard(s,seat,id,choice,roll,random,add,chooseRecipient,confirmedC
  p.hand.splice(p.hand.indexOf(id),1);
  if(c.phase!=='upgrade')p.discard.push(id);
  add(`${names[seat]} plays ${c.name}.`);
- if(c.phase==='main'&&([1,2,3,4,29,33].includes(id)||heroId(s,seat)===deadpool.id&&[28,31,32,33].includes(id)||heroId(s,seat)===santa.id&&[28,31,33].includes(id)||heroId(s,seat)===mysticBrawler.id&&[25,26,27,34].includes(id)||heroId(s,seat)===alchemist.id&&[24,25,27,29,30,31,33,34].includes(id)||heroId(s,seat)===seraph.id&&id===30||heroId(s,seat)===vampireLord.id&&[28,30,34].includes(id)||heroId(s,seat)===gunslinger.id&&[28,30].includes(id)||heroId(s,seat)===samurai.id&&[29,31,32].includes(id)||heroId(s,seat)===tactician.id&&id===28||heroId(s,seat)===huntress.id&&[31,32].includes(id)||heroId(s,seat)===3&&[27,32].includes(id)||heroId(s,seat)===4&&id===30||heroId(s,seat)===5&&[30,31].includes(id)||heroId(s,seat)===6&&id===27||heroId(s,seat)===cursedPirate.id&&[19,20,21,24,25,26,27,28,34].includes(id))&&hasResponse(s,1-seat))
+ if(!january2027(s)&&c.phase==='main'&&([1,2,3,4,29,33].includes(id)||heroId(s,seat)===deadpool.id&&[28,31,32,33].includes(id)||heroId(s,seat)===santa.id&&[28,31,33].includes(id)||heroId(s,seat)===mysticBrawler.id&&[25,26,27,34].includes(id)||heroId(s,seat)===alchemist.id&&[24,25,27,29,30,31,33,34].includes(id)||heroId(s,seat)===seraph.id&&id===30||heroId(s,seat)===vampireLord.id&&[28,30,34].includes(id)||heroId(s,seat)===gunslinger.id&&[28,30].includes(id)||heroId(s,seat)===samurai.id&&[29,31,32].includes(id)||heroId(s,seat)===tactician.id&&id===28||heroId(s,seat)===huntress.id&&[31,32].includes(id)||heroId(s,seat)===3&&[27,32].includes(id)||heroId(s,seat)===4&&id===30||heroId(s,seat)===5&&[30,31].includes(id)||heroId(s,seat)===6&&id===27||heroId(s,seat)===cursedPirate.id&&[19,20,21,24,25,26,27,28,34].includes(id))&&hasResponse(s,1-seat))
   s.mainAction={seat,id,choice,...(chooseRecipient?{chooseRecipient}:{}),...(confirmedChoice?{paid}:{})};
  else if(chooseRecipient)s.mainChoice={seat,id};
  else applyCard(s,seat,id,choice,roll,random,add);
@@ -833,10 +1003,12 @@ function createMatch(roll, options) {
   if(options){
     state.version=2;
     state.cards=true;
+    if(options.rules==='jan2027')state.rules=options.rules;
     state.promo=!!options.promo;
     state.stage=needsTurnStartUpkeep(state, true)?'upkeep':'main1';
     state.income={skipped:'first-turn'};
     state.players.forEach((p,i)=>{
+      if(january2027(state))p.noDeckReshuffle=true;
       heroRoster[heroId(state,i)].initialize?.(state,i,options.random??Math.random);
       if(heroId(state,i)===samurai.id&&i===active){
         grantStatus(p,'honor');
@@ -877,6 +1049,11 @@ const ninjutsuOutcomes=s=>['two','delayedPoison',...(!s.pending.undefendable&&!s
   ['ninjaGain','targeting','sneakOffer','defence'].includes(s.ninjutsuReturnStage)?['undefendable']:[])];
 const canRerollMaul=s=>s.pending?.effect==='druidMaul'&&!s.pending.maulRerolled&&s.players[s.active].druidForm==='bear';
 function legal(state) {
+ if(state.response?.january){
+   const {seat}=state.response;
+   const actions=legal({...state,response:null});
+   return {...Object.fromEntries(Object.entries(actions).filter(([type])=>januaryVoluntaryEffects.has(type)&&januaryEffectAllowed(state,seat,{type}))),passResponse:true};
+ }
  if(state.deadpoolRps){const r=state.deadpoolRps;return {deadpoolRpsPick:['first','second'].includes(r.step),deadpoolRpsRandom:r.step==='second',deadpoolRpsReveal:r.step==='reveal',deadpoolShoot:r.step==='shoot'};}
  if(state.deadpoolTask&&state.stage==='deadpoolChoices'){const h=state.deadpoolTask.queue[0];return {deadpoolDonutTarget:h?.kind==='donuts',deadpoolCollect:h?.kind==='gain'&&h.window,deadpoolSpeech:['speechCP','speechTaco'].includes(h?.kind),deadpoolFourth:h?.kind==='fourth'};}
  if(state.santaRemoval&&!state.santaNogRoll&&!state.deadpoolDonutRoll&&!state.sideDamage&&!state.retry)return {santaRemovalReady:!state.santaRemoval.choosing,resolveSantaRemoval:!!state.santaRemoval.choosing};
@@ -977,6 +1154,7 @@ function legal(state) {
     case 'duelAbility': return {finishDuelAbility:true};
     case 'guardOffer': return {spendGuardBreak:!!state.players[state.active].guardBreak,skipGuardBreak:true};
     case 'guardBreakRoll': return {resolveGuardBreak:true};
+    case 'defenceException': return {skipDefence:true};
     case 'druidReady': return {finishDruidAbility:true};
     case 'druidRainfall': return {druidRainfall:true};
     case 'woundRoll': return {resolveWound:true};
@@ -1130,13 +1308,34 @@ function inlineEffectSeat(view) {
  if(view.stage==='jeanBurnRoll'&&!view.jeanBurnRoll?.dice)return null;
  if(['discard','finished','nyraDamage'].includes(view.stage)||view.psyReveal||
     view.tacticalRemoval||view.tacticalOverflow||view.grimOverflow||view.honorOverflow||view.bloodOverflow)return null;
+ if(january2027(view))return cardActor(view)===view.active?null:view.active;
  return 1-cardActor(view);
 }
 function transitionStep(previous, action, roll, random, responseMode){
- let next=transitionCore(previous,action,roll,random,responseMode===true);
+ const january=january2027(previous);
+ const handoff=previous.response?.january;
+ if(january){
+   const voluntary=januaryVoluntaryEffects.has(action.type);
+   const seat=action.effectSeat??(action.attackerEffect?previous.active:undefined)??
+     (['spendShapeShift','spendFeather'].includes(action.type)?action.target:
+       ['evade','spiderSenseReroll','extraDefence','widowDefenceReroll','rerollDuel'].includes(action.type)||
+       action.type==='abilityReroll'&&previous.stage==='defenceResponse'&&!previous.cardRoll?1-previous.active:cardActor(previous));
+   if(voluntary&&!januaryEffectAllowed(previous,seat,action))return previous;
+   if(handoff&&action.type!=='passResponse'&&action.type!=='playCard'&&!voluntary)return previous;
+   if(!previous.response&&legal(previous)[action.type]){
+     const kind=januaryResponseKind(previous,action.type);
+     if(kind){
+       const seat=1-previous.active;
+       const response={seat,action,january:kind};
+       if(januaryCanRespond({...previous,response},seat,kind))return {...previous,response};
+     }
+   }
+ }
+ let next=transitionCore(previous,action,roll,random,january||responseMode===true);
+ if(handoff&&next!==previous&&next.response?.january)next.response=null;
  // Both hands and the effects already on the match screen can be used before advancing.
  // These response requests are returned before the action consumes dice or randomness.
- if(responseMode==='inlineCards'&&!previous.response&&next.response?.action===action){
+ if(!january&&responseMode==='inlineCards'&&!previous.response&&next.response?.action===action){
    const seat=next.response.seat;
    if(seat===cardActor(previous)||seat===inlineEffectSeat(previous)||!hasEffectResponse(previous,seat)){
      next=transitionCore(previous,action,roll,random,true);
@@ -1194,6 +1393,10 @@ function transitionStep(previous, action, roll, random, responseMode){
    if(next.iceGlideTarget&&next.stage==='offence')next.stage='iceGlideReady';
    if(next.stage==='main1')jeanGrey.main1(next,random);
    psylocke.flush(next);
+   if(january&&next.stage==='damage'&&next.pending?.undefendable&&!next.pending.defenceStarted){
+     const defence={...next,stage:'defenceException'}, seat=1-next.active;
+     if(spiderMan.canInvisibility(defence,seat)||cyclops.canRecourse(defence,seat))next.stage=defence.stage;
+   }
  }
  return next;
 }
@@ -1810,6 +2013,17 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     for(const key of p.paladinGain??[])grantStatus(attacker,key);
     if (p.evasive) grantStatus(state.players[p.grantSeat??state.active],'evasive',p.evasive);
     if(p.chiGain)grantStatus(attacker,'chi',p.chiGain);
+    if(january2027(state)&&p.afterChi){
+      if(p.afterChiCap)attacker.chiCap=statusCap(attacker,'chi')+p.afterChiCap;
+      grantStatus(attacker,'chi',p.afterChi);
+      delete p.afterChi;
+      delete p.afterChiCap;
+      if(p.afterEvasive){grantStatus(attacker,'evasive',p.afterEvasive);delete p.afterEvasive;}
+    }
+    if(january2027(state)&&p.paladinAfter?.includes('accuracy')){
+      for(const key of p.paladinAfter??[])grantStatus(attacker,key);
+      delete p.paladinAfter;
+    }
     if(p.cleanseGain)grantStatus(state.players[p.seraphTarget??state.active],'cleanse',p.cleanseGain);
     if(p.flightGain)grantStatus(state.players[p.seraphTarget??state.active],'flight',p.flightGain);
     if(p.holyGain)grantStatus(attacker,'holyPresence',p.holyGain);
@@ -1903,7 +2117,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       attacker.hp = bounded(attacker.hp + p.heal,60);
       add(`${names[state.active]} heals ${attacker.hp-health}.`);
     }
-    spiderMan.convert(state);
+    const guardBeforeWebbed=january2027(state)&&p.attack&&!p.ultimate&&!p.pure&&!p.undefendable&&!p.parlayBlocked&&attacker.guardBreak;
+    if(!guardBeforeWebbed)spiderMan.convert(state);
     p.shadowSkippedDefence=shadowAvoids(state)&&p.attack&&!p.undefendable&&!p.pure&&!p.stun;
     if (p.damage||p.stun||p.attack&&(parlayBlocked||attacker.wither||p.shameReduction||p.decrepReduction)) state.stage = p.stun || p.ultimate ? 'locked' : p.undefendable||p.pure||!p.attack||p.shadowSkippedDefence||parlayBlocked ? 'damage' : 'defence';
     else finishRoll();
@@ -2330,7 +2545,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.stage='guardBreakRoll';
       break;
     case 'skipGuardBreak':
-      state.stage=state.pending.guardResume;
+      resumeGuardBreak(state);
       break;
     case 'resolveGuardBreak': {
       const face=dieValue(state.guardBreakRoll[0],attacker), hit=state.pending;
@@ -2341,7 +2556,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(hit.guardResume==='prey')hit.preyResume='damage';
         state.stage=hit.guardResume==='defence'?'damage':hit.guardResume;
         add('Guard Break makes the attack undefendable.');
-      } else state.stage=attacker.guardBreak?'guardOffer':hit.guardResume;
+      } else if(attacker.guardBreak)state.stage='guardOffer';
+      else resumeGuardBreak(state);
       break;
     }
     case 'collectShapeShift': {
@@ -3476,6 +3692,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'defend': {
+      if(january2027(state))state.pending.defenceStarted=true;
       const seat = 1-state.active;
       const hero=heroId(state,seat);
       if(hero===cyclops.id)state.pending.cyclopsDefenceUsed=true;
@@ -3542,6 +3759,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'skipDefence':
       add(`${names[1-state.active]} declines defence.`);
+      if(january2027(state))state.pending.defenceStarted=true;
       if(shadowAvoids(state))state.pending.shadowSkippedDefence=true;
       state.stage = 'damage';
       break;

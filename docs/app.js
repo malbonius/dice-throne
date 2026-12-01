@@ -2133,6 +2133,16 @@ function arena(seat, responding, decisionSeat) {
   };
   const naughtyOrNiceDetail='The final die determines whether the opponent is naughty or nice. Dice can be altered before resolution.';
   const footworkPending=!!(duelist.bonus(state,state.active)||duelist.bonus(state,1-state.active));
+  const defenceRerolls = () => {
+    const defender=1-state.active;
+    const canReroll=type=>januaryEffectAllowed(state,defender,{type});
+    const rerolls=[];
+    if(allowed.abilityReroll&&canReroll('abilityReroll'))rerolls.push({type:'abilityReroll',limit:p.seraphDefenceReroll||p.ninjaDefenceRerolls});
+    if(allowed.extraDefence&&canReroll('extraDefence'))rerolls.push({type:'extraDefence',limit:state.defenceDice.length,label:'Reroll · additional Roll Attempt'});
+    if(heroId(state,defender)===blackWidow.id&&blackWidow.count(state.players[defender])>=4&&!p.widowDefenceRerolled&&canReroll('widowDefenceReroll'))
+      rerolls.push({type:'widowDefenceReroll',limit:state.defenceDice.length,label:'Reroll with Sabotage'});
+    return rerolls;
+  };
   if(state.deadpoolRps){
     const r=state.deadpoolRps;phase='Rock, Paper, Scissors';
     if(['first','second'].includes(r.step)){
@@ -2513,12 +2523,17 @@ function arena(seat, responding, decisionSeat) {
         : cardChoiceButtons(seat,choices,'resolveMainChoice')) +
       backToCardHand(seat);
   } else if(state.response) {
-    phase=state.stage==='offence'?'Offensive Roll':
+    phase=['offence','announce'].includes(state.stage)?'Offensive Roll':
       ['defence','defenceResponse'].includes(state.stage)||state.gunContest?.kind==='duel'&&state.stage==='gunContest'?'Defensive Roll':'Response';
     heading=`${names[responding]} can respond`;
     const context=rollContext(state);
-    detail=phase==='Defensive Roll' && pendingAbility ? `${pendingAbility} brings ${p.damage} incoming damage.` : 'Use an available effect or pass.';
-    content=(context?rollDisplay(context):'')+button('passResponse','Pass','class="primary"');
+    detail=state.response.january==='dice'?'You can change this roll or pass.':
+      pendingAbility?`${pendingAbility}${state.response.january==='damage'||phase==='Defensive Roll'?` · ${incomingDamage(state)} incoming damage`:''}.`:'Use a playable card or effect, or pass.';
+    content=(state.response.january==='defence'&&state.stage==='defenceResponse'
+      ?rerollTray({dice:state.defenceDice,seat:1-state.active},defenceRerolls())
+      :context?rollDisplay(context):'')+
+      (state.response.january==='defence'&&allowed.rerollDuel?button('rerollDuel','Reroll the defence die'):'')+
+      button('passResponse','Pass','class="primary"');
   } else if(state.mesmerizeRoll){
     const effect=state.mesmerizeRoll;
     phase='Status effect roll'; heading='Mesmerize';
@@ -2558,7 +2573,7 @@ function arena(seat, responding, decisionSeat) {
     heading=duel?`${names[contest.seat]} defends`:pendingAbility;
     if(duel)detail=`${pendingAbility} brings ${p.damage} incoming damage.`;
     content=rollDisplay(rollContext(state))+
-      `<div class="controls">${allowed.rerollDuel?button('rerollDuel','Reroll the defence die'):''}
+      `<div class="controls">${allowed.rerollDuel&&januaryEffectAllowed(state,1-state.active,{type:'rerollDuel'})?button('rerollDuel','Reroll the defence die'):''}
       ${button('resolveGunContest','Resolve roll-off','class="primary"')}</div>`;
   } else if(state.stage==='gunReload') {
     phase='Attack Modifier'; heading='Reload';
@@ -3049,12 +3064,7 @@ function arena(seat, responding, decisionSeat) {
       detail=`${pendingAbility} brings ${p.damage} incoming damage.${indomitableWill}`;
       resurrectPending=attackResurrectWarnings();
       if(state.stage==='defenceResponse'){
-        const rerolls=[];
-        if (allowed.abilityReroll) rerolls.push({type:'abilityReroll',limit:p.seraphDefenceReroll||p.ninjaDefenceRerolls});
-        if (allowed.extraDefence) rerolls.push({type:'extraDefence',limit:state.defenceDice.length,label:'Reroll · additional Roll Attempt'});
-        if (heroId(state,responding)===blackWidow.id&&blackWidow.count(state.players[responding])>=4&&!p.widowDefenceRerolled)
-          rerolls.push({type:'widowDefenceReroll',limit:state.defenceDice.length,label:'Reroll with Sabotage'});
-        content=rerollTray({dice:state.defenceDice,seat},rerolls);
+        content=rerollTray({dice:state.defenceDice,seat},defenceRerolls());
         content+=button('resolveDefence','Resolve defence','class="primary"');
       } else {
         const kinds=defenceKinds(seat);
@@ -3074,6 +3084,11 @@ function arena(seat, responding, decisionSeat) {
         content=dice+`<div class="controls">${options}
           ${button('skipDefence',allowed.defend?'Decline defence':'Continue with Shadows')}</div>`;
       } break;
+    case 'defenceException':
+      phase='Defensive Roll'; heading=`${actingName} may activate a defence`;
+      detail=`${pendingAbility} · ${incomingDamage(state)} undefendable damage.`;
+      content=button('skipDefence','Skip defence','class="primary"');
+      break;
     case 'nyraDamage': {
       phase='Damage assignment'; heading='Huntress and Nyra';
       const total=nyraIncoming(state), companion=state.players[seat];
@@ -3229,13 +3244,13 @@ function arena(seat, responding, decisionSeat) {
     default:
       phase='Match complete'; heading=state.winner; detail=state.log[1] ?? '';
   }
-  if(allowed.evade&&incomingDamage(state)>0)addStageEffect(1-state.active,'evasive','Evasive',
+  if(allowed.evade&&januaryEffectAllowed(state,1-state.active,{type:'evade'})&&incomingDamage(state)>0)addStageEffect(1-state.active,'evasive','Evasive',
     button('evade','Spend Evasive · roll to avoid damage','',1-state.active),'damage');
   if(allowed.evadeReturn)addStageEffect(state.active,'evasive-return','Evasive',
     button('evadeReturn','Spend Evasive · roll to avoid return damage','',state.active),'damage');
   if(allowed.evadeUpkeep)addStageEffect(state.active,'evasive','Evasive',
     button('evadeUpkeep','Spend Evasive · roll to avoid Upkeep damage','',state.active),'damage');
-  if(spiderMan.canSenseReroll(state,responding)){
+  if(spiderMan.canSenseReroll(state,responding)&&januaryEffectAllowed(state,responding,{type:'spiderSenseReroll'})){
     addStageEffect(responding,'spider-sense','Spider-Sense',rerollTray({dice:state.defenceDice,seat:responding},
       [{type:'spiderSenseReroll',limit:state.defenceDice.length,label:'Reroll with Spider-Sense · discard Invisibility'}]),'dice');
   }
@@ -3315,6 +3330,8 @@ function amountEffect({action,title,token,amounts,label,seat,outcome,renderButto
 }
 
 function effectTargets(title, choices) {
+  choices = choices.filter(Boolean);
+  if (!choices.length) return '';
   if (choices.length===1) return choices[0];
   return `<details class="effect-targets"><summary>${title}</summary><div class="effect-choices">${choices.join('')}</div></details>`;
 }
@@ -3381,6 +3398,14 @@ function effectPanel(rows, seat, title, initiallyOpen = false) {
 
 function matchEffects(state, responding, renderButton) {
   const rows = [];
+  const allowed = action => januaryEffectAllowed(state,responding,action);
+  if(january2027(state)){
+    const render=renderButton;
+    renderButton=(type,label,attrs='')=>{
+      const action={type,choice:Number(attrs.match(/data-choice="(\d+)"/)?.[1]),status:attrs.match(/data-status="([^"]+)"/)?.[1]};
+      return type==='open-effect-dice'||allowed(action)?render(type,label,attrs):'';
+    };
+  }
   const row = (id, title, control, category = 'other') => {
     if (control) rows.push({id,title,control,category});
   };
@@ -3396,7 +3421,7 @@ function matchEffects(state, responding, renderButton) {
       choiceIndex, confirm:choice.confirm,
       dice:[[choice.index, mode==='change' ? choice.to : null]],
       action:byIndex ? {type,index:choice.index} : {type,choice:choice.choice ?? choiceIndex}
-    }] : []);
+    }] : []).filter(option=>allowed(option.action));
     if (!options.length) return '';
     const index = effectDicePlans.push({context,mode,seat:responding,limit:1,options,title})-1;
     return renderButton('open-effect-dice',title,`data-index="${index}"`);
@@ -3405,7 +3430,7 @@ function matchEffects(state, responding, renderButton) {
   const dieChoices = dice => dice?.map((_,index)=>({index})) ?? [];
   const indexed = (action, choices) => choices.map((choice,index)=>renderButton(action,choice.label,`data-choice="${index}"`));
   const amountOptions = (id, action, title, token, values, label, category, outcome) => ({id,action,title,token,
-    amounts:values,label,category,outcome,seat:responding,renderButton});
+    amounts:allowed({type:action})?values:[],label,category,outcome,seat:responding,renderButton});
   const quantity = options => { if (options.amounts.length) rows.push(quantityEffectRow(options)); };
   const player = state.players[responding];
 
@@ -4448,7 +4473,7 @@ function beginInitiative(ticket=null) {
   resultId=crypto.randomUUID();testUsed=!!testToggle.checked;capturedResult=null;outboxError=false;
   bridgeTicket=ticket;
   rollRequest = {
-    setup: {promo: document.getElementById('promos').checked, heroes: setupHeroes.slice(),health:ticket?[...ticket.health]:[50,50],trackStatistics:true},
+    setup: {promo: document.getElementById('promos').checked, heroes: setupHeroes.slice(),health:ticket?[...ticket.health]:[50,50],trackStatistics:true,rules:'jan2027'},
     description: 'Decide who starts', count: 2, owners: [0,1]
   };
   selectedCard = null;
@@ -4469,7 +4494,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.59'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.60'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

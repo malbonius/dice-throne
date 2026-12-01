@@ -220,11 +220,14 @@ function actor(state) {
   if(state.mainAction)return 1-state.mainAction.seat;
   if(state.stage==='evasion')return state.evasionSeat??1-state.active;
   if(state.stage==='sideDamage')return state.sideDamage.seat;
-  return ['announce','defence','defenceResponse','damage','nyraDamage','preventStatus','dryadResponse','defenceWells'].includes(state.stage) ? 1-state.active : state.active;
+  return ['announce','defence','defenceException','defenceResponse','damage','nyraDamage','preventStatus','dryadResponse','defenceWells'].includes(state.stage) ? 1-state.active : state.active;
 }
 
 function cardActor(state) {
   if (state.response?.seat != null) return state.response.seat;
+  if(january2027(state)&&!state.retry&&(
+    ['announce','defenceResponse','damage','sideDamage'].includes(state.stage)||
+    state.gunContest?.kind==='duel'||januarySubsidiaryRoll(state)))return state.active;
   const pendingSeat = pendingActionSeat(state, true) ?? state.grimOverflow?.seat;
   if (pendingSeat != null) return pendingSeat;
   if (state.stage === 'nyraDamage') return 1 - state.active;
