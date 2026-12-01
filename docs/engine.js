@@ -277,8 +277,9 @@ function januaryResponseKind(s,type) {
  if(s.stage==='upkeep'&&type==='resolveUpkeep'){
   const player=s.players[s.active];
   const pendingCheck=player.bleed&&!s.bleedChecked || player.powderKeg&&!s.pirateKegChecked ||
-    player.holyPresence&&!s.holyPresenceChecked;
-  if(!pendingCheck&&upkeepIncoming(s)>0)return 'damage';
+    player.holyPresence&&!s.holyPresenceChecked ||
+    heroId(s,s.active)===treant.id&&!s.fertilized&&growthChoices({...s,growth:{seat:s.active}}).length>0;
+  if(!pendingCheck&&s.players.some((_,seat)=>upkeepIncoming(s,seat)+upkeepUnpreventable(s,seat)>0))return 'damage';
  }
  if(s.stage==='sideDamage'&&type==='resolveSideDamage'&&sideIncoming(s.sideDamage)>0)return 'isolated';
  return null;
@@ -565,7 +566,7 @@ function tokenChoices(s,seat) {
  options.accuracy=!!(p.accuracy&&active&&!hit?.nonAttack&&s.stage==='targeting'&&hit.damage>0&&!hit.pure&&!hit.undefendable);
  options.crit=!!(p.crit&&active&&hit&&!hit.nonAttack&&!hit.pure&&!hit.evaded&&hit.abilityDamage>=5&&
    (s.stage==='targeting'||s.stage==='locked'||damageWindow));
- const incoming=s.stage==='upkeep'&&active&&!s.upkeepEvaded?upkeepIncoming(s):
+ const incoming=s.stage==='upkeep'?upkeepIncoming(s,seat):
    s.stage==='sideDamage'&&seat===s.sideDamage.seat?sideIncoming(s.sideDamage):
    s.stage==='locked'&&active&&vineDamage(s)?returnDamageFor(s):
    damageWindow&&!hit.ultimate?(active?returnDamageFor(s):incomingDamage(s)):0;
@@ -761,7 +762,7 @@ const hasEffectResponse=(s,seat)=>{
  const tithe=titheChoices(s,seat);
  return !!(deadpool.onomChoices(s,seat).length||deadpool.canRps(s,seat)||deadpool.canDonut(s,seat)||santa.cheerChoices(s,seat).length||santa.canNog(s,seat)||mysticBrawler.oceanChoices(s,seat).length||krampus.options(s,seat).length||krampus.canGift(s,seat)||alchemist.labChoices(s,seat).length||wolverine.rageChoices(s,seat).length||storm.canTornado(s,seat)||storm.canWind(s,seat)||rogue.ionicChoices(s,seat).length||rogue.canExpand(s,seat)||rogue.canSkyward(s,seat)||psylocke.swaps(s,seat).length||psylocke.canBoost(s,seat)||psylocke.infiltrationChoices(s,seat).length||jeanGrey.acuityChoices(s,seat).length||jeanGrey.flameChoices(s,seat).length||jeanGrey.fieldChoices(s,seat).length||iceman.canConvert(s,seat)||iceman.canFreezerConvert(s,seat)||gambit.canExplode(s,seat).length||gambit.dissolveChoices(s,seat).length||cyclops.supportChoices(s,seat).length||cyclops.battleChoices(s,seat).length||cyclops.canRecourse(s,seat)||thor.canMove(s,seat)||spiderMan.canInvisibility(s,seat)||spiderMan.canSenseReroll(s,seat)||scarletWitch.probabilityChoices(s,seat).length||scarletWitch.defenceChanges(s,seat).length||scarletWitch.canCrackle(s,seat)||loki.canIllusion(s,seat)||doctorStrange.canDeja(s,seat)||captainMarvel.canRay(s,seat)||captainMarvel.radianceDice(s,seat).length||s.players[seat].agility&&blackWidow.incoming(s,seat)||s.players[seat].vibraniumSuit&&blackPanther.incoming(s,seat)||sunElf.canDawn(s,seat)||forgemaster.choices(s,seat).some(option=>!['craft','deposit'].includes(option.kind))||druid.shiftChoices(s,seat).length||necroActions(s,seat).length||grimChoices(s,seat).length||raveness.featherChoices(s,seat).some(option=>option.kind==='activate')||canHealNyra(s,seat)||nyraRerolls(s,seat).length||tacticalChoices(s,seat).length||honorChoices(s,seat)||canBackStrike(s,seat)||canReload(s,seat)||canMesmerize(s,seat)||bloodPowerChoices(s,seat).length||artificerActions(s,seat).length||tokens.flight||tokens.cleanse.length||tokens.boost||tokens.prevent||tokens.crit||
    tokens.accuracy||tokens.protect||tokens.retribution||tokens.smoke||tokens.ninjutsu||tokens.evadeSide||tokens.seedling.length||tokens.sapling||tokens.dryad||tokens.dryadPrevent.length||tokens.wellspring||tithe.draw||tithe.dice?.length||
-   s.stage==='damage'&&s.players[seat].evasive&&(seat===s.active?returnDamageFor(s):incomingDamage(s))>0&&!s.cardRoll);
+   canEvadeUpkeep(s,seat)||s.stage==='damage'&&s.players[seat].evasive&&(seat===s.active?returnDamageFor(s):incomingDamage(s))>0&&!s.cardRoll);
 };
 const hasResponse=(s,seat)=>hasEffectResponse(s,seat)||!!handPlays(s,seat).length;
 const isSelling=s=>s.cards&&!s.deadpoolTask&&!s.deadpoolRps&&!s.deadpoolDonutRoll&&!s.deadpoolLucky&&!s.santaRemoval&&!s.santaTask&&!s.santaRoll&&!s.santaNogRoll&&!s.santaGift&&!s.mysticTask&&!s.mysticContest&&!s.krampusTask&&!s.krampusActivation&&s.krampusOverflow===undefined&&!alchemist.busy(s)&&!s.wolverineGain&&!s.wolverineRageRoll&&!s.alphaRoll&&!s.wolverineIntimidate&&!s.stormTask&&!s.rogueGain&&!s.rogueRoll&&!s.psyReveal&&!s.jeanTask&&!s.jeanBurnRoll&&!s.iceTask&&!s.iceFreezeChoice&&!s.gambitTask&&!s.gambitRoll&&!s.cyclopsTask&&!s.thorTask&&!s.thorOverflow&&!s.conjureTask&&!s.scarletJinx&&!s.lokiTask&&!s.lokiBag&&!s.lokiIllusion&&!s.strangeTask&&!s.premonitionTask&&!s.cosmicRayRoll&&!s.cosmicRayOverflow&&!s.widowTask&&!s.widowReveal&&!s.widowAgility&&!s.widowBombRoll&&!s.forgeTask&&!s.shapeOverflow&&!s.ravenFeathers && (isMain(s)||s.stage==='discard')&&!s.mainAction&&!s.mainChoice&&!s.cardRoll&&!s.artRoll&&!s.bloodOverflow&&!s.honorOverflow&&!s.tacticalOverflow&&!s.tacticalRemoval&&!s.retry&&!s.response;
@@ -1052,6 +1053,7 @@ function legal(state) {
  if(state.response?.january){
    const {seat}=state.response;
    const actions=legal({...state,response:null});
+   if(state.stage==='upkeep')actions.evadeUpkeep=canEvadeUpkeep(state,seat);
    return {...Object.fromEntries(Object.entries(actions).filter(([type])=>januaryVoluntaryEffects.has(type)&&januaryEffectAllowed(state,seat,{type}))),passResponse:true};
  }
  if(state.deadpoolRps){const r=state.deadpoolRps;return {deadpoolRpsPick:['first','second'].includes(r.step),deadpoolRpsRandom:r.step==='second',deadpoolRpsReveal:r.step==='reveal',deadpoolShoot:r.step==='shoot'};}
@@ -1096,7 +1098,7 @@ function legal(state) {
     const seat=state.response.seat;
     const canSpend=state.stage==='damage'&&!state.cardRoll&&state.players[seat].evasive>0;
     return {passResponse:true,evade:canSpend&&seat!==state.active&&incomingDamage(state)>0,
-      evadeReturn:canSpend&&seat===state.active&&returnDamageFor(state)>0};
+      evadeReturn:canSpend&&seat===state.active&&returnDamageFor(state)>0,evadeUpkeep:canEvadeUpkeep(state,seat)};
   }
   if(state.deadpoolDonutRoll&&!state.retry)return {resolveDonut:true};
   if(state.deadpoolLucky&&!state.retry){const r=state.deadpoolLucky;return {deadpoolLuckyHope:r.step==='hope',deadpoolLuckyRoll:r.step==='ready',deadpoolLuckyResolve:r.step==='roll'};}
@@ -1253,7 +1255,7 @@ function legal(state) {
       const tracked=state.artUpkeep?.turn===state.turn?state.artUpkeep:{};
       const collectSynth=heroId(state,state.active)===artificer.id&&!tracked.collected;
       const clearNanites=!!p.nanite&&!tracked.cleared;
-      const usual={resolveUpkeep:true,evadeUpkeep:upkeepIncoming(state)>0&&p.evasive>0&&!state.upkeepEvaded};
+      const usual={resolveUpkeep:true,evadeUpkeep:canEvadeUpkeep(state,state.active)};
       if(collectSynth||clearNanites)return {...usual,resolveUpkeep:false,collectSynth,clearNanites};
       const wound=!!p.wound&&(state.woundsResolved??0)<Math.min(state.woundsAtStart??p.wound,p.wound+(state.woundsRemoved??0));
       const regenerate=!!druid.regenTotal(p)&&!state.regenerateChecked;
@@ -1717,10 +1719,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       } else if(key==='nano'){
         p.synth-=artificer.cost(p,'nanobot');
         artificer.upkeep(s).nanoTurn=s.turn;
-        const order=[seat,1-seat], amounts=artificer.detonate(s);
-        const targets=order.filter(target=>amounts[target]);
-        s.artDetonation={amounts,targets:targets.slice(1),resolved:[0,0]};
-        startSideDamage(s,targets[0],amounts[targets[0]],'Nanobot',false,{artDetonation:true});
+        artificer.detonate(s).forEach((amount,target)=>queueUpkeepDamage(s,target,'Nanobot',amount));
       } else if(key==='shock'){
         p.synth-=artificer.cost(p,'shockbot');
         p.shockTurn=s.turn;
@@ -1820,7 +1819,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       if(action.type==='retribution')hit.retribution=true;
       if(action.type==='protect'){
-        if(s.stage==='upkeep')s.upkeepProtect=(s.upkeepProtect??0)+1;
+        if(s.stage==='upkeep')preventUpkeepDamage(s,seat,'halves');
         else if(s.stage==='sideDamage')s.sideDamage.protect=(s.sideDamage.protect??0)+1;
         else if(seat===s.active)hit.returnProtect=(hit.returnProtect??0)+1;
         else {hit.protect=(hit.protect??0)+1;updateDamage(hit);}
@@ -1856,7 +1855,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
           else {hit.grossDamage+=n;updateDamage(hit);}
         } else {
           p.chiFresh=Math.max(0,(p.chiFresh??0)-n);
-          if(s.stage==='upkeep')s.upkeepPrevention=(s.upkeepPrevention??0)+n;
+          if(s.stage==='upkeep')preventUpkeepDamage(s,seat,'flat',n);
           else if(s.stage==='sideDamage')s.sideDamage.prevention=(s.sideDamage.prevention??0)+n;
           else if(seat===s.active)hit.returnPrevention=(hit.returnPrevention??0)+n;
           else {hit.prevention=(hit.prevention??0)+n;updateDamage(hit);}
@@ -2407,7 +2406,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     state.growth=null;
     state.stage=g.resume;
     if(g.after==='offence')continueOffence(state.pending);
-    else if(g.after==='upkeep')finishUpkeep(state,roll,random);
+    else if(g.after==='upkeep'){
+      const damagePending=state.players.some((_,seat)=>upkeepIncoming(state,seat)+upkeepUnpreventable(state,seat)>0);
+      if(!damagePending)finishUpkeep(state,roll,random);
+    }
     else if(g.collateral)startSideDamage(state,1-g.seat,g.collateral,g.source);
   }
   switch (action.type) {
@@ -2598,7 +2600,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'checkWound':
       state.woundsAtStart??=attacker.wound;
       state.woundsResolved=(state.woundsResolved??0)+1;
-      startSideDamage(state,state.active,1,'Wound',false,{woundCheck:true});
+      queueUpkeepDamage(state,state.active,'Wound',1);
+      state.upkeepWoundChecks=(state.upkeepWoundChecks??0)+1;
       break;
     case 'resolveWound': {
       const face=dieValue(state.woundRoll[0],attacker);
@@ -2609,6 +2612,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         state.woundsRemoved=(state.woundsRemoved??0)+1;
       }
       add(`Wound rolls ${face||'a blank'}.`);
+      if(state.upkeepSettled)continueUpkeepAfterDamage(state,roll,random);
       break;
     }
     case 'collectFeathers': {
@@ -2959,7 +2963,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(removed)attacker.bleed-=removed;
       const amount=Math.min(attacker.bleed??0,dice.filter(value=>value>0&&value<=4).length);
       add(`Bleed rolls ${dice.join(', ')}. Remove ${removed} Bleed.`);
-      if(amount)startSideDamage(state,state.active,amount,'Bleed');
+      queueUpkeepDamage(state,state.active,'Bleed',amount);
       break;
     }
     case 'unearth': {
@@ -3047,18 +3051,25 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'resolveCosmicFlare':
-      startSideDamage(state,1-state.active,attacker.cosmicFlare,'Cosmic Flare',false,{keepPending:true,cosmicFlare:true});break;
+      queueUpkeepDamage(state,1-state.active,'Cosmic Flare',attacker.cosmicFlare);
+      removeStatus(attacker,'cosmicFlare');
+      state.cosmicFlareChecked=true;
+      break;
     case 'jeanSwitch':
       attacker.darkPhoenix=!attacker.darkPhoenix;attacker.jeanFormTurn=state.turn;add(`${names[state.active]} becomes ${attacker.darkPhoenix?'Dark Phoenix':'Jean Grey'} in Upkeep.`);break;
     case 'checkPhoenixBurn':
       state.jeanBurnChecked=attacker.phoenixBurnEpoch??0;
-      startSideDamage(state,state.active,2,'Phoenix Burn',false,{keepPending:true,jeanBurnCheck:state.jeanBurnChecked});break;
+      queueUpkeepDamage(state,state.active,'Phoenix Burn',2);
+      state.upkeepPhoenixCheck=state.jeanBurnChecked;
+      break;
     case 'rollPhoenixBurn':
       state.jeanBurnRoll.dice=[roll()];break;
     case 'resolvePhoenixBurn': {
       const event=state.jeanBurnRoll,p=state.players[event.seat],face=dieValue(event.dice[0],p);
       if(face>=5&&p.phoenixBurn&&(p.phoenixBurnEpoch??0)===event.epoch)removeStatus(p,'phoenixBurn');
-      delete state.jeanBurnRoll;state.stage='upkeep';add(`Phoenix Burn removal rolls ${face||'a blank'}.`);break;
+      delete state.jeanBurnRoll;state.stage='upkeep';add(`Phoenix Burn removal rolls ${face||'a blank'}.`);
+      if(state.upkeepSettled)continueUpkeepAfterDamage(state,roll,random);
+      break;
     }
     case 'resolveUpkeep':
       if(attacker.sunDial!==undefined&&!state.sunUpkeep){
@@ -3082,7 +3093,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       if(attacker.holyPresence&&!state.holyPresenceChecked){
         state.holyPresenceChecked=true;
-        startSideDamage(state,1-state.active,attacker.holyPresence,'Holy Presence');
+        queueUpkeepDamage(state,1-state.active,'Holy Presence',attacker.holyPresence);
         break;
       }
       if(attacker.powderKeg&&!state.pirateKegChecked){
@@ -3097,9 +3108,12 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       finishUpkeep(state,roll,random);
       break;
-    case 'evadeUpkeep':
-      state.evasionSeat=state.active;state.evasionReturnStage='upkeep';
-      removeStatus(attacker,'evasive');state.effectDie=roll();state.stage='evasion';break;
+    case 'evadeUpkeep': {
+      const seat=cardActor(previous);
+      state.response=null;
+      state.evasionSeat=seat;state.evasionReturnStage='upkeep';
+      removeStatus(state.players[seat],'evasive');state.effectDie=roll();state.stage='evasion';break;
+    }
     case 'chooseMastery': {
       psylocke.useAbility(state);
       const p=state.pending, tokens=action.amount;
@@ -3775,7 +3789,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const token=state.evasionToken??'evasive';
       if (state.effectDie <= (token==='smoke'?3:2)&&dieValue(state.effectDie,state.players[state.evasionSeat??1-state.active])) {
         add(`${statusLabel(token)} roll ${state.effectDie}. Incoming damage avoided.`);
-        if(state.evasionReturnStage==='upkeep')state.upkeepEvaded=true;
+        if(state.evasionReturnStage==='upkeep')preventUpkeepDamage(state,state.evasionSeat,'avoided');
         else if(state.evasionReturnStage==='sideDamage')state.sideDamage.evaded=true;
         else if(state.evasionSeat===state.active)state.pending.returnEvaded=true;
         else {
@@ -3948,15 +3962,17 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
           startSideDamage(state,target,batch.amounts[target],'Nanobot',false,{artDetonation:true});
           break;
         }
-        batch.resolved.forEach((amount,seat)=>{
-          if(batch.amounts[seat]){
-            const saved=takeDamage(state.players[seat],amount);
-            add(`${names[seat]} takes ${amount} damage from Nanobot.`);
-            if(saved)add(`${names[seat]} survives through Blessing of Divinity.`);
-          }
-        });
+        batch.resolved.forEach((amount,seat)=>queueUpkeepDamage(state,seat,'Nanobot',amount));
         state.artDetonation=null;
-        finishMatchIfDefeated(state);
+        break;
+      }
+      // Saves can still be paused at one of the former per-source Upkeep damage windows.
+      if(event.resume==='upkeep'&&['Bleed','Wound','Phoenix Burn','Holy Presence'].includes(event.source)){
+        queueUpkeepDamage(state,event.seat,event.source,damage);
+        if(event.woundCheck)state.upkeepWoundChecks=(state.upkeepWoundChecks??0)+1;
+        if(event.jeanBurnCheck!==undefined)state.upkeepPhoenixCheck=event.jeanBurnCheck;
+        state.sideDamage=event.parent??null;
+        state.stage=event.resume;
         break;
       }
       const saved=takeDamage(receiver,damage,!event.suppressPassives);
@@ -3971,8 +3987,6 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       else {
         state.stage=event.resume;
         if(event.lokiBagResume)state.lokiBag=event.lokiBagResume;
-        if(event.jeanBurnCheck!==undefined){state.jeanBurnRoll={seat:event.seat,epoch:event.jeanBurnCheck};state.stage='jeanBurnRoll';}
-        if(event.woundCheck){state.woundRoll=rollToken(roll,'wound',event.seat);state.stage='woundRoll';}
         if(event.ravenActivation)finishNevermore(state.ravenActivation);
         if(event.ravage){
           state.cardRoll={seat:event.seat,id:20,dice:rollBatch(roll,5,undefined,{seat:event.seat,id:20}),ninjaRerolls:5};

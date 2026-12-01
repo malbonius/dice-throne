@@ -1169,7 +1169,7 @@ function tokenRollForAction(view, action, seat) {
     : type === 'spendFeather' && action.status==='reroll' ? 'nevermore' : tokenRollActions[type];
   if (!token) return null;
   const roller = seat ?? action.effectSeat ?? cardActor(view);
-  const holder = {evade:1-view.active, evadeReturn:view.active, evadeUpkeep:view.active,
+  const holder = {evade:1-view.active, evadeReturn:view.active,
     rollPrey:1-view.active, rollNevermore:view.active, rollPhoenixBurn:view.jeanBurnRoll?.seat,
     rerollSkyward:view.rogueRoll?.seat, rerollReload:view.gunReload?.seat,
     rerollMesmerized:view.mesmerizeRoll?.seat, spendFeather:action.target}[type] ?? roller;
@@ -2116,6 +2116,12 @@ function arena(seat, responding, decisionSeat) {
   const allowed=legal(state), p=state.pending;
   const pendingAbility=p?.name ? abilityName(p.name) : '';
   const activeName=names[state.active], actingName=names[seat];
+  const upkeepTotals=()=>names.map((name,owner)=>{
+    const preventable=upkeepIncoming(state,owner), unpreventable=upkeepUnpreventable(state,owner);
+    return {name,owner,damage:preventable+unpreventable,unpreventable};
+  });
+  const upkeepDetail=()=>upkeepTotals().filter(({damage})=>damage>0).map(({name,damage,unpreventable})=>
+    `${name} has ${damage} incoming Upkeep damage${unpreventable?` (${unpreventable} unpreventable)`:''}.`).join(' ');
   const indomitableWill = p?.thorWill
     ? ` Indomitable Will! will leave ${names[1-state.active]} at 1 Health if the final damage is lethal.` : '';
   let heading, phase, detail='', content='', highStakes='', resurrectPending='', preparedToken;
@@ -2528,6 +2534,7 @@ function arena(seat, responding, decisionSeat) {
     heading=`${names[responding]} can respond`;
     const context=rollContext(state);
     detail=state.response.january==='dice'?'You can change this roll or pass.':
+      state.stage==='upkeep'&&state.response.january==='damage'?upkeepDetail():
       pendingAbility?`${pendingAbility}${state.response.january==='damage'||phase==='Defensive Roll'?` · ${incomingDamage(state)} incoming damage`:''}.`:'Use a playable card or effect, or pass.';
     content=(state.response.january==='defence'&&state.stage==='defenceResponse'
       ?rerollTray({dice:state.defenceDice,seat:1-state.active},defenceRerolls())
@@ -2872,13 +2879,15 @@ function arena(seat, responding, decisionSeat) {
         break;
       }
       if (allowed.resolveUpkeep && !(hero.holyPresence && !state.holyPresenceChecked)) {
-        const damage = (state.upkeepEvaded ? 0 : upkeepIncoming(state)) + (hero.cursed ? 4 : 0);
-        const health = hero.hp + (state.upkeepBagHeal??0) + (state.upkeepDonutHeal??0) + (state.upkeepOceanHeal??0);
-        resurrectPending=resurrectWarning(state.active,damage,health)+resurrectWarning(1-state.active,state.upkeepFlareDamage??0);
+        detail=[detail,upkeepDetail()].filter(Boolean).join(' ');
+        resurrectPending=upkeepTotals().map(({owner,damage})=>{
+          const heal=owner===state.active?(state.upkeepBagHeal??0)+(state.upkeepDonutHeal??0)+(state.upkeepOceanHeal??0):0;
+          return resurrectWarning(owner,damage,bounded(state.players[owner].hp+heal,60));
+        }).join('');
       }
       content=(allowed.checkWound?button('checkWound','Resolve a Wound token'):'')+
         (allowed.checkRegenerate?button('checkRegenerate','Resolve Regenerate'):'')+(allowed.collectSynth?button('collectSynth','Use Scrap Collector'):'')+(allowed.clearNanites?button('clearNanites','Check Nanites'):'')+
-        (allowed.resolveUpkeep?button('resolveUpkeep','Resolve upkeep','class="primary"'):'');
+        (allowed.resolveUpkeep?button('resolveUpkeep',hero.holyPresence&&!state.holyPresenceChecked?'Apply Holy Presence':'Resolve upkeep','class="primary"'):'');
       break;
     }
     case 'artSpanner':
@@ -3248,8 +3257,6 @@ function arena(seat, responding, decisionSeat) {
     button('evade','Spend Evasive · roll to avoid damage','',1-state.active),'damage');
   if(allowed.evadeReturn)addStageEffect(state.active,'evasive-return','Evasive',
     button('evadeReturn','Spend Evasive · roll to avoid return damage','',state.active),'damage');
-  if(allowed.evadeUpkeep)addStageEffect(state.active,'evasive','Evasive',
-    button('evadeUpkeep','Spend Evasive · roll to avoid Upkeep damage','',state.active),'damage');
   if(spiderMan.canSenseReroll(state,responding)&&januaryEffectAllowed(state,responding,{type:'spiderSenseReroll'})){
     addStageEffect(responding,'spider-sense','Spider-Sense',rerollTray({dice:state.defenceDice,seat:responding},
       [{type:'spiderSenseReroll',limit:state.defenceDice.length,label:'Reroll with Spider-Sense · discard Invisibility'}]),'dice');
@@ -3612,6 +3619,7 @@ function matchEffects(state, responding, renderButton) {
   ], tokens.dryad?'damage':'other','dryad');
   if(tokens.wellspring)direct('wellspring','Spend Wellspring');
   if(tokens.smoke)direct('smoke','Spend Smoke Bomb · roll to avoid damage','','damage');
+  if(legal(state).evadeUpkeep)direct('evadeUpkeep','Spend Evasive · roll to avoid Upkeep damage','','damage');
   if(tokens.ninjutsu)direct('ninjutsu','Spend Ninjutsu','','damage');
   if(tokens.evadeSide)direct('evadeSide','Spend Evasive · roll to avoid damage','','damage');
   for(const key of paladinBuffs.filter(key=>tokens[key]))direct(key,`Spend ${statusLabel(key)}`,'','damage');
@@ -4494,7 +4502,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.60'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.61'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

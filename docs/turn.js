@@ -15,10 +15,14 @@ function needsTurnStartUpkeep(state, opening = false) {
 }
 
 function resetUpkeepDamage(state) {
+  delete state.upkeepSources;
+  delete state.upkeepMitigation;
   state.upkeepEvaded = false;
   state.upkeepPrevention = 0;
   delete state.upkeepInvulnerability;
+  delete state.upkeepBagDamage;
   delete state.upkeepDisruptionDamage;
+  delete state.upkeepFlareDamage;
   state.upkeepProtect = 0;
 }
 
@@ -162,8 +166,10 @@ function advanceTurn(state, roll, random) {
   state.turn++;
   delete state.widowBombChecked;
   delete state.cosmicFlareChecked;
-  delete state.upkeepFlareDamage;
-  delete state.upkeepBagDamage;
+  resetUpkeepDamage(state);
+  delete state.upkeepSettled;
+  delete state.upkeepWoundChecks;
+  delete state.upkeepPhoenixCheck;
   delete state.upkeepBagHeal;
   const player=state.players[state.active];
   jeanGrey.startTurn(state, state.active);
@@ -176,43 +182,71 @@ function advanceTurn(state, roll, random) {
   if (needsTurnStartUpkeep(state)) {
     state.pending = null;
     state.stage = 'upkeep';
-    resetUpkeepDamage(state);
   } else resolveIncome(state, roll, random);
 }
 
 function finishUpkeep(state, roll, random) {
-  const attacker = state.players[state.active];
-  const defender = state.players[1-state.active];
+  const player = state.players[state.active];
   const names = heroNames(state);
   const add = message => state.log.unshift(message);
-  if(state.upkeepBagHeal){attacker.hp+=state.upkeepBagHeal;add(`${names[state.active]} heals ${state.upkeepBagHeal} from Bag of Tricks at the end of Upkeep.`);}
-  delete state.upkeepBagHeal;
-  if(state.upkeepDonutHeal){attacker.hp+=state.upkeepDonutHeal;add(`${names[state.active]} heals ${state.upkeepDonutHeal} from Donut at the end of Upkeep.`);}
-  delete state.upkeepDonutHeal;
-  if(state.upkeepOceanHeal){attacker.hp+=state.upkeepOceanHeal;add(`${names[state.active]} heals ${state.upkeepOceanHeal} from Strength of the Ocean at the end of Upkeep.`);delete state.upkeepOceanHeal;}
-  const nyraUpdate=huntress.upkeep(attacker);
-  if(nyraUpdate)add(nyraUpdate);
-  if(attacker.cursed){
-    const saved=takeDamage(attacker,4);
-    add(`${names[state.active]} takes 4 unpreventable damage from Cursed.`);
-    if(saved)add(`${names[state.active]} survives through Blessing of Divinity.`);
+  // These queued heals can still be present in saves made with the previous engine.
+  for (const [field, source] of [['upkeepBagHeal', 'Bag of Tricks'], ['upkeepDonutHeal', 'Donut'], ['upkeepOceanHeal', 'Strength of the Ocean']]) {
+    if (state[field]) {
+      const before = player.hp;
+      player.hp = bounded(player.hp + state[field], 60);
+      add(`${names[state.active]} heals ${player.hp - before} from ${source}.`);
+    }
+    delete state[field];
   }
-  if(attacker.fireMastery){
-    removeStatus(attacker,'fireMastery');add(`${names[state.active]} cools off and loses 1 Fire Mastery.`);
+  if (!state.upkeepSettled) {
+    const nyraUpdate = huntress.upkeep(player);
+    if (nyraUpdate) add(nyraUpdate);
+    if (player.fireMastery) {
+      removeStatus(player, 'fireMastery');
+      add(`${names[state.active]} cools off and loses 1 Fire Mastery.`);
+    }
   }
-  const damage=upkeepIncoming(state);
-  if(attacker.hp&&damage&&!state.upkeepEvaded){
-    if(takeDamage(attacker,damage))add(`${names[state.active]} survives through Blessing of Divinity.`);
-    add(`${names[state.active]} takes ${damage} upkeep damage from ${[(state.upkeepBagDamage??0)?'Bag of Tricks':'',attacker.burn?'Burn':'',attacker.poison?'Poison':'',state.upkeepDisruptionDamage?'Disruption':'',cursedPirate.foreignCoins(state,state.active)?'Cursed Doubloon':''].filter(Boolean).join(' and ')}.`);
+  const settlements = state.players.map((_, seat) => {
+    const sources = Object.keys(upkeepDamageSources(state, seat));
+    const unpreventable = upkeepUnpreventable(state, seat);
+    if (unpreventable) sources.push('Cursed');
+    return {amount: upkeepIncoming(state, seat) + unpreventable, sources};
+  });
+  for (const [seat, {amount, sources}] of settlements.entries()) {
+    if (!amount) continue;
+    const saved = takeDamage(state.players[seat], amount);
+    add(`${names[seat]} takes ${amount} Upkeep damage from ${sources.join(', ')}.`);
+    if (saved) add(`${names[seat]} survives through Blessing of Divinity.`);
   }
-  attacker.hp=bounded(attacker.hp,60);delete state.upkeepBagDamage;
   resetUpkeepDamage(state);
-  if(state.upkeepFlareDamage){
-    takeDamage(defender,state.upkeepFlareDamage);
-    add(`${names[1-state.active]} takes ${state.upkeepFlareDamage} damage from Cosmic Flare.`);
-  }
-  delete state.upkeepFlareDamage;
   if (finishMatchIfDefeated(state)) return;
+  state.upkeepSettled = true;
+  continueUpkeepAfterDamage(state, roll, random);
+}
+
+function continueUpkeepAfterDamage(state, roll, random) {
+  const player = state.players[state.active];
+  if (state.upkeepPhoenixCheck !== undefined) {
+    const epoch = state.upkeepPhoenixCheck;
+    delete state.upkeepPhoenixCheck;
+    if (player.phoenixBurn && (player.phoenixBurnEpoch ?? 0) === epoch) {
+      state.jeanBurnRoll = {seat: state.active, epoch};
+      state.stage = 'jeanBurnRoll';
+      return;
+    }
+  }
+  if (state.upkeepWoundChecks > 0) {
+    state.upkeepWoundChecks--;
+    state.woundRoll = rollToken(roll, 'wound', state.active);
+    state.stage = 'woundRoll';
+    return;
+  }
+  if (jeanGrey.needsBurn(state)) {
+    state.stage = 'upkeep';
+    return;
+  }
+  delete state.upkeepSettled;
+  delete state.upkeepWoundChecks;
   if(state.turn===1&&state.income?.skipped==='first-turn')state.stage='main1';
   else resolveIncome(state, roll, random);
 }

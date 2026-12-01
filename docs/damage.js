@@ -71,14 +71,52 @@ function upkeepDamage(player, seat) {
   return (player.burn ? 2 : 0) + (player.poison ?? 0) + (player.pirateCoins?.[1 - seat] ?? 0);
 }
 
-function upkeepIncoming(state) {
-  const amount = upkeepDamage(state.players[state.active], state.active) +
-    (state.upkeepBagDamage ?? 0) + (state.upkeepDisruptionDamage ?? 0);
+function queueUpkeepDamage(state, seat, source, amount) {
+  if (!amount) return;
+  const sources = (state.upkeepSources ??= [{}, {}])[seat];
+  sources[source] = (sources[source] ?? 0) + amount;
+}
+
+function upkeepDamageSources(state, seat) {
+  const sources = {...state.upkeepSources?.[seat]};
+  if (state.upkeepSettled) return sources;
+  if (seat === state.active) {
+    const player = state.players[seat];
+    if (player.burn) sources.Burn = 2;
+    if (player.poison) sources.Poison = player.poison;
+    if (player.pirateCoins?.[1 - seat]) sources['Cursed Doubloon'] = player.pirateCoins[1 - seat];
+    if (state.upkeepBagDamage) sources['Bag of Tricks'] = state.upkeepBagDamage;
+    if (state.upkeepDisruptionDamage) sources.Disruption = state.upkeepDisruptionDamage;
+  } else if (state.upkeepFlareDamage) {
+    // Older saves can already contain the result of Cosmic Flare's own damage window.
+    sources['Cosmic Flare'] = (sources['Cosmic Flare'] ?? 0) + state.upkeepFlareDamage;
+  }
+  return sources;
+}
+
+function preventUpkeepDamage(state, seat, kind, amount = 1) {
+  const prevention = (state.upkeepMitigation ??= [{}, {}])[seat];
+  if (kind === 'avoided') prevention.avoided = true;
+  else prevention[kind] = (prevention[kind] ?? 0) + amount;
+}
+
+function upkeepIncoming(state, seat = state.active) {
+  const amount = Object.values(upkeepDamageSources(state, seat)).reduce((total, value) => total + value, 0);
+  const prevention = state.upkeepMitigation?.[seat];
+  const active = seat === state.active;
   return damageAfterPrevention(amount, {
-    flat: state.upkeepPrevention ?? 0,
-    halves: state.upkeepProtect,
-    avoided: state.upkeepInvulnerability
+    flat: (prevention?.flat ?? 0) + (active ? state.upkeepPrevention ?? 0 : 0),
+    halves: (prevention?.halves ?? 0) + (active ? state.upkeepProtect ?? 0 : 0),
+    avoided: prevention?.avoided || active && (state.upkeepEvaded || state.upkeepInvulnerability)
   });
+}
+
+function upkeepUnpreventable(state, seat) {
+  return !state.upkeepSettled && seat === state.active && state.players[seat].cursed ? 4 : 0;
+}
+
+function canEvadeUpkeep(state, seat) {
+  return state.stage === 'upkeep' && state.players[seat].evasive > 0 && upkeepIncoming(state, seat) > 0;
 }
 
 function sideIncoming(event) {
