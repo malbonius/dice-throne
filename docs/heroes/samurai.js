@@ -38,8 +38,9 @@ const samurai = (() => {
     cardChoices(card,{s,seat,one}) {
       if(card===28||card===30){
         const hit=s.pending;
-        return seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
-          ['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+        return (canPlayEarlyAttackModifier(s,seat)||
+          seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+          ['defence','defenceResponse','damage','locked'].includes(s.stage))?one:[];
       }
       return one;
     },
@@ -51,16 +52,14 @@ const samurai = (() => {
       return true;
     },
     cardRollSize(card) { return card===30?5:[28,33].includes(card)?1:0; },
-    resolveCardRoll({id:card,counts,p,opponent,s,hit,grantStatus,grantAttackStatus,updateDamage,drawCards,random}) {
+    resolveCardRoll({id:card,counts,p,opponent,s,hit,grantStatus,grantAttackStatus,drawCards,random}) {
       if(card===28){
-        hit.grossDamage+=counts.Katana?2:0;
+        addAttackDamage(hit,counts.Katana?2:0);
         if(counts.Kabuto)grantAttackStatus(s,opponent,'shame',2);
         if(counts['Rising Sun'])grantStatus(p,'backStrike');
-        updateDamage(hit);
       } else if(card===30){
-        hit.grossDamage+=counts.Katana??0;
+        addAttackDamage(hit,counts.Katana??0);
         grantAttackStatus(s,opponent,'shame');
-        updateDamage(hit);
       } else if(card===33){
         if(counts['Rising Sun']){
           grantStatus(p,'backStrike');

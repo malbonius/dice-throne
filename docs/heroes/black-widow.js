@@ -90,11 +90,11 @@ const blackWidow=(()=>{
         const phase=s.sideDamage?{...s,stage:s.sideDamage.resume}:s;
         return s.widowAgility?.seat===seat&&rollPhase(phase)&&[5,6].includes(s.widowAgility.dice[0])?one:[];
       }
-      if(card===30)return seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+      if(card===30)return canPlayEarlyAttackModifier(s,seat)||seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
       if(card===31)return incoming(s,seat)&&hit?.attack&&seat!==s.active&&!hit.ultimate?one:[];
       return one;
     },
-    applyCard({id:card,s,p,seat,random,grantStatus,updateDamage}){
+    applyCard({id:card,s,p,seat,random,grantStatus}){
       if(card===27){
         const top=p.deck.splice(-5).reverse(),found=top.filter(c=>seatCard(s,seat,c).phase==='upgrade'),rest=top.filter(c=>!found.includes(c));
         p.hand.push(...found);task(s,seat,'order',rest,{revealed:found});return true;
@@ -103,7 +103,7 @@ const blackWidow=(()=>{
       if(card===29){
         s.widowAgility.eludePlayed=true;return true;
       }
-      if(card===30){s.pending.grossDamage+=2+(p.widowUpgradeTurn===s.turn?p.widowUpgradesPlayed:0);updateDamage(s.pending);return true;}
+      if(card===30){addAttackDamage(s.pending,2+(p.widowUpgradeTurn===s.turn?p.widowUpgradesPlayed:0));return true;}
       if(card===32){grantStatus(p,'agility',2);return true;}
       return false;
     },

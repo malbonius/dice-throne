@@ -63,8 +63,8 @@ const duelist=(()=>{
       if(card===26)return steps(p,2,0,1);
       if(card===27)return [{apply:true,label:'Inflict Disarm'},{apply:false,label:'Choose no opponent'}];
       const attack=seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage);
-      if(card===28)return attack?one:[];
-      if(card===29)return attack&&p.footwork<2?one:[];
+      if(card===28)return attack||canPlayEarlyAttackModifier(s,seat)?one:[];
+      if(card===29)return (attack||canPlayEarlyAttackModifier(s,seat))&&p.footwork<2?one:[];
       if(card===30)return attack&&opponent.disarm?one:[];
       if(card===31)return seat!==s.active&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.parlayBlocked&&['defence','defenceResponse','damage'].includes(s.stage)?steps(p,2,0,-1):[];
       if(card===32)return pos.filter(({i})=>dieOwner(d,i)===seat).flatMap(({i,value,label})=>[4,5].filter(v=>v!==value).map(v=>({i,v,label:`${label} → ${v}`})));
@@ -91,10 +91,9 @@ const duelist=(()=>{
       return true;
     },
     cardRollSize(card){return card===28?5:card===33?1:0;},
-    resolveCardRoll({id:card,s,seat,p,hit,counts,updateDamage,grantStatus,drawCards,random}){
+    resolveCardRoll({id:card,s,seat,p,hit,counts,grantStatus,drawCards,random}){
       if(card===28){
-        hit.grossDamage+=counts.Blade??0;
-        updateDamage(hit);
+        addAttackDamage(hit,counts.Blade??0);
         if(counts.Boot>=2)offerSteps(s,seat,1);
       }
       if(card===33){

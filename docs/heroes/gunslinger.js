@@ -34,7 +34,8 @@ const gunslinger = (() => {
       if(card===30)return heroNames(s).map((label,target)=>({label,target}));
       if(card===27||card===31){
         const hit=s.pending, reloading=s.gunReload?.seat===seat;
-        const allowed=seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+        const allowed=canPlayEarlyAttackModifier(s,seat)||january2027(s)&&card===27&&reloading&&hit.grossDamage===undefined||
+          seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
           (['defence','defenceResponse','damage','locked'].includes(s.stage)||card===27&&reloading);
         if(!allowed)return [];
         if(card===27&&(!s.players[seat].reload&&!reloading||hit.wildWest||hit.wildWestUsed))return [];
@@ -49,16 +50,15 @@ const gunslinger = (() => {
       return true;
     },
     cardRollSize(card) { return card===31?5:[30,33].includes(card)?1:0; },
-    resolveCardRoll({id:card,counts,p,opponent,s,hit,target,grantStatus,grantAttackStatus,startSideDamage,updateDamage,drawCards,random}) {
+    resolveCardRoll({id:card,counts,p,opponent,s,hit,target,grantStatus,grantAttackStatus,startSideDamage,drawCards,random}) {
       if(card===30){
         if(counts.Bullet)startSideDamage(s,target,2,'Roulette!');
         if(counts.Dash)grantStatus(s.players[target],'knockdown');
         if(counts.Bullseye)grantStatus(s.players[target],'bounty');
       } else if(card===31){
         const extra=counts.Bullet??0;
-        hit.grossDamage+=extra;
+        addAttackDamage(hit,extra);
         if(extra>=4)grantAttackStatus(s,opponent,'knockdown');
-        updateDamage(hit);
       } else if(card===33){
         if(counts.Bullseye){
           grantStatus(opponent,'bounty');

@@ -55,7 +55,7 @@ const storm=(()=>{
   resolveDefence({state:s,seat,defender:p,counts:c}){if((c.Wind??0)>=3)grantStatus(p,'tornado');if((c.Rain??0)>=2)s.pending.prevention=(s.pending.prevention??0)+2;updateDamage(s.pending);if(c.Cyclone){begin(s,seat,[{kind:'place',left:1}],'damage');return 'stormChoices';}return 'damage';},
   cardChoices(card,{s,seat,one,pos,d}){
    const p=s.players[seat];if(card===25)return slots.filter(k=>p.lightningCharges?.[k]).map(key=>({key,label:`Remove Lightning from ${key}`}));
-   if(card===27)return seat===s.active&&s.pending&&(s.pending.attack??s.pending.effect==='stormOpposites')&&!s.pending.pure&&!s.pending.evaded&&!s.pending.parlayBlocked&&!busy(s)&&['stormAbility','targeting','defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+   if(card===27)return seat===s.active&&s.pending&&(s.pending.attack??(s.pending.effect==='stormOpposites'||canPlayEarlyAttackModifier(s,seat)))&&!s.pending.pure&&!s.pending.evaded&&!s.pending.parlayBlocked&&!busy(s)&&['stormAbility','targeting','defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
    if(card===28)return strike(s,seat)?one:[];
    if(card===29)return canTornado({...s,players:s.players.map((p,i)=>i===seat?{...p,tornado:Math.max(1,p.tornado)}:p)},seat)&&p.tornado>=3&&!s.stormDice?one:[];
    if(card===30)return p.tornado>0?one:[];

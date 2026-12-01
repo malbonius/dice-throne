@@ -83,7 +83,7 @@ const loki=(()=>{
   cardChoices(card,{s,seat,one,heroTargets}){
    const p=s.players[seat],h=s.pending;
    if(card===28)return [{extra:0,label:'Gain 1 Illusion'},...(p.cp>=3?[{extra:2,label:'Spend 2 additional CP · gain 2 Illusions'}]:[])];
-   if([29,30].includes(card))return seat===s.active&&h?.attack&&!h.pure&&!h.evaded&&!h.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+   if([29,30].includes(card))return canPlayEarlyAttackModifier(s,seat)||seat===s.active&&h?.attack&&!h.pure&&!h.evaded&&!h.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
    if(card===31)return heroTargets.flatMap(({target,label})=>(s.players[target].trickBags??[]).map(b=>({target,bagId:b.id,label:`${label} · Bag of Tricks from ${heroNames(s)[b.owner]}`})));
    if(card===32)return p.discard.filter(c=>seatCard(s,seat,c).cost<=2).map(card=>({card,label:seatCard(s,seat,card).name}));
    return one;
@@ -91,14 +91,22 @@ const loki=(()=>{
   applyCard({id:card,s,seat,p,choice,roll}){
    if(card===27){begin(s,seat,[{kind:'bind',target:1-seat,left:3}]);return true;}
    if(card===28){p.cp-=choice.extra;grantStatus(p,'illusion',choice.extra?2:1);return true;}
-   if(card===30){const h=s.pending;h.grossDamage+=h.lokiLiar?4:2;h.lokiPants=true;updateDamage(h);return true;}
+   if(card===30){const h=s.pending;addAttackDamage(h,h.lokiLiar?4:2);h.lokiPants=true;return true;}
    if(card===31){removeBag(s.players[choice.target],choice.bagId);bagRoll(s,choice.target,seat,roll,true);return true;}
    if(card===32){p.discard.splice(p.discard.indexOf(choice.card),1);p.hand.push(choice.card);s.log.unshift(`${heroNames(s)[seat]} takes back ${seatCard(s,seat,choice.card).name}, revealing it to the opponent.`);return true;}
    return false;
   },
   cardRollSize(card){return card===29?4:card===33?1:0;},
   resolveCardRoll({id:card,s,seat,p,counts,hit,drawCards,random}){
-   if(card===29){hit.grossDamage+=(counts.Scepter??0)+(hit.lokiPants&&!hit.lokiLiar?2:0);hit.lokiLiar=true;updateDamage(hit);if(counts.Lies)give(s,1-seat,seat);if(counts.Mischief)give(s,seat,seat);}
+   if(card===29){
+    addAttackDamage(hit,(counts.Scepter??0)+(hit.lokiPants&&!hit.lokiLiar?2:0));
+    hit.lokiLiar=true;
+    if(counts.Lies){
+     if(s.stage==='targeting')hit.lokiCardBags=(hit.lokiCardBags??0)+1;
+     else give(s,1-seat,seat);
+    }
+    if(counts.Mischief)give(s,seat,seat);
+   }
    if(card===33){if(counts.Mischief){grantStatus(p,'illusion');begin(s,seat,[{kind:'bind',target:1-seat,left:3}]);}else drawCards(p,1,random,card);}
    return true;
   },

@@ -69,7 +69,7 @@ const artificer = (() => {
       const attackWindow=['defence','defenceResponse','damage'].includes(s.stage);
       if(p.bots?.nanobot&&active&&s.stage==='upkeep'&&s.artUpkeep?.nanoTurn!==s.turn&&s.players.some(p=>p.nanite)&&p.synth>=cost(p,'nanobot'))
         options.push({key:'nano',label:`Detonate Nanites · ${cost(p,'nanobot')} Synth`});
-      if(p.bots?.shockbot&&active&&(attackWindow||s.stage==='locked')&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+      if(p.bots?.shockbot&&(canPlayEarlyAttackModifier(s,seat)||active&&(attackWindow||s.stage==='locked')&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked)&&
          p.shockTurn!==s.turn&&p.synth>=cost(p,'shockbot'))
         options.push({key:'shock',label:`Shock Bot · +3 damage · ${cost(p,'shockbot')} Synth`});
       if(p.bots?.healbot&&!active&&s.stage==='damage'&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.pure&&!hit.parlayBlocked&&modifiedAttackDamage(hit)>=6&&

@@ -51,8 +51,9 @@ const vampireLord = (() => {
       if(card===29)return Array.from({length:1+Math.min(2,s.players[seat].bloodPower??0)},(_,amount)=>({amount,label:`Spend ${amount} Blood Power`}));
       if(card===32||card===33){
         const hit=s.pending;
-        return seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
-          ['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+        return (card===33&&canPlayEarlyAttackModifier(s,seat)||
+          seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+          ['defence','defenceResponse','damage','locked'].includes(s.stage))?one:[];
       }
       return one;
     },
@@ -74,13 +75,12 @@ const vampireLord = (() => {
       return true;
     },
     cardRollSize(card) { return card===33?5:[31,34].includes(card)?1:0; },
-    resolveCardRoll({id:card,dice,p,opponent,counts,hit,s,seat,gainBloodPower,grantAttackStatus,updateDamage,drawCards,random}) {
+    resolveCardRoll({id:card,dice,p,opponent,counts,hit,s,seat,gainBloodPower,grantAttackStatus,drawCards,random}) {
       if(card===31)gainBloodPower(s,seat,Math.ceil(dice[0]/2));
       if(card===33){
         const extra=counts.Claw??0;
-        hit.grossDamage+=extra;
+        addAttackDamage(hit,extra);
         if(extra>=3)grantAttackStatus(s,opponent,'bleed');
-        updateDamage(hit);
       }
       if(card===34){
         if(counts.Droplet)gainBloodPower(s,seat,3);

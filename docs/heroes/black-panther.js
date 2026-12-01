@@ -61,8 +61,8 @@ const blackPanther=(()=>{
       if(card===27||card===31)return p.kineticEnergy>=2?one:[];
       if(card===32)return p.vibraniumSuit&&incoming(s,seat)?one:[];
       const attack=seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage);
-      if(card===29)return attack&&!hit.undefendable&&!hit.ultimate&&!s.defenceDice.length?one:[];
-      if(card===30)return attack?one:[];
+      if(card===29)return (attack||canPlayEarlyAttackModifier(s,seat))&&!hit.undefendable&&!hit.ultimate&&beforeDefenceChoice(s)?one:[];
+      if(card===30)return attack||canPlayEarlyAttackModifier(s,seat)?one:[];
       return one;
     },
     applyCard({id:card,s,p,seat,grantStatus,bounded}){
@@ -79,9 +79,9 @@ const blackPanther=(()=>{
       return true;
     },
     cardRollSize(card){return card===30?5:[28,33].includes(card)?1:0;},
-    resolveCardRoll({id:card,dice,counts,p,hit,updateDamage,drawCards,random}){
+    resolveCardRoll({id:card,dice,counts,p,hit,drawCards,random}){
       if(card===28)gain(p,Math.ceil(dice[0]/2));
-      if(card===30){hit.grossDamage+=counts.Slash??0;updateDamage(hit);}
+      if(card===30)addAttackDamage(hit,counts.Slash??0);
       if(card===33){
         if(counts.Panther)gain(p,4);
         else drawCards(p,1,random,card);

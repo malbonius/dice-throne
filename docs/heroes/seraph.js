@@ -60,8 +60,9 @@ const seraph = (() => {
       }
       if(card===31||card===32){
         const hit=s.pending;
-        return seat===s.active&&hit?.attack&&!hit.pure&&!hit.ultimate&&!hit.evaded&&!hit.parlayBlocked&&
-          ['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+        return (canPlayEarlyAttackModifier(s,seat)&&!hit.ultimate||
+          seat===s.active&&hit?.attack&&!hit.pure&&!hit.ultimate&&!hit.evaded&&!hit.parlayBlocked&&
+          ['defence','defenceResponse','damage','locked'].includes(s.stage))?one:[];
       }
       return one;
     },
@@ -77,21 +78,20 @@ const seraph = (() => {
       return false;
     },
     cardRollSize(card) { return card===32?5:[31,33].includes(card)?1:0; },
-    resolveCardRoll({id:card,p,opponent,counts,hit,grantStatus,grantAttackStatus,s,updateDamage,drawCards,random}) {
+    resolveCardRoll({id:card,p,opponent,counts,hit,grantStatus,grantAttackStatus,s,drawCards,random}) {
       if(card===31){
-        hit.grossDamage+=counts.Blade?3:0;
+        addAttackDamage(hit,counts.Blade?3:0);
         if(counts.Wings)grantStatus(p,'flight');
         if(counts.Cross)grantStatus(p,'cleanse');
         if(counts.Pendant)grantStatus(p,'holyPresence');
       } else if(card===32){
-        hit.grossDamage+=counts.Blade??0;
+        addAttackDamage(hit,counts.Blade??0);
         if(counts.Pendant)grantAttackStatus(s,opponent,'blindingLight');
       } else if(card===33){
         if(counts.Pendant){grantStatus(p,'flight',2);grantStatus(p,'cleanse',2);}
         else drawCards(p,1,random,card);
         return true;
       } else return false;
-      updateDamage(hit);
       return false;
     },
     complexity: 3,

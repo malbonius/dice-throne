@@ -50,8 +50,8 @@ const headlessHorseman=(()=>{
       if(card===30)return Array.from({length:Math.min(3,p.cp)+1},(_,amount)=>({amount,label:`Spend ${amount} CP`}));
       if(card===27||card===28){
         const attack=seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked;
-        if(card===27)return attack&&p.hauntedHeadSeat===1-seat&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
-        return attack&&p.grim&&!hit.undefendable&&!hit.ultimate&&s.stage==='defence'?one:[];
+        if(card===27)return p.hauntedHeadSeat===1-seat&&(canPlayEarlyAttackModifier(s,seat)||attack&&['defence','defenceResponse','damage','locked'].includes(s.stage))?one:[];
+        return (canPlayEarlyAttackModifier(s,seat)||attack&&s.stage==='defence')&&p.grim&&!hit.undefendable&&!hit.ultimate&&beforeDefenceChoice(s)?one:[];
       }
       if(card===29)return seat!==s.active&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.parlayBlocked&&haunted(s,seat)&&
         ['defence','defenceResponse','damage'].includes(s.stage)?one:[];
@@ -61,8 +61,8 @@ const headlessHorseman=(()=>{
       const hit=s.pending;
       switch(card){
         case 26: if(haunted(s,seat))grantStatus(p,'dreadful',2);else gainGrim(s,seat,2);break;
-        case 27: hit.grossDamage+=3;updateDamage(hit);break;
-        case 28: p.grim--;hit.undefendable=true;hit.shadowSkippedDefence=false;s.stage='damage';break;
+        case 27: addAttackDamage(hit,3);break;
+        case 28: p.grim--;hit.undefendable=true;hit.shadowSkippedDefence=false;if(s.stage==='defence')s.stage='damage';break;
         case 29: hit.prevention=(hit.prevention??0)+3;updateDamage(hit);break;
         case 30: p.cp-=choice.amount;gainGrim(s,seat,choice.amount);break;
         case 31: p.hauntedHeadSeat=choice.target;break;

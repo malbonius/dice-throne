@@ -91,7 +91,7 @@ const raveness = (() => {
       }
       if(card===31)return s.nevermoreRoll||s.stage==='sideDamage'?[]:one;
       const attack=seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage);
-      if(card===29)return attack?one:[];
+      if(card===29)return attack||canPlayEarlyAttackModifier(s,seat)?one:[];
       if(card===30)return attack&&p.nevermoreSeat!==seat?one:[];
       return one;
     },
@@ -108,14 +108,13 @@ const raveness = (() => {
       return false;
     },
     cardRollSize(card){return ({27:5,29:5,33:1})[card]??0;},
-    resolveCardRoll({id:card,counts,s,p,opponent,seat,hit,updateDamage,grantStatus,drawCards,random}){
+    resolveCardRoll({id:card,counts,s,p,opponent,seat,hit,grantStatus,drawCards,random}){
       if(card===27){
         feathers(s,seat,counts.Wing??0);
         if(counts['Raven Eye'])activate(s,seat,1);
       }
       if(card===29){
-        hit.grossDamage+=counts.Talon??0;
-        updateDamage(hit);
+        addAttackDamage(hit,counts.Talon??0);
         feathers(s,seat,1);
       }
       if(card===33){

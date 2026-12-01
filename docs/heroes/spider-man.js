@@ -53,7 +53,7 @@ const spiderMan=(()=>{
   cardChoices(card,{s,seat,one}){
    const p=s.players[seat],h=s.pending,defend=defending(s,seat);
    if(card===27)return defend&&['defence','defenceResponse'].includes(s.stage)&&(s.stage==='defence'||s.defenceKind==='spiderSense')?one:[];
-   if(card===28)return p.invisibility&&seat===s.active&&h?.attack&&!h.pure&&!h.evaded&&!h.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+   if(card===28)return p.invisibility&&(canPlayEarlyAttackModifier(s,seat)||seat===s.active&&h?.attack&&!h.pure&&!h.evaded&&!h.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage))?one:[];
    if(card===29)return defend&&(s.stage==='defence'||s.defenceKind==='spiderSense')&&(!h.spiderSenseResolved||h.spiderSenseSucceeded)?one:[];
    if(card===30)return defend&&p.invisibility&&incomingDamage(s)>0?one:[];
    return one;
@@ -64,7 +64,7 @@ const spiderMan=(()=>{
    if(card===25){inflict(s,1-seat,seat);return true;}
    if(card===26){grantStatus(p,'combo');return true;}
    if(card===27){s.pending.spiderSwing=true;return true;}
-   if(card===28){removeStatus(p,'invisibility');s.pending.grossDamage+=3;updateDamage(s.pending);return true;}
+   if(card===28){removeStatus(p,'invisibility');addAttackDamage(s.pending,3);return true;}
    if(card===29){s.pending.spiderInvisiblePunch=true;return true;}
    if(card===30){removeStatus(p,'invisibility');blackPanther.prevent(s,seat,3,'attack');return true;}
    if(card===31){grantStatus(p,'invisibility');return true;}

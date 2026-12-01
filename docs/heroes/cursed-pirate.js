@@ -180,13 +180,13 @@ const cursedPirate = (() => {
       if (card===29) return d && d.seat!==seat ? pos : [];
       if (card===30 || card===31) {
         const hit=s.pending;
-        return seat===s.active && hit?.attack && !hit.pure && !hit.evaded &&
-          ['defence','defenceResponse','damage','locked'].includes(s.stage) ? one : [];
+        return (canPlayEarlyAttackModifier(s,seat)||seat===s.active && hit?.attack && !hit.pure && !hit.evaded &&
+          ['defence','defenceResponse','damage','locked'].includes(s.stage)) ? one : [];
       }
       if (card===33) return [0,2,4].map((amount,i)=>({amount,label:`Draw ${i+1}${amount?` and take ${amount} damage`:''}`}));
       return one;
     },
-    applyCard({id:card,s,seat,p,opponent,choice,bounded,updateDamage,grantPirateStatus,drawCards,random,startSideDamage}) {
+    applyCard({id:card,s,seat,p,opponent,choice,bounded,grantPirateStatus,drawCards,random,startSideDamage}) {
       if (targetStatus[card]) {
         grantPirateStatus(s,1-seat,targetStatus[card]);
         return true;
@@ -202,7 +202,7 @@ const cursedPirate = (() => {
           startSideDamage(s,seat,1,'Scurvy!',false,{afterPirateStatus:[1-seat,'wither'],keepPending:true});
           return true;
         case 29: choose(s,1-seat,'ransom',{index:choice.i}); return true;
-        case 31: s.pending.grossDamage+=2; updateDamage(s.pending); return true;
+        case 31: addAttackDamage(s.pending,2); return true;
         case 32:
           p.discard.push(...p.hand);
           p.hand=[];
@@ -215,7 +215,7 @@ const cursedPirate = (() => {
         default: return false;
       }
     },
-    resolveCardRoll({id:card,p,opponent,counts,hit,s,seat,bounded,updateDamage,grantPirateStatus,drawCards,discardRandom,random,startSideDamage,seatCard,add}) {
+    resolveCardRoll({id:card,p,opponent,counts,hit,s,seat,bounded,grantAttackStatus,grantPirateStatus,drawCards,discardRandom,random,startSideDamage,seatCard,add}) {
       if (card===23 && counts.Booty) { drawCards(p,2,random,card); gainCP(p,2); }
       if (card===24) {
         if (counts.Cutlass) choose(s,seat,'inspect');
@@ -234,9 +234,11 @@ const cursedPirate = (() => {
         else grantPirateStatus(s,1-seat,'powderKeg');
       }
       if (card===30) {
-        hit.grossDamage+=counts.Cutlass??0;
-        updateDamage(hit);
-        if ((counts.Cutlass??0)>=3) grantPirateStatus(s,1-seat,'powderKeg',true);
+        addAttackDamage(hit,counts.Cutlass??0);
+        if ((counts.Cutlass??0)>=3) {
+          if (s.stage==='targeting') grantAttackStatus(s,opponent,'powderKeg');
+          else grantPirateStatus(s,1-seat,'powderKeg',true);
+        }
       }
       if (card===promoId) {
         if (counts.Skull) grantPirateStatus(s,1-seat,'parlay');

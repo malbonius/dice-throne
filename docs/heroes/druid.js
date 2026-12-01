@@ -65,8 +65,8 @@ const druid=(()=>{
       const p=s.players[seat],hit=s.pending;
       if(card===23||card===25)return heroTargets;
       const attack=seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage);
-      if(card===26)return attack&&p.druidForm==='cat'&&!hit.undefendable&&!hit.ultimate&&!s.defenceDice.length?one:[];
-      if(card===27)return attack&&p.druidForm==='cat'?one:[];
+      if(card===26)return (attack||canPlayEarlyAttackModifier(s,seat))&&p.druidForm==='cat'&&!hit.undefendable&&!hit.ultimate&&beforeDefenceChoice(s)?one:[];
+      if(card===27)return (attack||canPlayEarlyAttackModifier(s,seat))&&p.druidForm==='cat'?one:[];
       if(card===28||card===29)return seat!==s.active&&p.druidForm==='bear'&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.parlayBlocked&&['defence','defenceResponse','damage'].includes(s.stage)?one:[];
       if(card===30)return p.druidForm==='druid'?one:[];
       if(card===31)return heroTargets.filter(({target})=>s.players[target].regenerate1);
@@ -93,10 +93,9 @@ const druid=(()=>{
       return true;
     },
     cardRollSize(card){return ({27:5,30:1,33:1})[card]??0;},
-    resolveCardRoll({id:card,s,seat,p,hit,counts,opponent,updateDamage,grantAttackStatus,startSideDamage,drawCards,random}){
+    resolveCardRoll({id:card,s,seat,p,hit,counts,opponent,grantAttackStatus,startSideDamage,drawCards,random}){
       if(card===27){
-        hit.grossDamage+=counts.Claw??0;
-        updateDamage(hit);
+        addAttackDamage(hit,counts.Claw??0);
         if(counts.Paw>=2)grantAttackStatus(s,opponent,'wound');
       }
       if(card===30){

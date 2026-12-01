@@ -97,7 +97,7 @@ const doctorStrange=(()=>{
   cardChoices(card,{s,seat,one,heroTargets}){
    const h=s.pending,attack=seat===s.active&&h?.attack&&!h.pure&&!h.evaded&&!h.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage);
    if(card===29)return attack&&s.players[seat].spellBook.length?one:[];
-   if(card===30)return attack?one:[];
+   if(card===30)return attack||canPlayEarlyAttackModifier(s,seat)?one:[];
    if(card===31)return seat!==s.active&&h?.attack&&!h.ultimate&&blackPanther.incoming(s,seat)?one:[];
    if(card===32)return heroTargets;
    return one;
@@ -109,10 +109,10 @@ const doctorStrange=(()=>{
    return false;
   },
   cardRollSize(card){return card===33?1:[30,31].includes(card)?2:0;},
-  resolveCardRoll({id:card,s,seat,p,counts,hit,updateDamage,grantStatus,drawCards,random}){
+  resolveCardRoll({id:card,s,seat,p,counts,hit,grantStatus,drawCards,random}){
    if(card===30){
-    hit.grossDamage+=Number(!!counts.Mandala)+2*Number(!!counts.Mantle);
-    if(counts.Amulet)grantAttackStatus(s,s.players[1-seat],'crimsonBands');updateDamage(hit);
+    addAttackDamage(hit,Number(!!counts.Mandala)+2*Number(!!counts.Mantle));
+    if(counts.Amulet)grantAttackStatus(s,s.players[1-seat],'crimsonBands');
     if(counts.Tome)begin(s,seat,[{kind:'cast',zone:'book',left:1}]);
    }
    if(card===31){
