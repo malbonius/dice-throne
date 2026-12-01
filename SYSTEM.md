@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.67 (January 2027 effect order). This patch builds on game 0.53.66.
+Current version is Playtest 0.53.68 (January 2027 Roll Phase timing). This patch builds on game 0.53.67.
+
+## January 2027 Roll Phase timing — Playtest 0.53.68
+
+The active player can play the additional audited Attack Modifiers before applying effects to a target. Early damage goes into the pending attack. Status effects that require the target wait until effects are applied. Run Ya Through! queues its Powder Keg so a duplicate explodes at infliction and Thick Skin II can still prevent the replacement. Liar Liar! keeps the attacking Loki as the source of the recipient’s Bag of Tricks. Blood Boil! counts the target’s Bleed when played after targeting, including Bleed inflicted by that attack.
+
+Budō and Samurai’s other offensive Honor gains are available before targeting. Existing Honor can be spent against the attack to make room when at the stack limit. Reload, the damage roll of Grim Pursuit, and Shock Bot can modify an established attack before targeting.
+
+Sneak Attack and Gambit’s Ace rolls use the existing dice-only response window, including after a saved response is reloaded. Warrior of Wakanda! and Surprise Bite! stop converting damage once the defender rolls or declines defence.
+
+The four remaining issues reproduced in the 0.53.67 check are covered. Review against the consolidated rulebook when it is available.
 
 ## January 2027 effect order — Playtest 0.53.67
 
@@ -8,7 +18,7 @@ When multiple Upkeep effects are available, the active player chooses which to r
 
 Once damage is applied, the active player can order both the Wound and Phoenix Burn removal rolls when they are pending together. The same choice is available for simultaneous end-of-turn effects, including Delayed Poison and Bushido. The current effect and its continuation are preserved in saves. Classic matches use their existing order.
 
-This patch implements the turn-boundary cases of Active Player Priority in the supplied October 2026 announcement. Hero-specific Roll Phase sequences still need a pass for effects that share a timing point. Review against the consolidated rulebook when it is available.
+This patch implements the turn-boundary cases of Active Player Priority in the supplied October 2026 announcement.
 
 ## Offensive timing and hero rulings — Playtest 0.53.66
 
