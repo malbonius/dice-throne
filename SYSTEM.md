@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.57 (game storage safeguards; awaiting device acceptance). User confirmed all 0.53.56, manager 0.8.5 and 0.8.6 tests passed. Manager 0.8.6 remains accepted.
+Current version is Playtest 0.53.58 (grouped Available effects, device acceptance pending). Game 0.53.57 was accepted. Tournament Manager 1.0 is a separate release.
+
+## Available effects redesign — Playtest 0.53.58
+
+The match UI groups legal effects by hero and sorts them into This decision, Dice, Damage and Other effects. The collapsed heading counts rows and calls out choices tied to the current decision. A quantity picker shows only the legal amounts, with the selected spend and payoff on its action button. Effects with distinct actions or targets, including Tactical Advantage, Blood Power and Cleanse, have expandable rows. Inline effects retain the original acting seat, choice indices and dice plans. The UI remembers the panel and active row when returning from the dice editor in the same turn. Single-action effects, hand cards and the existing rules engine use their usual action paths.
+
+The release updates the game UI and verified offline manifest. Saved matches, artwork, hero and engine modules, and bridge protocol v1 retain their existing formats. The optional architecture test harness includes regression checks for the grouped Chi and Tactical Advantage controls and the Guard Break reminder.
+
+Verification: 30 Node test entries passed, including the architecture harness. The 0.53.57 comparison covered 30,932 checks, including 3,254 game transitions, and all 1,528 offline resources passed manifest verification. Chromium checks passed at 320 px and 390 px with touch emulation and at 1,280 px with a mouse. Chromium also verified the upgrade from 0.53.57 with a saved defence, and separately verified a fresh install, offline reload and Chi spend. Physical Android acceptance is pending.
 
 ## Game storage and concurrent-window safeguards — Playtest 0.53.57
 

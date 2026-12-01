@@ -1,8 +1,8 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.57 — single-window game storage safeguards (awaiting device acceptance)**
+**Playtest 0.53.58 — grouped Available effects**
 
-0.53.56 and Tournament Manager 0.8.5/0.8.6 passed all user acceptance tests. Manager remains at accepted 0.8.6.
+Game 0.53.57 passed device acceptance. The stable Tournament Manager 1.0 uses the same integration protocol.
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -15,6 +15,12 @@ python -m http.server 8000 --directory docs
 ```
 
 Open [http://localhost:8000/](http://localhost:8000/), choose both heroes in **Match setup** and select **Set up initiative**. Wait for **Ready for offline play** before disconnecting. If your browser offers **Install app**, you can install from an HTTPS deployment or localhost. The game saves your current match automatically. Open the same address with the same browser profile to resume it after an update.
+
+## What changed in 0.53.58
+
+- **Available effects** counts effect rows for each hero. Phase-specific choices appear first, with a reminder in the closed heading. Dice, damage and other effects follow in a consistent order.
+- Quantity spends show the legal amounts and one clearly labelled spend button. Multi-use effects such as Tactical Advantage and Blood Power group their actions and expand target lists when needed. Single-action effects still go straight to their normal flow.
+- Apply the patch from the repository root over Playtest 0.53.57. On a phone, try Monk’s Chi and Evasive, Tactician’s transfer or reroll, and Duelist’s Guard Break prompt. Wait for 0.53.58 to report ready for offline play.
 
 ## What changed in 0.53.57
 

@@ -54,6 +54,8 @@ let handSeat;
 let diceEdit;
 const dicePicks = new Map();
 const effectDicePlans = [];
+const openEffectPanels = new Map();
+let effectPanelTurn;
 let selectedPotion;
 const handDialog=document.getElementById('hand-dialog');
 const handTitle=document.getElementById('hand-title');
@@ -2112,8 +2114,17 @@ function arena(seat, responding, decisionSeat) {
     ? ` Indomitable Will! will leave ${names[1-state.active]} at 1 Health if the final damage is lethal.` : '';
   let heading, phase, detail='', content='', highStakes='', resurrectPending='', preparedToken;
   const stageEffects = [[],[]];
-  const addEffect = (action, label, attrs = '', owner = seat) =>
-    stageEffects[owner].push(button(action,label,attrs,owner));
+  const addStageEffect = (owner, id, title, control, category = 'decision') => {
+    if (control) stageEffects[owner].push({id, title, control, category});
+  };
+  const addEffect = (action, label, attrs = '', owner = seat) => {
+    const title = phaseEffectTitles[action];
+    addStageEffect(owner, action, title, button(action,label,attrs,owner));
+  };
+  const addAmounts = (owner, action, title, token, amounts, label, outcome) => {
+    if (amounts.length) stageEffects[owner].push(quantityEffectRow({id:action,action,title,token,amounts,label,outcome,
+      seat:owner,category:'decision'}));
+  };
   const naughtyOrNiceDetail='The final die determines whether the opponent is naughty or nice. Dice can be altered before resolution.';
   const footworkPending=!!(duelist.bonus(state,state.active)||duelist.bonus(state,1-state.active));
   if(state.deadpoolRps){
@@ -2361,9 +2372,8 @@ function arena(seat, responding, decisionSeat) {
     const t=state.premonitionTask,player=state.players[t.seat];phase='Income Phase';heading=`${actingName} uses Premonition`;
     if(t.kind==='choose'){
       detail='Choose the normal draw or spend Premonition. After spending tokens, return one of the drawn cards to your deck.';
-      for(const [amount,draw] of [[1,2],[3,3]]){
-        if(player.premonition>=amount)addEffect('choosePremonition',`Spend ${amount} Premonition · draw ${draw}`,`data-amount="${amount}"`);
-      }
+      addAmounts(t.seat,'choosePremonition','Premonition','premonition',[1,3].filter(amount=>player.premonition>=amount),
+        amount=>`Spend ${amount} Premonition · draw ${amount===1?2:3}`, amount=>`Draw ${amount===1?2:3}`);
       content=button('choosePremonition','Normal Income · draw 1','class="primary" data-amount="0"');
     } else if(t.kind==='return'){
       detail='Return one of these newly drawn cards. Other cards in your hand cannot be returned.';
@@ -2648,9 +2658,8 @@ function arena(seat, responding, decisionSeat) {
       phase='Ability choice';heading=pendingAbility;
       const player=state.players[state.active];
       if(p.explosion){
-        for(let count=1;count<=Math.min(p.explosion,player.corpses);count++){
-          addEffect('necroChoice',`Spend ${count} ${count===1?'Corpse':'Corpses'}`,`data-amount="${count}"`);
-        }
+        addAmounts(seat,'necroChoice','Corpses','corpses',effectAmounts(Math.min(p.explosion,player.corpses)),
+          amount=>`Spend ${amount} ${amount===1?'Corpse':'Corpses'}`);
         content=button('necroChoice','Continue without spending Corpses','class="primary" data-amount="0"');
       }else if(p.shroud){
         const kinds=necromancer.types(player);
@@ -2892,9 +2901,8 @@ function arena(seat, responding, decisionSeat) {
     case 'combustion': {
       phase='Combustion';heading='Spend Fire Mastery';
       const max=Math.min(4,state.players[state.active].fireMastery??0);
-      for(let count=1;count<=max;count++){
-        addEffect('chooseMastery',`Spend ${count} Fire Mastery · ${count*p.combustRate} damage`,`data-amount="${count}"`);
-      }
+      addAmounts(seat,'chooseMastery','Fire Mastery','fireMastery',effectAmounts(max),
+        amount=>`Spend ${amount} Fire Mastery · ${amount*p.combustRate} damage`);
       content=button('chooseMastery','Continue without spending Fire Mastery','class="primary" data-amount="0"');
       break;
     }
@@ -2919,9 +2927,13 @@ function arena(seat, responding, decisionSeat) {
       break;
     case 'spiritPayment':
       phase='Ability choice'; heading=pendingAbility;
-      for(const [index,choice] of spiritDiscards(state.players[seat],p.spiritCost).entries()){
-        if(spiritTotal(choice))addEffect('paySpirits',`Spend ${discardLabel(choice)}`,`data-choice="${index}"`);
-        else content=button('paySpirits',discardLabel(choice),`class="primary" data-choice="${index}"`);
+      {
+        const spends = [];
+        for(const [index,choice] of spiritDiscards(state.players[seat],p.spiritCost).entries()){
+          if(spiritTotal(choice))spends.push(button('paySpirits',`Spend ${discardLabel(choice)}`,`data-choice="${index}"`,seat));
+          else content=button('paySpirits',discardLabel(choice),`class="primary" data-choice="${index}"`);
+        }
+        if (spends.length) stageEffects[seat].push(effectChoiceRow('spirits','Spirits',spends,'decision'));
       }
       break;
     case 'overgrowthWells':
@@ -2987,7 +2999,7 @@ function arena(seat, responding, decisionSeat) {
       const roll = {dice:p.effectDice,seat:state.active};
       if(allowed.effectRetry){
         const retry = {type:'effectRetry',limit:1};
-        if(p.tempestChi)stageEffects[seat].push(rerollTray(roll,[{...retry,label:'Spend 1 Chi to reroll selected die'}]));
+        if(p.tempestChi)addStageEffect(seat,'tempest-chi','Chi',rerollTray(roll,[{...retry,label:'Spend 1 Chi to reroll selected die'}]));
         else rerolls.push(retry);
       }
       content=rerollTray(roll,rerolls)+button('resolveEffect','Resolve effect roll','class="primary"');
@@ -3062,7 +3074,7 @@ function arena(seat, responding, decisionSeat) {
       detail=`Assign ${total} incoming damage. Nyra has ${companion.nyra.hp} Health${p.nyraDefenceHeal?` and ${p.nyraDefenceHeal} defence healing pending`:''}.`;
       content=`<div class="controls">${button('settle',`Huntress takes all ${total}`,'data-amount="0"')}
         ${button('settle',`Nyra takes all ${total}`,`data-amount="${total}"`)}</div>`;
-      if(companion.nyraBond&&total>1)stageEffects[seat].push(`<div class="controls"><label>Damage to Nyra
+      if(companion.nyraBond&&total>1)addStageEffect(seat,'nyra-split','Nyra’s Bond',`<div class="controls"><label>Damage to Nyra
         <select id="nyra-damage">${Array.from({length:total-1},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select></label>
         ${button('settle','Spend Nyra’s Bond to split damage','data-nyra-split="true"')}</div>`);
       break;
@@ -3116,8 +3128,15 @@ function arena(seat, responding, decisionSeat) {
       phase='Alchemist';heading=pendingAbility;detail='Resolve the printed attachments and other effects before spending Potions.';content=button('finishAlchemistAbility','Resolve ability effects','class="primary"');break;
     case 'alchemistPotions':
       phase=state.alchemistSpend.defensive?'Defensive Potions':'End of Offensive Roll Phase';heading='Spend attached Potions';detail='Spend eligible Potions, or keep them for later. Potions removed for The Lab or a card do not activate their effects.';
-      for(const [index,choice] of alchemist.spendChoices(state,responding).entries()){
-        addEffect('spendPotion',tokenChoiceLabel(state,{key:choice.key,label:choice.label},responding),`data-choice="${index}"`,responding);
+      {
+        const potions = new Map();
+        for(const [index,choice] of alchemist.spendChoices(state,responding).entries()){
+          const spends = potions.get(choice.key) ?? [];
+          spends.push(button('spendPotion',tokenChoiceLabel(state,{key:choice.key,label:choice.label},responding),
+            `data-choice="${index}"`,responding));
+          potions.set(choice.key,spends);
+        }
+        for (const [key,spends] of potions) stageEffects[responding].push(effectChoiceRow(key,statusLabel(key),spends,'decision',key));
       }
       content=button('finishAlchemistPotions','Finish spending Potions','class="primary"');break;
     case 'wolverineAbility':
@@ -3204,20 +3223,23 @@ function arena(seat, responding, decisionSeat) {
     default:
       phase='Match complete'; heading=state.winner; detail=state.log[1] ?? '';
   }
-  if(allowed.evade&&incomingDamage(state)>0)addEffect('evade','Spend Evasive','',1-state.active);
-  if(allowed.evadeReturn)addEffect('evadeReturn','Spend Evasive · avoid return damage','',state.active);
-  if(allowed.evadeUpkeep)addEffect('evadeUpkeep','Spend Evasive','',state.active);
+  if(allowed.evade&&incomingDamage(state)>0)addStageEffect(1-state.active,'evasive','Evasive',
+    button('evade','Spend Evasive · roll to avoid damage','',1-state.active),'damage');
+  if(allowed.evadeReturn)addStageEffect(state.active,'evasive-return','Evasive',
+    button('evadeReturn','Spend Evasive · roll to avoid return damage','',state.active),'damage');
+  if(allowed.evadeUpkeep)addStageEffect(state.active,'evasive','Evasive',
+    button('evadeUpkeep','Spend Evasive · roll to avoid Upkeep damage','',state.active),'damage');
   if(spiderMan.canSenseReroll(state,responding)){
-    stageEffects[responding].push(rerollTray({dice:state.defenceDice,seat:responding},
-      [{type:'spiderSenseReroll',limit:state.defenceDice.length,label:'Reroll with Spider-Sense · discard Invisibility'}]));
+    addStageEffect(responding,'spider-sense','Spider-Sense',rerollTray({dice:state.defenceDice,seat:responding},
+      [{type:'spiderSenseReroll',limit:state.defenceDice.length,label:'Reroll with Spider-Sense · discard Invisibility'}]),'dice');
   }
 
-  const effects = stageEffects[responding].join('') + matchEffects(state, responding,
-    (action,label,attrs='')=>button(action,label,attrs,responding));
+  const effects = stageEffects[responding].concat(matchEffects(state, responding,
+    (action,label,attrs='')=>button(action,label,attrs,responding)));
   const otherSeat = 1-responding;
   const inlineEffects = inlineEffectSeat(state)===otherSeat ? matchEffects(effectPriorityView(state,otherSeat),otherSeat,
-    (action, label, attrs = '') => button(action,label,`data-effect-seat="${otherSeat}" ${attrs}`)) : '';
-  const otherEffects = stageEffects[otherSeat].join('') + inlineEffects;
+    (action, label, attrs = '') => button(action,label,`data-effect-seat="${otherSeat}" ${attrs}`)) : [];
+  const otherEffects = stageEffects[otherSeat].concat(inlineEffects);
   const otherEffectsTitle = allowed.defend && otherSeat === state.active
     ? `${activeName} · effects before the defence roll` : `Available effects · ${names[otherSeat]}`;
   const playing = state.stage !== 'finished';
@@ -3242,8 +3264,8 @@ function arena(seat, responding, decisionSeat) {
     ${state.log[0]?.startsWith('Crow’s Nest! · ') ? `<p role="status">${state.log[0]}</p>` : ''}
     ${state.thorWillNotice ? `<p role="status">${state.thorWillNotice.message}</p>` : ''}
     ${preparedToken&&state.stage==='announce'&&state.dice.length ? tray(state.dice,state.active,false) : ''}
-    ${effects?`<details class="match-effects" data-disclosure="effects-${state.stage}-${responding}" ${!content?'open':''}><summary>Available effects · ${names[responding]}</summary><div class="effect-options">${effects}</div></details>`:''}
-    ${otherEffects?`<details class="match-effects" data-disclosure="effects-${state.stage}-${otherSeat}"><summary>${otherEffectsTitle}</summary><div class="effect-options">${otherEffects}</div></details>`:''}
+    ${effectPanel(effects, responding, `Available effects · ${names[responding]}`, !content)}
+    ${effectPanel(otherEffects, otherSeat, otherEffectsTitle)}
     ${tokenRollReference(tokenRoll,heading) ||
       cardRollReference(testRoll?.card ?? (testRoll && rollCardSource(testRoll.action)) ?? state.cardRoll,heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
@@ -3254,7 +3276,77 @@ function arena(seat, responding, decisionSeat) {
     </section>`;
 }
 
-function matchEffects(state, responding, renderButton = button) {
+const phaseEffectTitles = {
+  mysticTectonic:'Mountain', thorOverflowDraw:'Electrokinesis', chooseVampireBenefit:'Mesmerize',
+  spendGuardBreak:'Guard Break', horseUpkeep:'Terrorize', chooseSpanner:'Synth', spendSneak:'Sneak Attack',
+  finishOvergrowth:'Wellspring', stormUseCharge:'Charged Effect', spendGlide:'Glide', spendCombo:'Combo'
+};
+const effectCategories = [
+  ['decision','This decision'], ['dice','Dice'], ['damage','Damage'], ['other','Other effects']
+];
+const effectAmounts = max => Array.from({length:max},(_,i)=>i+1);
+
+function effectChoiceRow(id, title, choices, category = 'other', token, expandSingle = false) {
+  return choices.length===1 && !expandSingle ? {id,title,category,control:choices[0]} : {id,title,category,token,choices};
+}
+
+function quantityEffectRow(options) {
+  const {id,title,category,token,amounts} = options;
+  return effectChoiceRow(id,title,[amountEffect(options)],category,token,amounts.length>1);
+}
+
+function amountEffect({action,title,token,amounts,label,seat,outcome,renderButton = (type,text,attrs)=>button(type,text,attrs,seat)}) {
+  if (!amounts.length) return '';
+  if (amounts.length===1) return renderButton(action,label(amounts[0]),`data-amount="${amounts[0]}"`);
+  const name = `effect-amount-${seat}-${action}`;
+  return `<fieldset class="effect-amount" data-effect-quantity>
+    <legend>${tokenChoiceLabel(state,{key:token,label:title},seat)}</legend>
+    <div class="effect-amount-picks">${amounts.map((amount,index)=>`<label>
+      <input type="radio" name="${name}" value="${amount}" ${index===0?'checked':''}><span>${amount}${outcome?` <small>${outcome(amount)}</small>`:''}</span>
+      </label>`).join('')}</div>
+    ${amounts.map((amount,index)=>renderButton(action,label(amount),`data-amount="${amount}" data-effect-commit ${index===0?'':'hidden'}`)).join('')}
+  </fieldset>`;
+}
+
+function effectTargets(title, choices) {
+  if (choices.length===1) return choices[0];
+  return `<details class="effect-targets"><summary>${title}</summary><div class="effect-choices">${choices.join('')}</div></details>`;
+}
+
+function effectPanel(rows, seat, title, initiallyOpen = false) {
+  if (!rows.length) return '';
+  const key = `effects-${state.stage}-${seat}`;
+  const saved = openEffectPanels.get(key);
+  const expiring = [...new Set(rows.filter(row=>row.category==='decision').map(row=>row.title))];
+  const reminder = expiring.length===1 ? `${expiring[0]} available now` : expiring.length ? `${expiring.length} choices for this decision` : '';
+  const sections = effectCategories.map(([category,heading])=>{
+    const entries = rows.filter(row=>row.category===category);
+    if (!entries.length) return '';
+    if (category!=='decision') entries.sort((a,b)=>a.title.localeCompare(b.title,'en'));
+    const markup = entries.map(({id,title,token,control,choices})=>{
+      if (!choices) return `<div class="effect-row">${control}</div>`;
+      return `<details class="effect-row" name="${key}" data-effect-row="${id}" ${saved?.row===id?'open':''}>
+        <summary>${tokenChoiceLabel(state,{key:token,label:title},seat)}</summary>
+        <div class="effect-choices">${choices.join('')}</div></details>`;
+    }).join('');
+    return `<section class="effect-section"><h3>${heading}</h3>${markup}</section>`;
+  }).join('');
+  return `<details class="match-effects" data-effect-panel="${key}" ${saved?.open??initiallyOpen?'open':''}>
+    <summary><span>${title}</span> <small>· ${rows.length} ${rows.length===1?'effect':'effects'}</small>${reminder?`<span class="effect-reminder">${reminder}</span>`:''}</summary>
+    <div class="effect-options">${sections}</div></details>`;
+}
+
+function matchEffects(state, responding, renderButton) {
+  const rows = [];
+  const row = (id, title, control, category = 'other') => {
+    if (control) rows.push({id,title,control,category});
+  };
+  const direct = (action, label, attrs = '', category, id = action) =>
+    row(id,label,renderButton(action,label,attrs),category);
+  const group = (id, title, controls, category, token) => {
+    const choices = controls.filter(Boolean);
+    if (choices.length) rows.push(effectChoiceRow(id,title,choices,category,token));
+  };
   function pickDice(type, title, choices, {mode = 'reroll', context = rollContext(state), byIndex = false} = {}) {
     if (!context) return '';
     const options = choices.flatMap((choice, choiceIndex) => Number.isInteger(choice.index) ? [{
@@ -3266,95 +3358,119 @@ function matchEffects(state, responding, renderButton = button) {
     const index = effectDicePlans.push({context,mode,seat:responding,limit:1,options,title})-1;
     return renderButton('open-effect-dice',title,`data-index="${index}"`);
   }
+  const diceAction = (type, title, choices, settings) => row(type,title,pickDice(type,title,choices,settings),'dice');
   const dieChoices = dice => dice?.map((_,index)=>({index})) ?? [];
-  let content = '';
+  const indexed = (action, choices) => choices.map((choice,index)=>renderButton(action,choice.label,`data-choice="${index}"`));
+  const amountOptions = (id, action, title, token, values, label, category, outcome) => ({id,action,title,token,
+    amounts:values,label,category,outcome,seat:responding,renderButton});
+  const quantity = options => { if (options.amounts.length) rows.push(quantityEffectRow(options)); };
+  const player = state.players[responding];
+
   if(!state.psyReveal){
-  const onomatopoeia = deadpool.onomChoices(state,responding);
-  if(onomatopoeia.length){
-    const title = state.players[responding].curmudgeon ? 'Spend Onomatopoeia' : 'Say a sound · spend Onomatopoeia';
-    content+=pickDice('spendOnomatopoeia',title,onomatopoeia,{mode:'change',context:rollContext(deadpool.view(state))});
+    const onomatopoeia = deadpool.onomChoices(state,responding);
+    if(onomatopoeia.length){
+      const title = player.curmudgeon ? 'Spend Onomatopoeia' : 'Say a sound · spend Onomatopoeia';
+      diceAction('spendOnomatopoeia',title,onomatopoeia,{mode:'change',context:rollContext(deadpool.view(state))});
+    }
+    if(deadpool.canRps(state,responding))direct('spendRps','Spend RPS · play Rock, Paper, Scissors');
+    if(deadpool.canDonut(state,responding))direct('spendDonut','Spend Donut · roll for healing');
+    const cheer = santa.cheerChoices(state,responding).map((choice,index)=>({...choice,choice:index}));
+    const cheerActions = [];
+    for(const {kind,ctx:context} of cheer.length ? santa.contexts(state) : []){
+      const available = cheer.filter(choice=>choice.kind===kind);
+      const target = kind==='board'?'a board die':'a die';
+      cheerActions.push(pickDice('spendCheer',`Spend Cheer · reroll ${target}`,available.filter(choice=>!choice.value),{context}));
+      cheerActions.push(pickDice('spendCheer',`Spend 3 Cheer · set ${target} to 6`,available.filter(choice=>choice.value),{context,mode:'target'}));
+    }
+    group('cheer','Cheer · change or reroll dice',cheerActions,'dice','cheer');
+    if(santa.canNog(state,responding))direct('spendEggNog','Spend 3 Egg Nog · roll for a benefit');
+    quantity(amountOptions('ocean','spendOcean','Ocean · gain CP or heal','strengthOcean',mysticBrawler.oceanChoices(state,responding),
+      n=>n===1?'Spend 1 Ocean · gain 1 CP':'Spend 2 Ocean · gain 1 CP and heal 2','other',n=>n===1?'+1 CP':'+1 CP · heal 2'));
+    if(krampus.canGift(state,responding))direct('spendGift','Spend Gift · draw 1 Reject');
+    if(!(state.krampusTask&&state.stage==='krampusChoices'&&state.krampusTask.queue[0]?.kind==='free')){
+      group('rejects','Activate a Reject',krampus.options(state,responding).map((choice,i)=>
+        rejectOption(choice.reject,renderButton('activateReject',choice.label,`data-choice="${i}"`))));
+    }
+    const lab=alchemist.labChoices(state,responding);
+    if(lab.length){
+      const potions=new Map(alchemist.tokens(state,responding).map(token=>[token.id,token]));
+      for(const choice of lab)choice.confirm=`Remove ${alchemist.tokenLabel(potions.get(choice.tokenId))} and reroll`;
+    }
+    diceAction('alchemistLab','The Lab · remove a Potion and reroll',lab);
+    group('rage','Rage · draw or add damage',wolverine.rageChoices(state,responding).map((choice,i)=>{
+      const control=renderButton('spendRage',choice.label,`data-choice="${i}"`);
+      return Number.isInteger(choice.card)?previewableOption(state,responding,choice.card,control):control;
+    }), 'other','rage');
   }
-  if(deadpool.canRps(state,responding))content+=renderButton('spendRps','Spend RPS · play Rock, Paper, Scissors');
-  if(deadpool.canDonut(state,responding))content+=renderButton('spendDonut','Spend Donut · roll for healing');
-  const cheer = santa.cheerChoices(state,responding).map((choice,index)=>({...choice,choice:index}));
-  for(const {kind,ctx:context} of cheer.length ? santa.contexts(state) : []){
-    const available = cheer.filter(choice=>choice.kind===kind);
-    const target = kind==='board'?'a board die':'a die';
-    content+=pickDice('spendCheer',`Spend Cheer · reroll ${target}`,available.filter(choice=>!choice.value),{context});
-    content+=pickDice('spendCheer',`Spend 3 Cheer · set ${target} to 6`,available.filter(choice=>choice.value),{context,mode:'target'});
-  }
-  if(santa.canNog(state,responding))content+=renderButton('spendEggNog','Spend 3 Egg Nog · roll for a benefit');
-  for(const n of mysticBrawler.oceanChoices(state,responding))content+=renderButton('spendOcean',n===1?'Spend 1 Ocean · gain 1 CP':'Spend 2 Ocean · gain 1 CP and heal 2',`data-amount="${n}"`);
-  if(krampus.canGift(state,responding))content+=renderButton('spendGift','Spend Gift · draw 1 Reject');
-  if(!(state.krampusTask&&state.stage==='krampusChoices'&&state.krampusTask.queue[0]?.kind==='free'))for(const [i,c] of krampus.options(state,responding).entries())content+=rejectOption(c.reject,renderButton('activateReject',c.label,`data-choice="${i}"`));
-  const lab=alchemist.labChoices(state,responding);
-  if(lab.length){
-    const potions=new Map(alchemist.tokens(state,responding).map(token=>[token.id,token]));
-    for(const choice of lab)choice.confirm=`Remove ${alchemist.tokenLabel(potions.get(choice.tokenId))} and reroll`;
-  }
-  content+=pickDice('alchemistLab','The Lab · remove a Potion and reroll',lab);
-  for(const [i,c] of wolverine.rageChoices(state,responding).entries()){
-    const select=renderButton('spendRage',c.label,`data-choice="${i}"`);
-    content+=Number.isInteger(c.card)?previewableOption(state,responding,c.card,select):select;
-  }
-  }
-  if(!state.deadpoolRps&&!(state.deadpoolTask&&state.stage==='deadpoolChoices')&&!state.santaGift&&!(state.santaTask&&state.stage==='santaChoices')&&!(state.mysticTask&&state.stage==='mysticChoices')&&!state.krampusActivation&&state.krampusOverflow===undefined&&!(state.krampusTask&&state.stage==='krampusChoices')&&!(state.alchemistTask&&state.stage==='alchemistChoices')&&!state.psyReveal&&!state.wolverineGain&&!state.wolverineIntimidate&&!(state.stormTask&&state.stage==='stormChoices')){
-  if(storm.canTornado(state,responding))content+=renderButton('spendTornado',`Spend Tornado · borrow one opposing die (${state.stormDice?.count??0}/5 borrowed)`);
-  if(storm.canWind(state,responding))content+=renderButton('spendWindShear',state.players[responding].ragingWindsTurn===state.turn?'Spend Wind Shear · prevent 4 and deal 4 isolated damage':'Spend Wind Shear · prevent 2 and deal 2 isolated damage');
-  for(const c of rogue.ionicChoices(state,responding))content+=renderButton('spendIonic',c.label,`data-status="${c.key}"`);
-  if(rogue.canExpand(state,responding))content+=renderButton('expandIonic','Pay 1 CP · allow four Ionic tokens this turn');
-  if(rogue.canSkyward(state,responding))content+=renderButton('spendSkyward','Spend Skyward · both players roll');
-  if(rogue.boostLeach(state,responding))content+=renderButton('rogueLeachBoost','Pay 1 CP · add 1 to Leach die');
-  }
-  if(!state.deadpoolRps&&!(state.deadpoolTask&&state.stage==='deadpoolChoices')&&!state.santaGift&&!(state.santaTask&&state.stage==='santaChoices')&&!(state.mysticTask&&state.stage==='mysticChoices')&&!state.krampusActivation&&state.krampusOverflow===undefined&&!(state.krampusTask&&state.stage==='krampusChoices')&&!(state.alchemistTask&&state.stage==='alchemistChoices')&&!state.psyReveal&&!state.wolverineGain&&!state.wolverineIntimidate&&!state.rogueGain&&!(state.stormTask&&state.stage==='stormChoices')){
+  const busy = state.deadpoolRps || state.deadpoolTask&&state.stage==='deadpoolChoices' || state.santaGift ||
+    state.santaTask&&state.stage==='santaChoices' || state.mysticTask&&state.stage==='mysticChoices' || state.krampusActivation ||
+    state.krampusOverflow!==undefined || state.krampusTask&&state.stage==='krampusChoices' ||
+    state.alchemistTask&&state.stage==='alchemistChoices' || state.psyReveal || state.wolverineGain || state.wolverineIntimidate ||
+    state.stormTask&&state.stage==='stormChoices';
+  if(busy) return rows;
+
+  if(storm.canTornado(state,responding))direct('spendTornado',`Spend Tornado · borrow one opposing die (${state.stormDice?.count??0}/5 borrowed)`,'','dice');
+  if(storm.canWind(state,responding))direct('spendWindShear',player.ragingWindsTurn===state.turn
+    ?'Spend Wind Shear · prevent 4 and deal 4 isolated damage':'Spend Wind Shear · prevent 2 and deal 2 isolated damage','','damage');
+  group('ionic','Ionic Energy · add damage',rogue.ionicChoices(state,responding).map(choice=>
+    renderButton('spendIonic',choice.label,`data-status="${choice.key}"`)),'damage','ionicEnergy');
+  if(rogue.canExpand(state,responding))direct('expandIonic','Pay 1 CP · allow four Ionic tokens this turn','','damage');
+  if(rogue.canSkyward(state,responding))direct('spendSkyward','Spend Skyward · both players roll');
+  if(rogue.boostLeach(state,responding))direct('rogueLeachBoost','Pay 1 CP · add 1 to Leach die','','dice');
+  if(state.rogueGain) return rows;
+
   const manifest = psylocke.swaps(state,responding);
-  if(manifest.length)content+=pickDice('manifestSwap',`Use Manifest ${state.players[responding].manifestDie} · replace a die`,
-    manifest,{mode:'target',byIndex:true,context:{dice:state.dice,seat:responding}});
-  if(psylocke.canBoost(state,responding))content+=renderButton('manifestBoost',`Use Manifest ${state.players[responding].manifestDie} · add ${Math.ceil(dieValue(state.players[responding].manifestDie,state.players[responding])/2)} attack damage`);
-  content+=pickDice('spendInfiltration','Spend Infiltration · reroll a defence die',psylocke.infiltrationChoices(state,responding));
+  group('manifest',`Manifest ${player.manifestDie}`, [
+    manifest.length && pickDice('manifestSwap',`Use Manifest ${player.manifestDie} · replace a die`,manifest,
+      {mode:'target',byIndex:true,context:{dice:state.dice,seat:responding}}),
+    psylocke.canBoost(state,responding) && renderButton('manifestBoost',
+      `Use Manifest ${player.manifestDie} · add ${Math.ceil(dieValue(player.manifestDie,player)/2)} attack damage`)
+  ], manifest.length?'dice':'damage','manifestDie');
+  diceAction('spendInfiltration','Spend Infiltration · reroll a defence die',psylocke.infiltrationChoices(state,responding));
   const acuity = jeanGrey.acuityChoices(state,responding);
-  content+=pickDice('spendAcuity','Spend 1 Acuity · reroll a die',acuity);
-  for(const [i,c] of acuity.entries())if(c.kind!=='reroll')content+=renderButton('spendAcuity',c.label,`data-choice="${i}"`);
-  for(const [i,c] of jeanGrey.flameChoices(state,responding).entries())content+=renderButton('spendFlameBlast',c.label,`data-choice="${i}"`);
-  for(const [i,c] of jeanGrey.fieldChoices(state,responding).entries())content+=renderButton('spendForceField',c.label,`data-choice="${i}"`);
-  if(!state.iceFreezeChoice&&iceman.canConvert(state,responding))content+=renderButton('iceConvert','Spend 5 board Ice Shards · gain Glide');
-  if(!state.iceFreezeChoice&&iceman.canFreezerConvert(state,responding))content+=renderButton('iceFreezerConvert','Convert 5 stored Ice Shards into stored Glide');
-  const explode=gambit.canExplode(state,responding),dissolve=gambit.dissolveChoices(state,responding);
-  if(explode.length)content+=`<div class="token-actions"><strong>Explode one Ace · Attack Modifier</strong><div class="controls">${explode.map(suit=>renderButton('gambitExplode',`Explode ${statusLabel(suit)}`,`data-status="${suit}"`)).join('')}</div></div>`;
-  if(dissolve.length)content+=`<details class="token-actions"><summary>Spend Dissolution</summary><div class="controls">${dissolve.map((choice,i)=>renderButton('spendDissolution',choice.label,`data-choice="${i}"`)).join('')}</div></details>`;
-  const support=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.supportChoices(state,responding),battlePlan=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.battleChoices(state,responding);
-  if(support.length)content+=`<details class="token-actions"><summary>${names[responding]} · spend Support</summary><div class="controls">
-    ${pickDice('spendSupport','Spend Support · reroll a die',support)}
-    ${support.map((choice,i)=>choice.kind==='reroll'?'':renderButton('spendSupport',choice.label,`data-choice="${i}"`)).join('')}
-    </div></details>`;
-  if(battlePlan.length)content+=`<details class="token-actions"><summary>${names[responding]} · spend Battle Plan</summary><div class="controls">${battlePlan.map((choice,i)=>renderButton('spendBattlePlan',choice.label,`data-choice="${i}"`)).join('')}</div></details>`;
-  if(cyclops.canRecourse(state,responding))content+=renderButton('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack');
-  if(thor.canDraw(state,responding)&&!state.thorOverflow)content+=renderButton('thorDraw','Spend 4 Electrokinesis · draw a card');
-  if(thor.canMove(state,responding))content+=`<details class="token-actions"><summary>Mjölnir · discard a card to ${thor.holder(state,responding)===responding?'throw':'retrieve'}</summary><div class="controls">${state.players[responding].hand.map((id,i)=>previewableOption(state,responding,id,renderButton('thorPassive',`Discard ${seatCard(state,responding,id).name}`,`data-index="${i}"`))).join('')}</div></details>`;
-  if(!state.iceFreezeChoice&&!gambit.forced(state)&&!cyclops.choosing(state)&&!state.thorOverflow&&!(state.thorTask&&state.stage==='thorSequence')&&!state.conjureTask&&!state.lokiTask&&!state.lokiIllusion&&state.lokiBag?.kind!=='choose'){
-  content+=pickDice('spendProbability','Spend Probability Manipulation · change a die',
-    scarletWitch.probabilityChoices(state,responding),{mode:'change'});
-  content+=pickDice('scarletDefenceChange','Double Trouble II · change a die',
-    scarletWitch.defenceChanges(state,responding),{mode:'change',context:{dice:state.defenceDice,seat:responding}});
-  if(scarletWitch.canCrackle(state,responding))content+=renderButton('spendCrackle',`Spend Crackle · +${Math.min(3,Math.max(0,scarletWitch.countedStatuses(state.players[responding])-1))} damage`);
-  const conjure=scarletWitch.conjureChoices(state,responding);
-  if(conjure.length)content+=`<details class="token-actions"><summary>Spend Conjure</summary><div class="controls">${conjure.map((choice,i)=>renderButton('spendConjure',choice.label,`data-choice="${i}"`)).join('')}</div></details>`;
+  group('acuity','Acuity', [pickDice('spendAcuity','Spend 1 Acuity · reroll a die',acuity),
+    ...indexed('spendAcuity',acuity).filter((_,i)=>acuity[i].kind!=='reroll')], 'other','acuity');
+  group('flame-blast','Flame Blast · add attack damage',indexed('spendFlameBlast',jeanGrey.flameChoices(state,responding)),'damage','flameBlast');
+  group('force-field','Force Field · prevent damage',indexed('spendForceField',jeanGrey.fieldChoices(state,responding)),'damage','forceField');
+  if(!state.iceFreezeChoice&&iceman.canConvert(state,responding))direct('iceConvert','Spend 5 board Ice Shards · gain Glide');
+  if(!state.iceFreezeChoice&&iceman.canFreezerConvert(state,responding))direct('iceFreezerConvert','Convert 5 stored Ice Shards into stored Glide');
+  group('explode-ace','Explode one Ace · Attack Modifier',gambit.canExplode(state,responding).map(suit=>
+    renderButton('gambitExplode',`Explode ${statusLabel(suit)}`,`data-status="${suit}"`)),'damage');
+  group('dissolution','Dissolution · spend tokens',indexed('spendDissolution',gambit.dissolveChoices(state,responding)),'other','dissolution');
+  const support=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.supportChoices(state,responding);
+  const battlePlan=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.battleChoices(state,responding);
+  group('support','Support', [pickDice('spendSupport','Spend Support · reroll a die',support),
+    ...indexed('spendSupport',support).filter((_,i)=>support[i].kind!=='reroll')], 'other','support');
+  group('battle-plan','Battle Plan',indexed('spendBattlePlan',battlePlan),'other','battlePlan');
+  if(cyclops.canRecourse(state,responding))direct('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack','','damage');
+  if(thor.canDraw(state,responding)&&!state.thorOverflow)direct('thorDraw','Spend 4 Electrokinesis · draw a card');
+  if(thor.canMove(state,responding))group('mjolnir',`Mjölnir · discard a card to ${thor.holder(state,responding)===responding?'throw':'retrieve'}`,
+    player.hand.map((id,i)=>previewableOption(state,responding,id,renderButton('thorPassive',`Discard ${seatCard(state,responding,id).name}`,`data-index="${i}"`))),'other','mjolnir');
+
+  if(state.iceFreezeChoice||gambit.forced(state)||cyclops.choosing(state)||state.thorOverflow||
+    state.thorTask&&state.stage==='thorSequence'||state.conjureTask||state.lokiTask||state.lokiIllusion||state.lokiBag?.kind==='choose') return rows;
+  diceAction('spendProbability','Spend Probability Manipulation · change a die',scarletWitch.probabilityChoices(state,responding),{mode:'change'});
+  diceAction('scarletDefenceChange','Double Trouble II · change a die',scarletWitch.defenceChanges(state,responding),
+    {mode:'change',context:{dice:state.defenceDice,seat:responding}});
+  if(scarletWitch.canCrackle(state,responding))direct('spendCrackle',
+    `Spend Crackle · +${Math.min(3,Math.max(0,scarletWitch.countedStatuses(player)-1))} damage`,'','damage');
+  group('conjure','Conjure · choose a spell',indexed('spendConjure',scarletWitch.conjureChoices(state,responding)),'other','conjure');
   if(!state.response||state.response.seat===state.active){
-    if(sunElf.canGem(state,state.active))content+=renderButton('spendChargedGem','Spend Charged Gem');
-    const player=state.players[state.active];
-    if(sunElf.canDawn(state,state.active))content+=renderButton('spendSunDawn',`Use Dawn · +${player.sunDial} damage`);
+    if(sunElf.canGem(state,state.active))direct('spendChargedGem','Spend Charged Gem');
+    if(sunElf.canDawn(state,state.active))direct('spendSunDawn',`Use Dawn · +${state.players[state.active].sunDial} damage`,'','damage');
   }
-  if(spiderMan.canInvisibility(state,responding))content+=renderButton('spendInvisibility','Spend Invisibility · activate a Defensive Ability');
-  if(loki.canIllusion(state,responding))content+=renderButton('spendIllusion',`${names[responding]} · spend Illusion`);
-  if(doctorStrange.canPrepare(state,state.active))content+=`<div class="token-actions"><strong>Book of Vishanti · prepare once per turn</strong><div class="controls">${state.players[state.active].hand.filter(doctorStrange.isSpell).map(id=>previewableOption(state,state.active,id,renderButton('prepareSpell',`Prepare ${doctorStrange.spells[id]}`,`data-index="${id}"`))).join('')}</div></div>`;
-  if((responding===state.active||!state.response||state.response.action)&&doctorStrange.canDeja(state,state.active))content+=renderButton('spendDejaVu',`${names[state.active]} · spend Déjà Vu and restart the roll`);
-  if(captainMarvel.canRay(state,responding))content+=renderButton('spendCosmicRay','Spend Cosmic Ray · roll 2 dice');
-  content+=pickDice('spendRadiance','Spend Radiance · set a defence die to 6',
-    captainMarvel.radianceDice(state,responding),{mode:'target',byIndex:true});
-  if(blackWidow.canCovert(state,responding))content+=renderButton('spendCovertOps','Spend Covert Ops');
-  if(state.players[responding].agility&&blackWidow.incoming(state,responding))content+=renderButton('spendAgility','Spend Agility · roll to prevent half damage');
-  if(state.players[responding].vibraniumSuit&&blackPanther.incoming(state,responding))
-    content+=renderButton('spendVibraniumSuit','Spend Vibranium Suit · prevent 3 damage');
+  if(spiderMan.canInvisibility(state,responding))direct('spendInvisibility','Spend Invisibility · activate a Defensive Ability','','damage');
+  if(loki.canIllusion(state,responding))direct('spendIllusion',`${names[responding]} · spend Illusion`,'','damage');
+  if(doctorStrange.canPrepare(state,state.active))group('vishanti','Book of Vishanti · prepare once per turn',
+    state.players[state.active].hand.filter(doctorStrange.isSpell).map(id=>previewableOption(state,state.active,id,
+      renderButton('prepareSpell',`Prepare ${doctorStrange.spells[id]}`,`data-index="${id}"`))));
+  if((responding===state.active||!state.response||state.response.action)&&doctorStrange.canDeja(state,state.active))
+    direct('spendDejaVu',`${names[state.active]} · spend Déjà Vu and restart the roll`,'','dice');
+  if(captainMarvel.canRay(state,responding))direct('spendCosmicRay','Spend Cosmic Ray · roll 2 dice');
+  diceAction('spendRadiance','Spend Radiance · set a defence die to 6',captainMarvel.radianceDice(state,responding),{mode:'target',byIndex:true});
+  if(blackWidow.canCovert(state,responding))direct('spendCovertOps','Spend Covert Ops');
+  if(player.agility&&blackWidow.incoming(state,responding))direct('spendAgility','Spend Agility · roll to prevent half damage','','damage');
+  if(player.vibraniumSuit&&blackPanther.incoming(state,responding))direct('spendVibraniumSuit','Spend Vibranium Suit · prevent 3 damage','','damage');
   const forge = forgemaster.choices(state,responding).map((choice,i)=>({...choice,choice:i}));
   const forgeActions=forge.filter(choice=>choice.index===undefined).map(({label,card,choice})=>{
     const select=renderButton('forgemasterAction',label,`data-choice="${choice}"`);
@@ -3370,70 +3486,88 @@ function matchEffects(state, responding, renderButton = button) {
       if(select)forgeActions.push(previewableOption(state,responding,card,select));
     }
   }
-  if(forgeActions.length)content+=`<div class="token-actions"><strong>${names[responding]} · The Mines and The Forge</strong><div class="controls">${forgeActions.join('')}</div></div>`;
+  group('forge','The Mines and The Forge',forgeActions);
   const shapeSeats=state.stage==='announce'&&!state.response&&inlineEffectSeat(state)===null?[responding,state.active]:[responding];
   for(const owner of shapeSeats){
-    const options=druid.shiftChoices(state,owner);
-    if(options.length)content+=`<div class="token-actions"><strong>${names[owner]} · Shape Shift</strong><div class="controls">${options.map(form=>
-      renderButton('spendShapeShift',`Shift to ${druid.formName(form)} Form`,`data-target="${owner}" data-status="${form}"`)).join('')}</div></div>`;
+    group(`shape-shift-${owner}`,`${names[owner]} · Shape Shift`,druid.shiftChoices(state,owner).map(form=>
+      renderButton('spendShapeShift',`Shift to ${druid.formName(form)} Form`,`data-target="${owner}" data-status="${form}"`)), 'other','shapeShift');
   }
   const featherSeats=state.nevermoreRoll&&!state.response&&inlineEffectSeat(state)===null?[state.nevermoreRoll.owner,state.nevermoreRoll.target]:[responding];
   for(const owner of featherSeats){
-    const options=raveness.featherChoices(state,owner);
-    if(options.length)content+=`<div class="token-actions"><strong>${names[owner]} · spend Feathers</strong><div class="controls">${options.map(option=>
-      renderButton('spendFeather',`${option.cost} Feather · ${option.label}`,`data-target="${owner}" data-status="${option.kind}"`)).join('')}</div></div>`;
+    group(`feathers-${owner}`,`${names[owner]} · Feathers`,raveness.featherChoices(state,owner).map(option=>
+      renderButton('spendFeather',`${option.cost} Feather · ${option.label}`,`data-target="${owner}" data-status="${option.kind}"`)), 'dice','feather');
   }
-  const tokens=tokenChoices(state,responding);
+
   const tactical = tacticalChoices(state,responding);
-  const tacticalActions=tactical.map((choice,index)=>{
-    if(choice.kind==='reroll')return '';
+  const tacticalButtons = tactical.map((choice,index)=>{
     const label = `${choice.cost} Tactical Advantage · ${choice.label}`;
-    return renderButton('spendTactical',choice.status==='timeBomb'
+    return renderButton('spendTactical',choice.kind==='transfer'
       ? tokenChoiceLabel(state,{...choice,label},choice.from) : label,`data-choice="${index}"`);
-  }).filter(Boolean);
-  const tacticalReroll = pickDice('spendTactical','Spend 1 Tactical Advantage · reroll a die',tactical);
-  if(tacticalReroll)tacticalActions.push(tacticalReroll);
-  const grimActions=grimChoices(state,responding).map(kind=>renderButton('spendGrim',
-    kind==='attempt'?'Grim Pursuit · extra Roll Attempt':'Grim Pursuit · roll for attack damage',`data-status="${kind}"`));
-  const tokenActions=state.grimOverflow?grimActions:state.stage==='nyraDamage'?[]:state.tacticalOverflow||state.tacticalRemoval?tacticalActions:[
-    ...tacticalActions,
-    ...grimActions,
-    ...necroActions(state,responding).map(({kind,label})=>renderButton('necroAction',label,`data-status="${kind}"`)),
-    ...(canHealNyra(state,responding)?[renderButton('healNyra','Nyra’s Bond · heal Nyra by 2')]:[]),
-    pickDice('nyraReroll','Nyra takes 1 damage · reroll a die',dieChoices(nyraRerolls(state,responding)),{byIndex:true}),
-    ...artificerActions(state,responding).map(({key,label})=>renderButton('artificerAction',label,`data-status="${key}"`)),
-    ...(canBackStrike(state,responding)?[renderButton('backStrike','Spend Back Strike')]:[]),
-    ...Array.from({length:honorChoices(state,responding)},(_,i)=>renderButton('spendHonor',
-      `Spend ${i+1} Honor · +${i===0?1:3} damage`,`data-amount="${i+1}"`)),
-    ...(canReload(state,responding)?[renderButton('spendReload','Spend Reload')]:[]),
-    ...(canMesmerize(state,responding)?[renderButton('mesmerize','Spend Mesmerize')]:[]),
-    ...bloodPowerChoices(state,responding).map(({cost,label},index)=>
-      renderButton('bloodPower',`${cost} Blood Power · ${label}`,`data-choice="${index}"`)),
-    ...(tokens.flight?[renderButton('flight',tokens.flight==='attack'?'Flight · make the attack undefendable':'Flight · avoid incoming damage')]:[]),
-    pickDice('seedling','Spend Seedling · reroll a die',dieChoices(tokens.seedling),{byIndex:true}),
-    ...(tokens.sapling?[renderButton('sapling','Sapling · heal 1 and gain 1 CP')]:[]),
-    ...(tokens.saplingDraw?[renderButton('saplingDraw','Sapling · draw for 1 CP')]:[]),
-    ...(tokens.dryad?[renderButton('dryad','Dryad · add 3 damage')]:[]),
-    ...tokens.dryadPrevent.map(status=>renderButton('dryadPrevent',`Dryad · prevent ${statusLabel(status)}`,`data-status="${status}"`)),
-    ...(tokens.wellspring?[renderButton('wellspring','Spend Wellspring')]:[]),
-    ...(tokens.smoke?[renderButton('smoke','Spend Smoke Bomb')]:[]),
-    ...(tokens.ninjutsu?[renderButton('ninjutsu','Spend Ninjutsu')]:[]),
-    ...(tokens.evadeSide?[renderButton('evadeSide','Spend Evasive')]:[]),
-    ...paladinBuffs.filter(key=>tokens[key]).map(key=>renderButton(key,`Spend ${statusLabel(key)}`)),
-    ...tokens.cleanse.flatMap(status=>status==='spellbound'?(state.players[responding].boundAbilities??[]).map(b=>renderButton('useCleanse',`Cleanse Spellbound · ${b.key}`,`data-status="spellbound" data-index="${b.id}"`)):status==='bagOfTricks'?(state.players[responding].trickBags??[]).map(b=>renderButton('useCleanse',`Cleanse Bag of Tricks from ${names[b.owner]}`,`data-status="bagOfTricks" data-index="${b.id}"`)):status==='timeBomb'?(state.players[responding].timeBombTimers??[]).map(b=>renderButton('useCleanse',tokenChoiceLabel(state,{key:'timeBomb',bombId:b.id,label:`Cleanse Time Bomb 0:0${b.ticks}`},responding),`data-status="timeBomb" data-index="${b.id}"`)):[renderButton('useCleanse',`Cleanse ${statusLabel(status)}`,`data-status="${status}"`)]),
-    ...Array.from({length:tokens.boost},(_,i)=>renderButton('boostChi',`Spend ${i+1} Chi · +${i+1} damage`,`data-amount="${i+1}"`)),
-    ...Array.from({length:tokens.prevent},(_,i)=>renderButton('preventChi',`Spend ${i+1} Chi · prevent ${i+1}`,`data-amount="${i+1}"`))
-  ].filter(Boolean);
-  if(tokenActions.length)content+=`<div class="token-actions"><strong>${names[responding]} · spend tokens</strong><div class="controls">${tokenActions.join('')}</div></div>`;
-  const tithe=state.stage==='nyraDamage'||state.grimOverflow?{}:titheChoices(state,responding);
-  const titheActions=[
-    ...(tithe.draw?[renderButton('titheDraw',`Draw 1 card · ${titheDrawCost(state.players[responding])} CP`)]:[]),
+  });
+  const tacticalActions = tacticalButtons.filter((_,index)=>!['transfer','reroll'].includes(tactical[index].kind));
+  const transfers = tacticalButtons.filter((_,index)=>tactical[index].kind==='transfer');
+  if(transfers.length) tacticalActions.push(effectTargets('Spend 4 · transfer a status',transfers));
+  tacticalActions.push(pickDice('spendTactical','Spend 1 Tactical Advantage · reroll a die',tactical));
+  if(!state.grimOverflow&&state.stage!=='nyraDamage')group('tactical','Tactical Advantage',tacticalActions,
+    state.tacticalOverflow||state.tacticalRemoval?'decision':'other','tactical');
+  if(state.grimOverflow||state.stage!=='nyraDamage'&&!state.tacticalOverflow&&!state.tacticalRemoval)group('grim','Grim Pursuit',grimChoices(state,responding).map(kind=>
+    renderButton('spendGrim',kind==='attempt'?'Grim Pursuit · extra Roll Attempt':'Grim Pursuit · roll for attack damage',`data-status="${kind}"`)),
+    state.grimOverflow?'decision':'other','grim');
+  if(state.grimOverflow||state.stage==='nyraDamage'||state.tacticalOverflow||state.tacticalRemoval) return rows;
+
+  const tokens=tokenChoices(state,responding);
+  for(const {kind,label} of necroActions(state,responding))direct('necroAction',label,`data-status="${kind}"`,
+    ['spear','spur','spikes'].includes(kind)?'damage':'other',`undead-${kind}`);
+  if(canHealNyra(state,responding))direct('healNyra','Nyra’s Bond · heal Nyra by 2');
+  diceAction('nyraReroll','Nyra takes 1 damage · reroll a die',dieChoices(nyraRerolls(state,responding)),{byIndex:true});
+  for(const {key,label} of artificerActions(state,responding))direct('artificerAction',label,`data-status="${key}"`,'other',`artificer-${key}`);
+  if(canBackStrike(state,responding))direct('backStrike','Spend Back Strike','','damage');
+  quantity(amountOptions('honor','spendHonor','Honor · add damage','honor',effectAmounts(honorChoices(state,responding)),
+    n=>`Spend ${n} Honor · +${n===1?1:3} damage`,'damage',n=>`+${n===1?1:3} damage`));
+  if(canReload(state,responding))direct('spendReload','Spend Reload','','damage');
+  if(canMesmerize(state,responding))direct('mesmerize','Spend Mesmerize','','dice');
+  const bloodPower = bloodPowerChoices(state,responding);
+  const bloodActions = bloodPower.map(({cost,label},index)=>renderButton('bloodPower',`${cost} Blood Power · ${label}`,`data-choice="${index}"`));
+  const removal = bloodActions.filter((_,i)=>bloodPower[i].cost===2);
+  const bloodChoices = bloodActions.filter((_,i)=>bloodPower[i].cost!==2);
+  if(removal.length) bloodChoices.push(effectTargets('Spend 2 · remove a status',removal));
+  group('blood-power','Blood Power',bloodChoices,'other','bloodPower');
+  if(tokens.flight)direct('flight',tokens.flight==='attack'?'Flight · make the attack undefendable':'Flight · avoid incoming damage','','damage');
+  diceAction('seedling','Spend Seedling · reroll a die',dieChoices(tokens.seedling),{byIndex:true});
+  group('sapling','Sapling',[
+    tokens.sapling&&renderButton('sapling','Sapling · heal 1 and gain 1 CP'),
+    tokens.saplingDraw&&renderButton('saplingDraw','Sapling · draw for 1 CP')
+  ],'other','sapling');
+  group('dryad','Dryad',[
+    tokens.dryad&&renderButton('dryad','Dryad · add 3 damage'),
+    ...tokens.dryadPrevent.map(status=>renderButton('dryadPrevent',`Dryad · prevent ${statusLabel(status)}`,`data-status="${status}"`))
+  ], tokens.dryad?'damage':'other','dryad');
+  if(tokens.wellspring)direct('wellspring','Spend Wellspring');
+  if(tokens.smoke)direct('smoke','Spend Smoke Bomb · roll to avoid damage','','damage');
+  if(tokens.ninjutsu)direct('ninjutsu','Spend Ninjutsu','','damage');
+  if(tokens.evadeSide)direct('evadeSide','Spend Evasive · roll to avoid damage','','damage');
+  for(const key of paladinBuffs.filter(key=>tokens[key]))direct(key,`Spend ${statusLabel(key)}`,'','damage');
+  const cleanse = tokens.cleanse.flatMap(status=>{
+    const choose = (label,index) => renderButton('useCleanse',label,`data-status="${status}"${index===undefined?'':` data-index="${index}"`}`);
+    if(status==='spellbound')return (player.boundAbilities??[]).map(b=>choose(`Cleanse Spellbound · ${b.key}`,b.id));
+    if(status==='bagOfTricks')return (player.trickBags??[]).map(b=>choose(`Cleanse Bag of Tricks from ${names[b.owner]}`,b.id));
+    if(status==='timeBomb')return (player.timeBombTimers??[]).map(b=>choose(tokenChoiceLabel(state,
+      {key:status,bombId:b.id,label:`Cleanse Time Bomb 0:0${b.ticks}`},responding),b.id));
+    return [choose(tokenChoiceLabel(state,{key:status,label:`Cleanse ${statusLabel(status)}`},responding))];
+  });
+  group('cleanse','Cleanse · choose a status',cleanse,'other','cleanse');
+  const chi = [
+    amountOptions('chi','boostChi','Chi · add damage','chi',effectAmounts(tokens.boost),n=>`Spend ${n} Chi · +${n} damage`,'damage'),
+    amountOptions('chi','preventChi','Chi · prevent damage','chi',effectAmounts(tokens.prevent),n=>`Spend ${n} Chi · prevent ${n} damage`,'damage')
+  ].filter(options=>options.amounts.length);
+  if (chi.length===1) quantity(chi[0]);
+  if (chi.length===2) group('chi','Chi · add or prevent damage',chi.map(amountEffect),'damage','chi');
+  const tithe = titheChoices(state,responding);
+  group('tithe',abilityName(player.upgrades?.Tithe?'Tithe II':'Tithe'),[
+    tithe.draw&&renderButton('titheDraw',`Tithe · draw 1 card for ${titheDrawCost(player)} CP`),
     pickDice('titheReroll','Tithe · pay 1 CP to reroll a die',dieChoices(tithe.dice),{byIndex:true})
-  ].filter(Boolean);
-  if(titheActions.length)content+=`<div class="token-actions"><strong>${names[responding]} · ${abilityName(state.players[responding].upgrades?.Tithe?'Tithe II':'Tithe')}</strong><div class="controls">${titheActions.join('')}</div></div>`;
-  }
-  }
-  return content;
+  ]);
+  return rows;
 }
 
 function matchTools(responding) {
@@ -3461,6 +3595,18 @@ function render() {
     selectedDefence = undefined;
   }
   effectDicePlans.length = 0;
+  // Remember disclosures across match renders and temporary dice screens within the turn.
+  if (effectPanelTurn===state?.turn && !rollRequest?.setup) {
+    for (const panel of match.querySelectorAll('details[data-effect-panel]')) {
+      openEffectPanels.set(panel.dataset.effectPanel,{
+        open:panel.open, row:panel.querySelector('[data-effect-row][open]')?.dataset.effectRow,
+        scroll:panel.querySelector('.effect-options').scrollTop
+      });
+    }
+  } else {
+    openEffectPanels.clear();
+    effectPanelTurn = state?.turn;
+  }
   const open = new Set(Array.from(match.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
   if (!state || rollRequest?.setup) {
     match.innerHTML = rollRequest ? rollRequestPanel(rollRequest) :
@@ -3480,6 +3626,10 @@ function render() {
   }
   for (const detail of match.querySelectorAll('details[data-disclosure]')) {
     if (open.has(detail.dataset.disclosure)) detail.open = true;
+  }
+  for (const panel of match.querySelectorAll('details[data-effect-panel][open]')) {
+    const saved = openEffectPanels.get(panel.dataset.effectPanel);
+    if (saved?.scroll) panel.querySelector('.effect-options').scrollTop = saved.scroll;
   }
   if(handDialog.open)renderHand();
   bridgePersistFailed=false;
@@ -3883,6 +4033,7 @@ function handleAction(event) {
   }
   if (type==='sell' && (handSeat!==state.active || !canPlayFromHand(state, handSeat))) return;
   const oldState=state, oldStage=state.stage, oldSeat=cardActor(state);
+  const effectPanelKey = target.closest?.('[data-effect-panel]')?.dataset.effectPanel;
   const action={type,index,id:index,ability:abilitiesFor(state,state.active)[Number(target.dataset.ability)]?.name,
     choice:Number(target.dataset.choice??0), target:Number(target.dataset.target),status:target.dataset.status, amount:Number(target.dataset.nyraSplit?document.getElementById('nyra-damage').value:target.dataset.amount), defence:target.dataset.defence};
   if (diceGroup) {
@@ -3948,14 +4099,24 @@ function handleAction(event) {
   const decisionChanged = oldStage!==state.stage || oldState.response?.seat!==state.response?.seat || revealOpened ||
     oldState.mainChoice!==state.mainChoice || type==='alchemistChoice'&&state!==oldState;
   const effectRoll=state!==oldState&&effectRollOnCurrentScreen(oldState,type);
+  const effects = effectPanelKey && match.querySelector(`[data-effect-panel="${effectPanelKey}"]`);
+  const effectFocus = effects?.querySelector('[data-effect-row][open] > summary') ?? effects?.querySelector('summary');
   const focus=decisionChanged||effectRoll ? document.getElementById('action-title')
-    : type==='hold' ? match.querySelector(`button[data-index="${index}"][data-action="hold"]`) : match.querySelector('button[data-action="roll"]:enabled');
+    : effectFocus ?? (type==='hold' ? match.querySelector(`button[data-index="${index}"][data-action="hold"]`) : match.querySelector('button[data-action="roll"]:enabled'));
   if (focus && !handDialog.open) focus.focus({preventScroll:!decisionChanged||type==='defend'||effectRoll});
   else if(handDialog.open) {
     const nextCard=handContent.querySelector('button[data-action="select-card"]');
     (nextCard??handDialog.querySelector('button')).focus({preventScroll:true});
   }
 }
+match.addEventListener('change', event => {
+  const quantity = event.target.closest('input[type="radio"]');
+  const picker = quantity?.closest('[data-effect-quantity]');
+  if (!picker) return;
+  for (const commit of picker.querySelectorAll('[data-effect-commit]')) {
+    commit.hidden = commit.dataset.amount!==quantity.value;
+  }
+});
 match.addEventListener('click',handleAction);
 handContent.addEventListener('click',handleAction);
 deckContent.addEventListener('click',handleAction);
@@ -4256,7 +4417,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.57'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.58'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
