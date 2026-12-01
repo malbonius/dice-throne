@@ -186,7 +186,7 @@ function pendingActionSeat(state, forCards = false) {
 function actor(state) {
   const seat = pendingActionSeat(state);
   if (seat !== undefined) return seat;
-  if(state.stage==='sunMarked'&&!state.pending.ultimate)return 1-state.active;
+  if(state.stage==='sunMarked'&&!attackLocked(state))return 1-state.active;
   if(state.forgeTask)return state.forgeTask.seat;
   if(['forgeMasterwork','forgeArmor'].includes(state.stage))return 1-state.active;
   if(state.stage==='duelMove')return state.duelMovement.seat;

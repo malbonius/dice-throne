@@ -129,8 +129,13 @@ function sideIncoming(event) {
 
 function startSideDamage(state, seat, amount, source, endTurn = false, extra = {}) {
   const parent = state.sideDamage;
+  const pantherLocked = !!(extra.pantherLocked || attackLocked(state));
   if (!extra.keepPending && !parent) state.pending = null;
   state.sideDamage = {seat, amount, source, endTurn, resume: state.stage, ...extra};
+  if (pantherLocked) {
+    state.sideDamage.pantherLocked = true;
+    if (seat !== state.active) state.sideDamage.suppressPassives = true;
+  }
   if (parent) state.sideDamage.parent = parent;
   state.stage = 'sideDamage';
 }

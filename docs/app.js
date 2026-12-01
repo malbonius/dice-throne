@@ -1152,7 +1152,7 @@ const tokenRollActions = {
   spendChargedGem:'chargedGem', evade:'evasive', evadeReturn:'evasive', evadeUpkeep:'evasive', evadeSide:'evasive',
   smoke:'smoke', ninjutsu:'ninjutsu', spendSneak:'sneak', mesmerize:'mesmerize', rerollMesmerized:'mesmerize',
   backStrike:'backStrike', spendReload:'reload', rerollReload:'reload', spendGuardBreak:'guardBreak',
-  rerollUndead:'undead',
+  rollUndead:'undead', rerollUndead:'undead',
   spendGrim:'grim', wellspring:'wellspring', widowBombRoll:'timeBomb', rollPhoenixBurn:'phoenixBurn',
   clearNanites:'nanite', rollTrickBag:'bagOfTricks', rollNevermore:'nevermore', rollPrey:'prey',
   seedling:'seedling', spendCheer:'cheer', spendSupport:'support', spendInfiltration:'infiltration',
@@ -1572,7 +1572,7 @@ const rerollActions = new Set([
 // These effects already show both the empty tray and their own resolution controls.
 const inlineEffectRolls = new Set([
   'deadpoolLuckyRoll', 'rollTrickBag', 'widowBombRoll', 'rollPrey', 'rollNevermore',
-  'rollPhoenixBurn'
+  'rollPhoenixBurn', 'rollUndead'
 ]);
 
 const abilityRollActions = new Set([
@@ -2669,6 +2669,10 @@ function arena(seat, responding, decisionSeat) {
         tokenChoiceLabel(state,{status,label:`Remove ${statusLabel(status)}`},p.seraphTarget),`data-status="${status}"`)).join('')+
         button('resolvePurify','Continue without removing a status','class="primary"');
       break;
+    case 'undeadReady':
+      phase='Undead';heading='Roll for activated Undead';
+      content=testBlankRoll('rollUndead',state.undeadReady,seat)+button('rollUndead','Roll for Undead','class="primary"');
+      break;
     case 'undeadRoll': {
       const pending=state.undeadRoll;
       phase='Undead';heading='Roll for activated Undead';
@@ -3272,7 +3276,7 @@ function arena(seat, responding, decisionSeat) {
     ? `${activeName} · effects before the defence roll` : `Available effects · ${names[otherSeat]}`;
   const playing = state.stage !== 'finished';
   const decisionName = names[decisionSeat];
-  const tokenRoll = testRoll ? testRoll.token : preparedToken ?? currentTokenRoll(state,allowed);
+  const tokenRoll = testRoll ? testRoll.token : state.stage==='undeadReady'?{token:'undead',seat:state.active}:preparedToken ?? currentTokenRoll(state,allowed);
   const recentTokenResult = !testRoll && !['defence','defenceResponse'].includes(state.stage) &&
     state.gunContest?.kind!=='duel' && lastTokenResult?.next === state
     ? tokenRollReference(lastTokenResult.token) + rollResultTray(lastTokenResult) : '';
@@ -4502,7 +4506,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.61'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.62'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
