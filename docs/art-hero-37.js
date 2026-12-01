@@ -7,5 +7,4 @@ window.diceThroneArt ??= {};
 window.diceThroneArt.psylockeAgility = "./art/hero-37/026.webp";
 window.diceThroneArt.infiltration = "./art/hero-37/027.webp";
 window.diceThroneArt.paralyze = "./art/hero-37/028.webp";
-window.diceThroneArt.manifestDie = "./art/hero-37/029.webp";
 window.diceThroneArt.manifestDice = ["./art/hero-37/030.webp", "./art/hero-37/031.webp", "./art/hero-37/032.webp", "./art/hero-37/033.webp", "./art/hero-37/034.webp", "./art/hero-37/035.webp"];

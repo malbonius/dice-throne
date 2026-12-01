@@ -33,17 +33,29 @@ test('all 45 hero catalogues retain board, leaflet, die and unique-card arrays',
   assert.equal(art.sharedCards.length,18);assert.equal(art.marvelSharedCards.length,18);
   for(const k of ['cursedPirateFullBoard','werewolfFullBoard','jeanDarkFullBoard','bearDruidFullBoard','catDruidFullBoard','manifestDice','gambitAces','deadpoolShoot','krampusRejects']) assert.ok(art[k],k);
 });
-test('every original image slot resolves to an offline WebP with the exact source digest',()=>{
+const retiredArtwork = 'art/hero-37/029.webp'; // Superseded single Manifest die image; original source inventory remains historical.
+test('every retained original image slot resolves to an offline WebP with the exact source digest',()=>{
   const refs=flatten(catalogue()).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
-  assert.equal(refs.length,1373);assert.equal(new Set(refs).size,1373);
+  assert.equal(refs.length,1372);assert.equal(new Set(refs).size,1372);
   const expected=new Map(source.images.map(([p,h,b])=>[p,{hash:h,bytes:b}]));
   assert.equal(expected.size,1373);
+  assert.ok(expected.delete(retiredArtwork));
   assert.deepEqual(new Set(refs),new Set(expected.keys()));
   for(const p of refs){const bytes=read(p),row=expected.get(p);assert.equal(bytes.subarray(0,4).toString(),'RIFF',p);assert.equal(bytes.subarray(8,12).toString(),'WEBP',p);assert.equal(bytes.length,row.bytes,p);assert.equal(digest(bytes),row.hash,p);assert.deepEqual(manifest.get(p),row,p);}
 });
 test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
   const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
   assert.equal(Object.keys(map).length,47);assert.deepEqual(map,source.sources);
-  assert.equal(manifest.size,1528);assert.ok([...manifest.keys()].filter(p=>p.startsWith('art/')).length===1373);
+  assert.equal(manifest.size,1527);assert.ok([...manifest.keys()].filter(p=>p.startsWith('art/')).length===1372);
   assert.ok([...manifest].filter(([p])=>/^art-.*\.js$/.test(p)).reduce((sum,[,r])=>sum+r.bytes,0)<60000);
+});
+
+test('obsolete Manifest sheet retired without changing the six live face images or migration ordinals',()=>{
+  const art=catalogue();
+  assert.equal(art.manifestDie,undefined);
+  assert.deepEqual(Array.from(art.manifestDice),Array.from({length:6},(_,i)=>`./art/hero-37/${String(i+30).padStart(3,'0')}.webp`));
+  assert.ok(!manifest.has(retiredArtwork));
+  for(const name of ['icons/die-192.png','icons/die-512.png']) assert.ok(!manifest.has(name));
+  assert.doesNotMatch(read('match-ui.css').toString(),/\.card-token-choices\b/);
+  assert.match(read('app.js').toString(),/key==='manifestDie'\?art\.manifestDice\[/);
 });

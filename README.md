@@ -1,8 +1,8 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.55 — offline retry recovery (awaiting device acceptance)**
+**Playtest 0.53.56 — conservative legacy cleanup (awaiting device acceptance)**
 
-0.53.54 installed on both PC and mobile. Mobile updated quickly without crashes; PC preparation failed twice, the Retry button did not visibly resume it, and refreshing resumed partial preparation until completion. The immediate browser/network failure cause is unknown. The full acceptance checklist was not explicitly reported.
+0.53.55 passed all user acceptance tests. Manager remains 0.8.4.
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -16,12 +16,18 @@ python -m http.server 8000 --directory docs
 
 Open [http://localhost:8000/](http://localhost:8000/), choose both heroes in **Match setup** and select **Set up initiative**. Wait for **Ready for offline play** before disconnecting. If your browser offers **Install app**, you can install from an HTTPS deployment or localhost. The game saves your current match automatically. Open the same address with the same browser profile to resume it after an update.
 
+## What changed in 0.53.56
+
+- Removed unused `.card-token-choices` CSS. Current card choice controls are unchanged.
+- Retired Psylocke's obsolete single Manifest image and its catalogue/manifest entry. All six individual die faces retain their original bytes and paths; original migration ordinals remain unchanged.
+- Removed two superseded install icons. The active application icons and manifest are unchanged.
+- Overlay the patch onto 0.53.55, then delete `docs/art/hero-37/029.webp`, `docs/icons/die-192.png` and `docs/icons/die-512.png` from the repository. The files are no longer referenced; leaving them temporarily does not prevent operation. Do not clear browser storage.
+- Retain uncertain artwork, legacy migration and saved-state compatibility, all hero modules, and bridge v1. The change is housekeeping, not a further major memory optimisation.
+- 23 offline/UI/artwork tests, recovered gameplay suite and 1,527 offline resource hash checks passed. Browser/device acceptance pending.
+
 ## What changed in 0.53.55
 
-- Retain the offline failure message until a replacement worker actually starts. If the browser returns from `registration.update()` without starting installation, display **Reload to resume update** rather than silently dismissing the failure. Reload only on the user's explicit action; finish any current game before using it. Late `updatefound` events restore normal progress.
-- Re-register after a failed first installation; repair an incomplete active version directly rather than requiring an unrelated version update. Report rejected retry errors and the filename associated with exhausted network retries.
-- Verified cache entries are retained, and no cache clearing, forced activation or automatic reload is introduced. Existing images, hero modules, storage keys and bridge v1 are unchanged. Manager remains 0.8.4. The older 0.53.54 interface may still need a manual refresh during this upgrade.
-- All 22 worker/UI/artwork tests and the recovered gameplay suite pass. Real-browser retry behaviour remains to be tested; the immediate cause of the earlier PC failures has not been established.
+- Offline retry and reload-to-resume recovery; all user acceptance tests passed.
 
 ## What changed in 0.53.54
 

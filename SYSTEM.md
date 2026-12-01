@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.55 (offline retry recovery; awaiting device acceptance). 0.53.54 installed on PC and mobile; mobile updated quickly without crashes, PC preparation failed twice and refreshing resumed it until completion. Full functional acceptance not explicitly reported.
+Current version is Playtest 0.53.56 (conservative legacy cleanup; awaiting device acceptance). User confirmed all 0.53.55 tests passed. Manager 0.8.4 remains accepted.
+
+## Conservative legacy cleanup — Playtest 0.53.56
+
+Verified the current runtime references before removing the unused `.card-token-choices` CSS, the two old `docs/icons/die-192.png` / `die-512.png` icons, and Psylocke's superseded `art.manifestDie` image (`docs/art/hero-37/029.webp`). The active token renderer explicitly uses `art.manifestDice[(player.manifestDie||1)-1]`; the six live die images retain paths 030–035, and the migration inventory retains its original source hashes and ordinals. The retired image is excluded from the generated cache manifest, and normal activation garbage collection may reclaim it when safe. Keep all uncertain artwork candidates, saved-state fallbacks and the cache migration code for skipped-version upgrades. All gameplay, hero code and bridge v1 remain unchanged except the app's recorded release number. No user storage deletion. The incremental patch is an overlay; delete the three retired repository files separately.
+
+Verification: 23 offline/worker/UI/artwork tests passed; the recovered gameplay/architecture suite passed; 1,527 resources verified (176,582,296 bytes). The 1,372 retained images match their historical source hashes. Real device acceptance remains required. Next: manager 0.8.5 backup/data integrity hardening.
 
 ## Offline retry recovery — Playtest 0.53.55
 
