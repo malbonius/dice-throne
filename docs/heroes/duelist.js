@@ -40,7 +40,7 @@ const duelist=(()=>{
     const hit=s.pending,p=s.players[seat];
     if(p.footwork===undefined||p.footworkTurn===s.turn||!hit?.attack||hit.pure||hit.parlayBlocked)return '';
     if(seat===s.active)return p.footwork>0?'attack':'';
-    if(hit.ultimate||hit.undefendable)return '';
+    if(attackLocked(s)||hit.undefendable)return '';
     return p.footwork===-1?'draw':p.footwork===-2?'prevent':'';
   }
   return {

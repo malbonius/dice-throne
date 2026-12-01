@@ -46,7 +46,7 @@ const barbarian = (() => {
     },
 
     offersHeadBash(pending, attacker, damage) {
-      return !pending.stun && !pending.ultimate && damage >= headBashDamage &&
+      return !pending.ultimate && damage >= headBashDamage &&
         attacker.hand.includes(headBashId);
     },
 

@@ -53,7 +53,7 @@ const forgemaster=(()=>{
   }
   function eligibleArmor(s){
     const hit=s.pending, {armor}=s.players[1-s.active];
-    if(!armor||!hit?.attack||hit.ultimate||hit.parlayBlocked||hit.armorResolved)return [];
+    if(!armor||!hit?.attack||hit.stun||hit.ultimate||attackLocked(s)||hit.parlayBlocked||hit.armorResolved)return [];
     const normal=!hit.undefendable&&!hit.pure;
     return [normal&&armor.helm?'helm':null,(normal&&armor.shield||armor.shield===3)?'shield':null].filter(Boolean);
   }

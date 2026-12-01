@@ -50,7 +50,7 @@ const rogue=(()=>{
   complexity: 3,
   defenceDiceCount:p=>p.upgrades?.defence?5:4,
   resolveDefence({state:s,defender:p,counts:c}){s.pending.returnDamage+=Math.floor((c.Touch??0)/2);s.pending.prevention=(s.pending.prevention??0)+2*Math.floor((c.Soar??0)/2);const n=Math.floor((c.Ion??0)/2);grantStatus(p,'skyward',n);s.stage='damage';gain(s,1-s.active,n);updateDamage(s.pending);return 'damage';},
-  drive(s,seat,amount){if(heroId(s,seat)===id&&s.players[seat].hp>0&&s.pending?.attack&&!s.pending.ultimate&&amount>0)psylocke.withoutAbility(s,()=>rawGain(s.players[seat],amount>=7?'ionicEnergy2':'ionicEnergy'));},
+  drive(s,seat,amount){if(heroId(s,seat)===id&&s.players[seat].hp>0&&s.pending?.attack&&!s.pending.stun&&!s.pending.ultimate&&!attackLocked(s)&&amount>0)psylocke.withoutAbility(s,()=>rawGain(s.players[seat],amount>=7?'ionicEnergy2':'ionicEnergy'));},
   cardChoices(card,{s,seat,one}){if(card===31)return cloudy(s,seat)?one:[];if(card===32){const c=sugah(s);return c?c.dice.flatMap((v,index)=>[1,2,3,4,5,6].filter(to=>to!==v).map(to=>({index,to,label:`${heroNames(s)[dieOwner(c,index)]}’s die ${index+1}: ${v} → ${to}`}))):[];}return one;},
   applyCard({id:card,s,seat,p,choice,roll,random}){
    if(card===26){grantStatus(s.players[1-seat],'influence');drawCards(p,1,random,card);return true;}
