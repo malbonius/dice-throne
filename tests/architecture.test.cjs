@@ -967,11 +967,12 @@ function checkMatchInterface() {
   match.click('pick-card-die', 3);
   match.click('pick-card-face', 5);
   match.click('pick-card-die', 0);
-  match.click('pick-card-face', 2);
+  assert.match(match.innerHTML, /data-action="pick-card-face"[^>]+data-index="4"/);
+  match.click('pick-card-face', 4);
   assert.match(match.innerHTML, /2 of 2 selected/);
   assert.equal((match.innerHTML.match(/data-action="pick-card-die"/g) ?? []).length, 2);
   match.click('confirm-card-dice');
-  assert.deepEqual(savedMatch().dice, [2,2,3,5,1]);
+  assert.deepEqual(savedMatch().dice, [4,2,3,5,1]);
   assert.deepEqual(savedMatch().players[0].hand, [12]);
   assert.equal(savedMatch().players[0].cp, 2);
 
@@ -984,7 +985,7 @@ function checkMatchInterface() {
   match.click('pick-card-die', 1);
   assert.equal(vm.runInContext('cardRollCalls', context), 0);
   match.click('confirm-card-dice');
-  assert.deepEqual(savedMatch().dice, [2,6,3,5,1]);
+  assert.deepEqual(savedMatch().dice, [4,6,3,5,1]);
   assert.equal(savedMatch().retry.seat, 0);
   assert.equal(savedMatch().uiRollRequest, undefined);
   assert.equal(vm.runInContext('cardRollCalls', context), 1);
@@ -995,7 +996,7 @@ function checkMatchInterface() {
   assert.equal(vm.runInContext('cardRollCalls', context), 1);
   vm.runInContext('Math.random=()=>{ cardRollCalls++; return .5; };', context);
   match.click('retryDie');
-  assert.deepEqual(savedMatch().dice, [2,4,3,5,1]);
+  assert.deepEqual(savedMatch().dice, [4,4,3,5,1]);
   assert.equal(savedMatch().retry, null);
   assert.equal(vm.runInContext('cardRollCalls', context), 2);
 
@@ -1036,6 +1037,27 @@ function checkMatchInterface() {
   assert.deepEqual(savedMatch().dice, [4,4,3,4,5]);
   assert.deepEqual(savedMatch().players[0].hand, []);
   assert.equal(savedMatch().players[0].cp, 2);
+
+  const incomeTurn = start(engine, [0, 1]);
+  incomeTurn.stage = 'discard';
+  incomeTurn.players[0].hand = [];
+  Object.assign(incomeTurn.players[1], {cp: 15, hand: [6], deck: [11, 12, 13]});
+  context.testMatch = plain(incomeTurn);
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  match.click('next');
+  assert.equal(savedMatch().stage, 'income');
+  assert.match(match.innerHTML, /Turn 2 · Income Phase/);
+  context = mount();
+  match.click('open-hand', 1);
+  hand.click('select-card', 6);
+  hand.click('playCard', 6);
+  assert.equal(savedMatch().players[1].cp, 14);
+  assert.match(match.innerHTML, /data-action="collectIncome"/);
+  element('hand-dialog').close();
+  match.click('collectIncome');
+  assert.equal(savedMatch().stage, 'main1');
+  assert.equal(savedMatch().players[1].cp, 15);
+  assert.deepEqual(savedMatch().players[1].hand, [13, 12, 11]);
 
   const ninjaDefence = start(engine, [0, 6]);
   ninjaDefence.stage = 'defenceResponse';

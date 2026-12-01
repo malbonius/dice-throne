@@ -3240,6 +3240,9 @@ function arena(seat, responding, decisionSeat) {
     case 'widowAbility':
       phase='Black Widow';heading='Finish resolving the ability';
       content=button('finishWidowAbility','Continue ability','class="primary"');break;
+    case 'income':
+      phase='Income Phase'; heading=`${activeName} can play Instant Action cards before gaining CP`;
+      content=button('collectIncome','Collect income','class="primary"');break;
     case 'main1':
       phase='Main Phase 1'; heading=`${actingName} can play or sell cards`;
       content=incomeSummary(state.income)+button('begin','Start Offensive Roll','class="primary"');break;
@@ -4507,7 +4510,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.63'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.64'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

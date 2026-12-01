@@ -92,26 +92,47 @@ function resolveIncome(state, roll, random) {
     state.income = {skipped};
     const phase = skipped === 'disarm' || skipped === 'concussion' ? 'income' : 'Income';
     add(`Turn ${state.turn}. ${name} skips ${phase} ${reason}.`);
-  } else if (state.cards && player.premonition && !player.resurrected) {
+    finishIncome(state, roll);
+    return;
+  }
+
+  if (state.cards && player.cp === 15 && !player.resurrected) {
+    const income = {...state, pending: null, stage: 'income'};
+    if (handPlays(income, state.active).some(id => price(income, state.active, id) > 0)) {
+      state.pending = null;
+      state.stage = 'income';
+      delete state.income;
+      return;
+    }
+  }
+  collectIncome(state, roll, random);
+}
+
+function collectIncome(state, roll, random) {
+  const player = state.players[state.active];
+  if (state.cards && player.premonition && !player.resurrected) {
     state.premonitionTask = {seat: state.active, kind: 'choose'};
     state.stage = 'incomePremonition';
     return;
-  } else {
-    const previousCP = player.cp;
-    const coalBlocked = player.coal === 4 && previousCP < 15 && !player.resurrected;
-    if (!player.resurrected) gainCP(player, 1);
-    const previousHand = state.cards ? player.hand.length : player.hand;
-    if (state.cards) drawCards(player, 1, random);
-    else if (player.deck) {
-      player.deck--;
-      player.hand = Math.min(6, player.hand + 1);
-    }
-    const drawn = (state.cards ? player.hand.length : player.hand) - previousHand;
-    state.income = {cp: player.cp - previousCP, drawn, ...(coalBlocked ? {coal: true} : {})};
-    add(`Turn ${state.turn}. ${name} gains ${state.income.cp} CP and draws ${drawn} ${drawn === 1 ? 'card' : 'cards'} in the Income Phase.`);
   }
+  const previousCP = player.cp;
+  const coalBlocked = player.coal === 4 && previousCP < 15 && !player.resurrected;
+  if (!player.resurrected) gainCP(player, 1);
+  const previousHand = state.cards ? player.hand.length : player.hand;
+  if (state.cards) drawCards(player, 1, random);
+  else if (player.deck) {
+    player.deck--;
+    player.hand = Math.min(6, player.hand + 1);
+  }
+  const drawn = (state.cards ? player.hand.length : player.hand) - previousHand;
+  state.income = {cp: player.cp - previousCP, drawn, ...(coalBlocked ? {coal: true} : {})};
+  const name = heroNames(state)[state.active];
+  state.log.unshift(`Turn ${state.turn}. ${name} gains ${state.income.cp} CP and draws ${drawn} ${drawn === 1 ? 'card' : 'cards'} in the Income Phase.`);
+  finishIncome(state, roll);
+}
 
-  if (player.entangle) add(`${name} has one fewer Roll Attempt due to Entangle.`);
+function finishIncome(state, roll) {
+  if (state.players[state.active].entangle) state.log.unshift(`${heroNames(state)[state.active]} has one fewer Roll Attempt due to Entangle.`);
   if (state.cards) prepareMainPhaseOne(state);
   else startOffensiveRoll(state, roll);
 }

@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.63 (Retribution, Shame and Shape Shift). This patch builds on game 0.53.62.
+Current version is Playtest 0.53.64 (Income and dice choices). This patch builds on game 0.53.63.
+
+## Income and dice choices — Playtest 0.53.64
+
+After Upkeep, an active player at 15 CP with a playable Instant Action that costs CP can use the hand before selecting **Collect income**. The Income window can be saved and resumed. Income still grants CP before drawing and uses the existing Premonition and Coal rules. Skipped Income and turns without the cap decision continue automatically.
+
+So Wild! and Twice as Wild! show the current face in the existing dice picker. A same-face choice spends the card and CP normally. The announcement remains in place if all selected faces stay the same. Frozen dice remain unavailable for selection. Both changes apply to both timing profiles.
+
+Timing follows the supplied Dice Throne Advanced Rules and Clarifications entries on Maximum CP Limit and Modifying Dice.
 
 ## Retribution, Shame and Shape Shift — Playtest 0.53.63
 

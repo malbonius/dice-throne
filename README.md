@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.63
+# Dice Throne Offline — Playtest 0.53.64
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.63
+## Latest update — 0.53.64
 
-Full avoidance stops Retribution, and a successful Attack uses the Shame already on the attacker before targeting. In January 2027 matches, Druid makes the defending Shape Shift choice at the attack announcement. Apply this patch over 0.53.62.
+At 15 CP, an eligible paid Instant Action can be played before collecting Income. So Wild! and Twice as Wild! can select a die’s current face. Both changes apply to both rules profiles. Apply this patch over 0.53.63.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.63 | Corrected Retribution after full avoidance, Shame at activation and Druid’s Shape Shift timing. |
 | 0.53.62 | Corrected Powder Keg explosions, Stun and Ultimate lockouts, and Undead removal timing. |
 | 0.53.61 | Combined ordinary Upkeep damage and moved Wound and Phoenix Burn removal rolls after damage. |
 | 0.53.60 | Added January 2027 action priority, response prompts and deck exhaustion rules for new matches. |

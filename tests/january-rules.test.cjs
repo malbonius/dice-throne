@@ -732,3 +732,100 @@ test('January Druid can choose Bear at announcement but cannot shift after rolli
   assert.equal(state.players[1].druidForm, 'druid');
   assert.equal(state.pending.damage, 6);
 });
+
+function startSecondTurn(state) {
+  state.stage = 'main';
+  state = step(state, 'endMain');
+  if (state.response) state = step(state, 'passResponse');
+  state = step(state, 'next');
+  return state.response ? step(state, 'passResponse') : state;
+}
+
+test('the active player at the CP cap can play Double Up before collecting Income once', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = begin([0, 0], rules);
+    Object.assign(state.players[1], {cp: 15, hand: [6], deck: [11, 12, 13]});
+    state = startSecondTurn(state);
+    assert.equal(state.stage, 'income');
+    assert.equal(state.income, undefined);
+    assert.equal(cardActor(state), 1);
+    state.players[0].hand = [6];
+    assert.equal(cardChoices(state, 0, 6).length, 0);
+    assert.equal(step(state, 'playCard', {seat: 0, id: 6, choice: 0}), state);
+    assert.equal(step(state, 'sell', {id: 6}), state);
+    state = play(plain(state), 1, 6);
+    assert.equal(state.players[1].cp, 14);
+    assert.deepEqual([...state.players[1].hand], [13, 12]);
+    assert.deepEqual([...state.players[1].deck], [11]);
+    state = step(plain(state), 'collectIncome');
+    assert.equal(state.stage, 'main1');
+    assert.equal(state.players[1].cp, 15);
+    assert.deepEqual([...state.players[1].hand], [13, 12, 11]);
+    assert.deepEqual(plain(state.income), {cp: 1, drawn: 1});
+    assert.equal(step(state, 'collectIncome'), state);
+  }
+});
+
+test('the Income prompt can be passed and is skipped for automatic or skipped Income', () => {
+  for (const [cp, hand, concussion, stage, expectedIncome] of [
+    [15, [6], false, 'income', {cp: 0, drawn: 1}],
+    [14, [6], false, 'main1', {cp: 1, drawn: 1}],
+    [15, [9], false, 'main1', {cp: 0, drawn: 1}],
+    [15, [7], false, 'main1', {cp: 0, drawn: 1}], // No status to remove with Buh, Bye!
+    [15, [6], true, 'main1', {skipped: 'concussion'}]
+  ]) {
+    let state = begin();
+    Object.assign(state.players[1], {cp, hand, concussion, deck: [12]});
+    state = startSecondTurn(state);
+    assert.equal(state.stage, stage);
+    if (stage === 'income') state = step(state, 'collectIncome');
+    assert.deepEqual(plain(state.income), expectedIncome);
+  }
+
+  let state = begin([0, 0]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {cp: 15, hand: [6]});
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.stage, 'main1');
+  assert.deepEqual(plain(state.income), {skipped: 'first-turn'});
+});
+
+test('Income starts after Upkeep and preserves Coal and Premonition after an Instant Action', () => {
+  let state = begin([0, 27]);
+  Object.assign(state.players[1], {cp: 15, coal: 4, burn: true, premonition: 1, hand: [6], deck: [8, 11, 12, 13]});
+  state = startSecondTurn(state);
+  assert.equal(state.stage, 'upkeep');
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.stage, 'income');
+  assert.equal(state.players[1].hp, 48);
+  state = play(state, 1, 6);
+  state = step(state, 'collectIncome');
+  assert.equal(state.stage, 'incomePremonition');
+  assert.equal(state.players[1].cp, 14);
+  state = step(state, 'choosePremonition', {amount: 1});
+  assert.equal(state.players[1].coal, 0);
+  assert.equal(state.players[1].hp, 48);
+  state = step(state, 'returnPremonition', {index: 8, status: 'top'});
+  state = step(state, 'completePremonition');
+  assert.equal(state.stage, 'main1');
+  assert.deepEqual([...state.players[1].hand], [13, 12, 11]);
+  assert.deepEqual(plain(state.income), {cp: 0, drawn: 1, premonition: 1, coal: true});
+});
+
+test('So Wild and Twice as Wild can select current faces and preserve other cards’ limits', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = announce(begin([0, 1], rules), 'Smack', [1, 1, 1, 2, 4]);
+    Object.assign(state.players[0], {cp: 6, hand: [11, 13, 8, 18]});
+    assert.ok(!cardChoices(state, 0, 8).some(({i, v}) => i === 0 && v === 1));
+    assert.ok(!cardChoices({...state, dice: [1, 1, 1, 2, 6]}, 0, 18).some(({i}) => i === 4));
+    state = play(state, 0, 13, ({i, v}) => i === 0 && v === 1);
+    assert.equal(state.stage, 'announce');
+    assert.equal(state.players[0].cp, 4);
+    assert.deepEqual([...state.dice], [1, 1, 1, 2, 4]);
+    state = play(state, 0, 11, ({i, j, v, w}) => i === 3 && v === 2 && j === 4 && w === 5);
+    assert.equal(state.stage, 'offence');
+    assert.equal(state.players[0].cp, 1);
+    assert.deepEqual([...state.dice], [1, 1, 1, 2, 5]);
+    assert.deepEqual([...state.players[0].discard], [13, 11]);
+  }
+});

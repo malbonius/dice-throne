@@ -342,6 +342,7 @@ function cardChoices(s,seat,id) {
  if(s.krampusActivation&&!(hero===krampus.id&&seat===s.krampusActivation.seat&&[28,29,30,31].includes(id)))return [];
  if(!s.cards || s.alchemistTask&&s.stage==='alchemistChoices' || s.alchemistSpend&&s.stage==='alchemistPotions'&&seat!==s.alchemistSpend.seat || s.wolverineIntimidate || s.wolverineGain&&!s.wolverineRageRoll || s.stormTask&&s.stage==='stormChoices' || s.rogueGain || s.psyReveal || s.iceFreezeChoice || s.conjureTask || s.lokiTask || s.lokiIllusion || s.lokiBag?.kind==='choose' || s.widowTask || s.widowReveal || s.forgeTask || s.retry || s.growth || s.mainChoice || s.pirateChoice || s.bloodOverflow || s.honorOverflow || s.grimOverflow || s.tacticalOverflow || s.tacticalRemoval || s.mesmerizeRoll?.choosing || ['artSpanner','artBuild','artFreeBots'].includes(s.stage) || !p.hand.includes(id) ||['finished','discard','nyraDamage','petulant','paleMoonChoice'].includes(s.stage)) return [];
  const c=seatCard(s,seat,id), d=rollContext(s);
+ if(s.stage==='income'&&!d&&(seat!==s.active||c.phase!=='instant'))return [];
  if(s.mysticContest&&![8,9,11,12,13,14,16,18].includes(id)&&!(hero===mysticBrawler.id&&[31,32,33].includes(id)))return [];
  if(s.alchemistRoll&&![8,9,11,12,13,14,16,18].includes(id))return [];
  if(s.wolverineRageRoll&&![8,9,11,12,13,14,16,18].includes(id))return [];
@@ -394,9 +395,16 @@ function cardChoices(s,seat,id) {
   if(s.stage==='locked'&&vineDamage(s))return heroes.filter(x=>x.target===s.active&&returnDamageFor(s)>0);
   return s.stage==='damage'?heroes.filter(x=>(x.target===s.active?returnDamageFor(s):incomingDamage(s))>0):[];
  }
- if(id===11||hero===3&&id===29&&p.shadows)return [...flips,...flips.flatMap(first=>flips.filter(second=>second.i>first.i).map(second=>({label:`${first.label}, ${second.label}`,i:first.i,v:first.v,j:second.i,w:second.v})))];
+ const pairedFlips=options=>options.flatMap(first=>options.filter(second=>second.i>first.i).map(second=>({label:`${first.label}, ${second.label}`,i:first.i,v:first.v,j:second.i,w:second.v})));
+ if(id===11||id===13){
+   const sameFace=writable.map(({i,label,value})=>({label:`${label} → ${value}`,i,v:value}));
+   if(id===13)return [...flips,...sameFace];
+   const additionalPairs=pairedFlips([...flips,...sameFace]).filter(({i,v,j,w})=>v===pos[i].value||w===pos[j].value);
+   return [...flips,...pairedFlips(flips),...sameFace,...additionalPairs];
+ }
+ if(hero===3&&id===29&&p.shadows)return [...flips,...pairedFlips(flips)];
  if(id===12)return writableOwn.flatMap(first=>[{label:`Reroll ${first.label} first`,i:first.i},...writableOwn.filter(second=>second.i>first.i).map(second=>({label:`Reroll ${first.label} and ${second.label} together`,i:first.i,j:second.i}))]);
- if(id===13||hero===3&&id===29)return flips;
+ if(hero===3&&id===29)return flips;
  if(id===14)return writableOwn.flatMap(first=>ownDice.filter(second=>first.value!==second.value&&dieValue(second.value,p)).map(second=>({label:`Set ${first.label} to ${second.label}`,i:first.i,v:second.value})));
  if(id===15)return ['offence','announce'].includes(s.stage)?[{label:names[s.active]}]:[];
  if(id===16)return writable.filter(die=>dieOwner(d,die.i)!==seat);
@@ -1287,6 +1295,7 @@ function legal(state) {
     case 'monkChoice': return {chooseMonkReward:true};
     case 'choice': return {chooseEffect:true};
     case 'preventStatus': return {preventStatus:true};
+    case 'income': return {collectIncome:true};
     case 'main1': return {begin:true};
     case 'discard': return {next:state.players[state.active].hand.length<=6};
     case 'locked': return {settle:true,...prey};
@@ -1326,7 +1335,7 @@ function transition(previous, action, roll, random=Math.random, responseMode=fal
 function inlineEffectSeat(view) {
  if(view.response||!view.cards||attackLocked(view)||view.retry)return null;
  if(view.stage==='jeanBurnRoll'&&!view.jeanBurnRoll?.dice)return null;
- if(['discard','finished','nyraDamage'].includes(view.stage)||view.psyReveal||
+ if(['income','discard','finished','nyraDamage'].includes(view.stage)||view.psyReveal||
     view.tacticalRemoval||view.tacticalOverflow||view.grimOverflow||view.honorOverflow||view.bloodOverflow)return null;
  if(january2027(view))return cardActor(view)===view.active?null:view.active;
  return 1-cardActor(view);
@@ -1340,12 +1349,12 @@ function transitionStep(previous, action, roll, random, responseMode){
    return flushPowderKegs(state);
  }
  const voluntary=voluntaryEffects.has(action.type);
- if(voluntary&&(january||attackLocked(previous))){
+ if(voluntary&&(january||attackLocked(previous)||previous.stage==='income')){
    const seat=action.effectSeat??(action.attackerEffect?previous.active:undefined)??
      (['spendShapeShift','spendFeather'].includes(action.type)?action.target:
        ['evade','spiderSenseReroll','extraDefence','widowDefenceReroll','rerollDuel'].includes(action.type)||
        action.type==='abilityReroll'&&previous.stage==='defenceResponse'&&!previous.cardRoll?1-previous.active:cardActor(previous));
-   if(seat!==previous.active&&attackLocked(previous)||january&&!januaryEffectAllowed(previous,seat,action))return previous;
+   if(seat!==previous.active&&(attackLocked(previous)||previous.stage==='income')||january&&!januaryEffectAllowed(previous,seat,action))return previous;
  }
  if(january){
    if(handoff&&action.type!=='passResponse'&&action.type!=='playCard'&&!voluntary)return previous;
@@ -3586,6 +3595,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       continueOffence(state.pending);break;
     case 'completePremonition':
       state.premonitionTask=null;prepareMainPhaseOne(state);break;
+    case 'collectIncome':
+      collectIncome(state,roll,random);break;
     case 'spendDejaVu':
       if(state.rogueRoll?.kind==='influence'){attacker.influence=0;delete state.rogueRoll;}
       state.response=null;

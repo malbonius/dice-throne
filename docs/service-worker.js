@@ -1,12 +1,12 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.63';
+const version = '0.53.64';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","e2c4f1f31b174ae04d3d3f0149357ff0b944a94bcffc6d65fd218e3cfc19b99e",18823],
+  ["index.html","48e4369a482a02dd88e4c5047fb1b4abbe87c853e3d7b0485bf91d29f13fe1cd",18823],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
   ["match-ui.css","22f39cf1bc60fbb1e00cb24b7cbc06ab446a7aa635d6dbf676c20878a27eabe2",29499],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
@@ -57,11 +57,11 @@ const manifest = /* manifest:start */
   ["heroes/santa.js","fec828dd95a52def3639d016a0854653c6069a00668f2605277872471ecc87a5",15370],
   ["heroes/deadpool.js","c023f3545a8dd345fb4d8f3f172363ecef8f98892b8f5bd4c9555e5dbf4c998a",17411],
   ["damage.js","71a39572c63cf8bffa0d50be1abc510f22c28cebf03bf327d56605f8d1c76adb",7013],
-  ["turn.js","9383d986fdabbf8b0809ec44d796ebfd6fe695d1fa34b9cc4cb3d79aed5c6e4c",9656],
+  ["turn.js","aff90535d46c6cd276ba9b9abc2b2ca08a149f728a682a48cc57f0385f6a796c",10312],
   ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
-  ["engine.js","8306c627001b6abe722c9efee49093d218e74c603c56865db85dd047859cbe8c",240236],
+  ["engine.js","df6f5b993d53d3e7e3e22e856a76bcded17e33239edbf523e98a1b3d54b1c407",240893],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","b1a6ac4c2c9e02d9a25a953931f87b16049847448e30aba62b8f3185bad34968",302350],
+  ["app.js","c38fbcc58b07f065fd9777e98a801632777dbd6b915e18801644fa932a0b6ba5",302550],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],
