@@ -1594,6 +1594,12 @@ function upcomingTokenRoll(view, type) {
     return token ? {token,seat,count:1} : null;
   }
   if (type==='resolveUpkeep' && view.stage==='upkeep') {
+    if(january2027(view)){
+      const effect=selectedJanuaryUpkeepEffect(view);
+      if(effect?.key==='bleed')return {token:'bleed',seat,count:player.bleed};
+      if(effect?.key==='powderKeg')return {token:'powderKeg',seat,count:1};
+      return null;
+    }
     if (player.bleed && !view.bleedChecked) return {token:'bleed',seat,count:player.bleed};
     if (player.holyPresence && !view.holyPresenceChecked) return null;
     if (player.powderKeg && !view.pirateKegChecked) return {token:'powderKeg',seat,count:1};
@@ -2839,9 +2845,22 @@ function arena(seat, responding, decisionSeat) {
       phase='Ability choice';heading='Full Moon';
       content=button('paleMoonChoice','Gain 1 CP','data-choice="0"')+button('paleMoonChoice','Gain a Moon Shard','data-choice="1"');
       break;
+    case 'upkeepAfterDamage':
+      phase='Upkeep'; heading='Choose the next removal roll';
+      content=upkeepRemovalChoices(state).map(status=>
+        button('chooseUpkeepRemoval',status,`data-status="${status}"`)).join('')||
+        button('finishUpkeepRemoval','Finish Upkeep','class="primary"');
+      break;
     case 'upkeep': {
       phase='Upkeep'; heading=`${activeName} resolves upkeep`;
       const hero=state.players[state.active];
+      if(allowed.chooseUpkeepEffect){
+        heading='Choose the next Upkeep effect';
+        detail='Ordinary damage is applied together at the end of Upkeep.';
+        content=januaryUpkeepEffects(state).map(({key,label,amount})=>
+          button('chooseUpkeepEffect',amount?`${label} · ${amount} ${key==='Cursed'?'unpreventable ':''}damage`:label,`data-status="${key}"`)).join('');
+        break;
+      }
       if(allowed.forgeUpkeep){
         heading='The Mines';detail='You may Mine your deck during upkeep.';
         content=button('forgeUpkeep','Mine your deck','data-status="mine"')+button('forgeUpkeep','Skip mining','data-status="skip"');
@@ -2883,7 +2902,9 @@ function arena(seat, responding, decisionSeat) {
           button('resolveUpkeep',preparedToken.count===1?'Roll die':'Roll dice','class="primary"');
         break;
       }
-      if (allowed.resolveUpkeep && !(hero.holyPresence && !state.holyPresenceChecked)) {
+      const holyPresence=january2027(state)?selectedJanuaryUpkeepEffect(state)?.key==='holyPresence':
+        hero.holyPresence&&!state.holyPresenceChecked;
+      if (allowed.resolveUpkeep && !holyPresence) {
         detail=[detail,upkeepDetail()].filter(Boolean).join(' ');
         resurrectPending=upkeepTotals().map(({owner,damage})=>{
           const heal=owner===state.active?(state.upkeepBagHeal??0)+(state.upkeepDonutHeal??0)+(state.upkeepOceanHeal??0):0;
@@ -2892,7 +2913,7 @@ function arena(seat, responding, decisionSeat) {
       }
       content=(allowed.checkWound?button('checkWound','Resolve a Wound token'):'')+
         (allowed.checkRegenerate?button('checkRegenerate','Resolve Regenerate'):'')+(allowed.collectSynth?button('collectSynth','Use Scrap Collector'):'')+(allowed.clearNanites?button('clearNanites','Check Nanites'):'')+
-        (allowed.resolveUpkeep?button('resolveUpkeep',hero.holyPresence&&!state.holyPresenceChecked?'Apply Holy Presence':'Resolve upkeep','class="primary"'):'');
+        (allowed.resolveUpkeep?button('resolveUpkeep',holyPresence?'Apply Holy Presence':'Resolve upkeep','class="primary"'):'');
       break;
     }
     case 'artSpanner':
@@ -3250,6 +3271,12 @@ function arena(seat, responding, decisionSeat) {
       phase='Discard Phase'; heading=`${actingName} finishes the turn`;
       detail=allowed.next?'You have six or fewer cards.':'Sell cards until you have six or fewer.';
       content=button('next',`Start ${names[1-seat]}’s turn`,`class="primary" ${allowed.next?'':'disabled'}`);break;
+    case 'turnEnd':
+      phase='End of turn'; heading='Choose the next end-of-turn effect';
+      content=turnEndEffects(state).map(([key,label])=>
+        button('chooseTurnEndEffect',label,`data-status="${key}"`)).join('')||
+        button('finishTurnEnd',`Start ${names[1-seat]}’s turn`,'class="primary"');
+      break;
     case 'main':
       if(state.cards){
         phase='Main Phase 2'; heading=`${actingName} can play or sell cards`;
@@ -4510,7 +4537,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.66'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.67'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

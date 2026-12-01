@@ -16,6 +16,7 @@ function needsTurnStartUpkeep(state, opening = false) {
 
 function resetUpkeepDamage(state) {
   delete state.upkeepSources;
+  delete state.orderedUpkeepDamage;
   delete state.upkeepMitigation;
   state.upkeepEvaded = false;
   state.upkeepPrevention = 0;
@@ -24,6 +25,95 @@ function resetUpkeepDamage(state) {
   delete state.upkeepDisruptionDamage;
   delete state.upkeepFlareDamage;
   state.upkeepProtect = 0;
+}
+
+// Each entry starts one Upkeep effect. Its existing screen handles any required
+// choices and rolls before control returns to Upkeep.
+const januaryUpkeepStarts=new Set([
+  'resolveUpkeep','jeanSwitch','checkPhoenixBurn','rollTrickBag','resolveCosmicFlare',
+  'widowBombRoll','gambitHighStakes','gambitPayDisruption','gambitTakeDisruption','alchemistUpkeep',
+  'forgeUpkeep','resolveDisarm','reposition','rollNevermore','unearth','horseUpkeep',
+  'collectSynth','clearNanites','checkWound','checkRegenerate'
+]);
+
+function januaryUpkeepEffects(state) {
+  const seat=state.active, player=state.players[seat], hero=heroId(state,seat);
+  const artificerUpkeep=state.artUpkeep?.turn===state.turn?state.artUpkeep:{};
+  const effects=[];
+  const offer=(ready,key,label,actions)=>{if(ready)effects.push({key,label,actions});};
+  offer(jeanGrey.needsSwitch(state),'jeanSwitch','Dark Phoenix',{jeanSwitch:true});
+  offer(jeanGrey.needsBurn(state),'checkPhoenixBurn','Phoenix Burn',{checkPhoenixBurn:true});
+  if(state.upkeepSettled)return effects;
+  offer(player.bagOfTricks,'rollTrickBag','Bag of Tricks',{rollTrickBag:true});
+  offer(player.cosmicFlare&&!state.cosmicFlareChecked,'resolveCosmicFlare','Cosmic Flare',{resolveCosmicFlare:true});
+  offer(player.timeBombTimers?.some(b=>!(state.widowBombChecked??[]).includes(b.id)),'widowBombRoll','Time Bomb',{widowBombRoll:true});
+  offer(hero===gambit.id&&player.highStakesTurn!==state.turn,'gambitHighStakes','High Stakes',{gambitHighStakes:true});
+  offer(player.disruption,'disruption','Disruption',{gambitPayDisruption:player.cp>0,gambitTakeDisruption:true});
+  offer(hero===alchemist.id&&player.labTurn!==state.turn,'alchemistUpkeep','The Lab',{alchemistUpkeep:true});
+  offer(player.forgeOre&&!state.minesChecked,'forgeUpkeep','The Mines',{forgeUpkeep:true});
+  offer(player.disarm,'resolveDisarm','Disarm',{resolveDisarm:true});
+  offer(player.footwork!==undefined&&!state.repositioned,'reposition','Reposition',{reposition:true});
+  offer(nevermoreOwner(state)!==null&&!state.nevermoreChecked,'rollNevermore','Nevermore',{rollNevermore:true});
+  offer(hero===necromancer.id&&!state.necroUpkeep,'unearth','Unearth',{unearth:true});
+  offer(hero===headlessHorseman.id&&!state.horseUpkeep,'horseUpkeep','Headless Mayhem',{horseUpkeep:true});
+  offer(hero===artificer.id&&!artificerUpkeep.collected,'collectSynth','Scrap Collector',{collectSynth:true});
+  offer(player.nanite&&!artificerUpkeep.cleared,'clearNanites','Nanites',{clearNanites:true});
+  offer(player.wound&&(state.woundsResolved??0)<Math.min(state.woundsAtStart??player.wound,player.wound+(state.woundsRemoved??0)),
+    'checkWound','Wound',{checkWound:true});
+  offer(druid.regenTotal(player)&&!state.regenerateChecked,'checkRegenerate','Regenerate',{checkRegenerate:true});
+  offer(player.bleed&&!state.bleedChecked,'bleed','Bleed',{resolveUpkeep:true});
+  offer(player.holyPresence&&!state.holyPresenceChecked,'holyPresence','Holy Presence',{resolveUpkeep:true});
+  offer(player.powderKeg&&!state.pirateKegChecked,'powderKeg','Powder Keg',{resolveUpkeep:true});
+  offer(heroRoster[hero]===treant&&!state.fertilized&&growthChoices({...state,growth:{seat}}).length,
+    'fertilize','Fertilize',{resolveUpkeep:true});
+  offer(player.sunDial!==undefined&&!player.sunDawn&&!state.sunUpkeep,'sunDial','Sun Dial');
+  offer(player.moonShard===3&&!player.werewolf,'twilight','Twilight');
+  offer(hero===gunslinger.id&&!state.quickDrawChecked&&player.reload<statusCap(player,'reload'),'quickDraw','Quick Draw');
+  offer(player.nyra?.downed&&!state.upkeepNyraChecked,'nyra','Nyra');
+  offer(player.fireMastery&&!state.upkeepMasteryChecked,'fireMastery','Fire Mastery');
+  for (const [source, amount] of Object.entries(ongoingUpkeepDamage(state))) {
+    if(amount&&!Object.hasOwn(state.orderedUpkeepDamage??{},source))effects.push({key:source,label:source,amount});
+  }
+  return effects;
+}
+
+function selectedJanuaryUpkeepEffect(state, effects=januaryUpkeepEffects(state)) {
+  return effects.find(effect=>effect.key===state.upkeepEffect)??(effects.length===1?effects[0]:undefined);
+}
+
+function applyUpkeepMaintenance(state, key) {
+  const player=state.players[state.active], name=heroNames(state)[state.active];
+  if(key==='sunDial'){
+    state.sunUpkeep=true;
+    if(!player.sunDawn)sunElf.increase(player,1);
+  } else if(key==='twilight'){
+    player.werewolf=true;
+    state.log.unshift('Twilight transforms Pale Lady into Werewolf.');
+  } else if(key==='quickDraw'){
+    state.quickDrawChecked=true;
+    const before=player.reload??0;
+    grantStatus(player,'reload');
+    if(player.reload>before)state.log.unshift(`${name} gains Reload from Quick Draw.`);
+  } else if(key==='nyra'){
+    const update=huntress.upkeep(player);
+    if(january2027(state))state.upkeepNyraChecked=true;
+    if(update)state.log.unshift(update);
+  } else if(key==='fireMastery'){
+    if(january2027(state))state.upkeepMasteryChecked=true;
+    removeStatus(player,'fireMastery');
+    state.log.unshift(`${name} cools off and loses 1 Fire Mastery.`);
+  }
+}
+
+function chooseJanuaryUpkeepEffect(state, effect) {
+  if(effect.actions){
+    state.upkeepEffect=effect.key;
+  } else if(effect.amount){
+    (state.orderedUpkeepDamage??={})[effect.key]=effect.amount;
+    state.log.unshift(`${effect.label} adds ${effect.amount} to pending Upkeep damage.`);
+  } else {
+    applyUpkeepMaintenance(state,effect.key);
+  }
 }
 
 function resetOffensiveRoll(state, roll, enter) {
@@ -137,16 +227,60 @@ function finishIncome(state, roll) {
   else startOffensiveRoll(state, roll);
 }
 
-function finishActiveTurn(state) {
+function turnEndEffects(state) {
+  const seat=state.active, player=state.players[seat], hero=heroId(state,seat);
+  return [
+    ['delayedPoison','Delayed Poison',player.delayedPoison],
+    ['twilight','Twilight',player.werewolf],
+    ['regenerate','Druid Form',player.druidForm==='druid'],
+    ['hex','Hex',player.hex],
+    ['hauntedHead','Haunted Head',hero===headlessHorseman.id&&player.hauntedHeadSeat===1-seat],
+    ['bushido','Bushido',hero===samurai.id&&state.attempts>0&&state.attempts<3],
+    ['bloodPower','Blood Power',state.bloodReward],
+    ['shadows','Shadows',player.shadowsStarted],
+    ['cursed','Cursed',hero===cursedPirate.id&&!player.cursed]
+  ].filter(([key,,ready])=>ready&&!state.turnEndResolved?.includes(key));
+}
+
+function resolveTurnEndEffect(state, key) {
   const attacker = state.players[state.active];
   const name = heroNames(state)[state.active];
   const add = message => state.log.unshift(message);
-  if(attacker.werewolf){
+  if(key==='delayedPoison'){
+    const amount=3*attacker.delayedPoison;
+    attacker.delayedPoison=0;
+    startSideDamage(state,state.active,amount,'Delayed Poison');
+  } else if(key==='twilight'){
     if(!attacker.keepMoonShard)attacker.moonShard=Math.max(0,attacker.moonShard-1);
     if(!attacker.moonShard){attacker.werewolf=false;add('Twilight returns Werewolf to Pale Lady.');}
+  } else if(key==='regenerate'){
+    druid.regenerate(attacker);
+  } else if(key==='hex'){
+    removeStatus(attacker,'hex');
+  } else if(key==='hauntedHead'){
+    grantStatus(attacker,'dreadful');
+    add('The Haunted Head grants Dreadful at the end of the turn.');
+  } else if(key==='bushido'){
+    const before=attacker.honor??0;
+    grantStatus(attacker,'honor');
+    if(attacker.honor>before)add(`${name} gains Honor from Bushido.`);
+  } else if(key==='bloodPower'){
+    delete state.bloodReward;
+    grantStatus(attacker,'bloodPower');
+    add(`${name} gains Blood Power for damaging an opponent with 2 Bleed.`);
+  } else if(key==='shadows'){
+    removeStatus(attacker,'shadows');
+  } else if(key==='cursed'){
+    cursedPirate.endTurn(state,state.active,add);
   }
-  delete attacker.keepMoonShard;
-  if(attacker.druidForm==='druid')druid.regenerate(attacker);
+}
+
+function finishActiveTurn(state) {
+  for(const [key] of turnEndEffects(state)){
+    if(key!=='delayedPoison')resolveTurnEndEffect(state,key);
+  }
+  delete state.turnEndResolved;
+  delete state.players[state.active].keepMoonShard;
   delete state.regenerateChecked;
   delete state.repositioned;
   delete state.minesChecked;
@@ -155,30 +289,13 @@ function finishActiveTurn(state) {
   delete state.woundsResolved;
   delete state.woundsRemoved;
   delete state.woundsAtStart;
-  if(attacker.hex)removeStatus(attacker,'hex');
   delete state.nevermoreChecked;
-  if(heroId(state,state.active)===headlessHorseman.id&&attacker.hauntedHeadSeat===1-state.active){
-    grantStatus(attacker,'dreadful');
-    add('The Haunted Head grants Dreadful at the end of the turn.');
-  }
   if(state.horseUpkeep)delete state.horseUpkeep;
   if(state.necroUpkeep)delete state.necroUpkeep;
-  if(heroId(state,state.active)===samurai.id&&state.attempts>0&&state.attempts<3){
-    const before=attacker.honor??0;
-    grantStatus(attacker,'honor');
-    if(attacker.honor>before)add(`${name} gains Honor from Bushido.`);
-  }
-  if(state.bloodReward){
-    delete state.bloodReward;
-    grantStatus(attacker,'bloodPower');
-    add(`${name} gains Blood Power for damaging an opponent with 2 Bleed.`);
-  }
-  if(attacker.shadowsStarted)removeStatus(attacker,'shadows');
   for(const player of state.players){player.chiFresh=0;player.spentSpirits=[];}
   state.vineAttempts=0;
   state.vinePaid=0;
   state.fertilized=false;
-  if(heroId(state,state.active)===cursedPirate.id)cursedPirate.endTurn(state,state.active,add);
 }
 
 function advanceTurn(state, roll, random) {
@@ -187,6 +304,9 @@ function advanceTurn(state, roll, random) {
   state.turn++;
   delete state.widowBombChecked;
   delete state.cosmicFlareChecked;
+  delete state.upkeepEffect;
+  delete state.upkeepNyraChecked;
+  delete state.upkeepMasteryChecked;
   resetUpkeepDamage(state);
   delete state.upkeepSettled;
   delete state.upkeepWoundChecks;
@@ -220,12 +340,8 @@ function finishUpkeep(state, roll, random) {
     delete state[field];
   }
   if (!state.upkeepSettled) {
-    const nyraUpdate = huntress.upkeep(player);
-    if (nyraUpdate) add(nyraUpdate);
-    if (player.fireMastery) {
-      removeStatus(player, 'fireMastery');
-      add(`${names[state.active]} cools off and loses 1 Fire Mastery.`);
-    }
+    if (!state.upkeepNyraChecked) applyUpkeepMaintenance(state,'nyra');
+    if (player.fireMastery&&!state.upkeepMasteryChecked) applyUpkeepMaintenance(state,'fireMastery');
   }
   const settlements = state.players.map((_, seat) => {
     const sources = Object.keys(upkeepDamageSources(state, seat));
@@ -245,23 +361,38 @@ function finishUpkeep(state, roll, random) {
   continueUpkeepAfterDamage(state, roll, random);
 }
 
-function continueUpkeepAfterDamage(state, roll, random) {
+function upkeepRemovalChoices(state) {
   const player = state.players[state.active];
-  if (state.upkeepPhoenixCheck !== undefined) {
-    const epoch = state.upkeepPhoenixCheck;
+  const choices = [];
+  if (state.upkeepPhoenixCheck !== undefined && player.phoenixBurn &&
+      (player.phoenixBurnEpoch ?? 0) === state.upkeepPhoenixCheck) choices.push('Phoenix Burn');
+  if (state.upkeepWoundChecks > 0) choices.push('Wound');
+  return choices;
+}
+
+function startUpkeepRemoval(state, key, roll) {
+  if (key === 'Phoenix Burn') {
+    state.jeanBurnRoll = {seat: state.active, epoch: state.upkeepPhoenixCheck};
     delete state.upkeepPhoenixCheck;
-    if (player.phoenixBurn && (player.phoenixBurnEpoch ?? 0) === epoch) {
-      state.jeanBurnRoll = {seat: state.active, epoch};
-      state.stage = 'jeanBurnRoll';
-      return;
-    }
-  }
-  if (state.upkeepWoundChecks > 0) {
+    state.stage = 'jeanBurnRoll';
+  } else {
     state.upkeepWoundChecks--;
     state.woundRoll = rollToken(roll, 'wound', state.active);
     state.stage = 'woundRoll';
+  }
+}
+
+function continueUpkeepAfterDamage(state, roll, random) {
+  const choices = upkeepRemovalChoices(state);
+  if (january2027(state) && choices.length > 1) {
+    state.stage = 'upkeepAfterDamage';
     return;
   }
+  if (choices.length) {
+    startUpkeepRemoval(state, choices[0], roll);
+    return;
+  }
+  delete state.upkeepPhoenixCheck;
   if (jeanGrey.needsBurn(state)) {
     state.stage = 'upkeep';
     return;

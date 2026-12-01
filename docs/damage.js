@@ -90,14 +90,24 @@ function queueUpkeepDamage(state, seat, source, amount) {
   sources[source] = (sources[source] ?? 0) + amount;
 }
 
+function ongoingUpkeepDamage(state) {
+  const seat = state.active, player = state.players[seat];
+  return {
+    Burn: player.burn ? 2 : 0,
+    Poison: player.poison ?? 0,
+    'Cursed Doubloon': player.pirateCoins?.[1 - seat] ?? 0,
+    Cursed: player.cursed ? 4 : 0
+  };
+}
+
 function upkeepDamageSources(state, seat) {
   const sources = {...state.upkeepSources?.[seat]};
   if (state.upkeepSettled) return sources;
   if (seat === state.active) {
-    const player = state.players[seat];
-    if (player.burn) sources.Burn = 2;
-    if (player.poison) sources.Poison = player.poison;
-    if (player.pirateCoins?.[1 - seat]) sources['Cursed Doubloon'] = player.pirateCoins[1 - seat];
+    const ongoing = {...ongoingUpkeepDamage(state), ...state.orderedUpkeepDamage};
+    for (const [source, amount] of Object.entries(ongoing)) {
+      if (source !== 'Cursed' && amount) sources[source] = amount;
+    }
     if (state.upkeepBagDamage) sources['Bag of Tricks'] = state.upkeepBagDamage;
     if (state.upkeepDisruptionDamage) sources.Disruption = state.upkeepDisruptionDamage;
   } else if (state.upkeepFlareDamage) {
@@ -125,7 +135,8 @@ function upkeepIncoming(state, seat = state.active) {
 }
 
 function upkeepUnpreventable(state, seat) {
-  return !state.upkeepSettled && seat === state.active && state.players[seat].cursed ? 4 : 0;
+  if (state.upkeepSettled || seat !== state.active) return 0;
+  return state.orderedUpkeepDamage?.Cursed ?? (state.players[seat].cursed ? 4 : 0);
 }
 
 function canEvadeUpkeep(state, seat) {

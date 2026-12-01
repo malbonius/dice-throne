@@ -238,7 +238,7 @@ function januarySpecialEffect(s,seat,type) {
 
 function januaryEffectAllowed(s,seat,a) {
  if(!january2027(s))return true;
- if(s.stage==='discard'||s.stage==='finished'||s.response?.january&&s.response.seat!==seat)return false;
+ if(s.stage==='discard'||s.stage==='turnEnd'||s.stage==='finished'||s.response?.january&&s.response.seat!==seat)return false;
  if(s.stage==='defenceException'||['spendInvisibility','cyclopsRecourse'].includes(a.type))return januarySpecialEffect(s,seat,a.type)&&!attackLocked(s);
  if(seat!==s.active&&(attackLocked(s)||!s.response?.january&&!januarySpecialEffect(s,seat,a.type)))return false;
  if(januarySubsidiaryRoll(s))return januaryDiceEffect(s,seat,a);
@@ -275,11 +275,8 @@ function januaryResponseKind(s,type) {
  if(s.stage==='defenceResponse'&&type==='resolveDefence'||s.gunContest?.kind==='duel'&&type==='resolveGunContest')return 'defence';
  if(s.stage==='damage'&&type==='settle'&&(incomingDamage(s)>0||returnDamageFor(s)>0))return 'damage';
  if(s.stage==='upkeep'&&type==='resolveUpkeep'){
-  const player=s.players[s.active];
-  const pendingCheck=player.bleed&&!s.bleedChecked || player.powderKeg&&!s.pirateKegChecked ||
-    player.holyPresence&&!s.holyPresenceChecked ||
-    heroId(s,s.active)===treant.id&&!s.fertilized&&growthChoices({...s,growth:{seat:s.active}}).length>0;
-  if(!pendingCheck&&s.players.some((_,seat)=>upkeepIncoming(s,seat)+upkeepUnpreventable(s,seat)>0))return 'damage';
+  const effect=selectedJanuaryUpkeepEffect(s);
+  if((!effect||effect.amount)&&s.players.some((_,seat)=>upkeepIncoming(s,seat)+upkeepUnpreventable(s,seat)>0))return 'damage';
  }
  if(s.stage==='sideDamage'&&type==='resolveSideDamage'&&sideIncoming(s.sideDamage)>0)return 'isolated';
  return null;
@@ -333,7 +330,7 @@ function canPlayOffensiveModifier(state, seat) {
 
 function cardChoices(s,seat,id) {
  if(january2027(s)){
-  if(s.stage==='defenceException')return [];
+  if(s.stage==='defenceException'||s.stage==='turnEnd')return [];
   if(!canPlayFromHand(s,seat)||seat!==s.active&&(!s.response?.january||attackLocked(s)))return [];
   if(januarySubsidiaryRoll(s)&&!januaryCardChangesDice(s,seat,id))return [];
   if(s.sideDamage&&!januarySubsidiaryRoll(s)&&!januaryIsolatedCard(s,seat,id))return [];
@@ -1263,7 +1260,17 @@ function legal(state) {
     case 'artSpanner': return {chooseSpanner:true};
     case 'artBuild': return {scratchBuild:true};
     case 'artFreeBots': return {chooseFreeBot:true};
+    case 'upkeepAfterDamage': {
+      const choices=upkeepRemovalChoices(state);
+      return choices.length?{chooseUpkeepRemoval:true}:{finishUpkeepRemoval:true};
+    }
     case 'upkeep': {
+      if(january2027(state)){
+        const effects=januaryUpkeepEffects(state), effect=selectedJanuaryUpkeepEffect(state,effects);
+        const evadeUpkeep=canEvadeUpkeep(state,state.active);
+        if(!effect&&effects.length>1)return {chooseUpkeepEffect:true,evadeUpkeep};
+        return {...(effect?.actions??{resolveUpkeep:true}),evadeUpkeep};
+      }
       const p=state.players[state.active];
       if(jeanGrey.needsSwitch(state))return {jeanSwitch:true};
       if(jeanGrey.needsBurn(state))return {checkPhoenixBurn:true};
@@ -1311,6 +1318,7 @@ function legal(state) {
     case 'choice': return {chooseEffect:true};
     case 'preventStatus': return {preventStatus:true};
     case 'income': return {collectIncome:true};
+    case 'turnEnd': return turnEndEffects(state).length?{chooseTurnEndEffect:true}:{finishTurnEnd:true};
     case 'main1': return {begin:true};
     case 'discard': return {next:state.players[state.active].hand.length<=6};
     case 'locked': return {settle:true,...prey};
@@ -1373,6 +1381,7 @@ function transitionStep(previous, action, roll, random, responseMode){
  }
  if(january){
    if(handoff&&action.type!=='passResponse'&&action.type!=='playCard'&&!voluntary)return previous;
+   if(previous.stage==='upkeep'&&januaryUpkeepStarts.has(action.type)&&!legal(previous)[action.type])return previous;
    if(!previous.response&&legal(previous)[action.type]){
      const kind=januaryResponseKind(previous,action.type);
      if(kind){
@@ -1383,6 +1392,8 @@ function transitionStep(previous, action, roll, random, responseMode){
    }
  }
  let next=transitionCore(previous,action,roll,random,january||responseMode===true);
+ if(next!==previous&&previous.stage==='upkeep'&&previous.upkeepEffect&&januaryUpkeepStarts.has(action.type))
+   delete next.upkeepEffect;
  if(handoff&&next!==previous&&next.response?.january)next.response=null;
  // Both hands and the effects already on the match screen can be used before advancing.
  // These response requests are returned before the action consumes dice or randomness.
@@ -2502,9 +2513,26 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(g.after==='offence')continueOffence(state.pending);
     else if(g.after==='upkeep'){
       const damagePending=state.players.some((_,seat)=>upkeepIncoming(state,seat)+upkeepUnpreventable(state,seat)>0);
-      if(!damagePending)finishUpkeep(state,roll,random);
+      if(!damagePending&&(!january2027(state)||!januaryUpkeepEffects(state).length))finishUpkeep(state,roll,random);
     }
     else if(g.collateral)startSideDamage(state,1-g.seat,g.collateral,g.source);
+  }
+  function resolveUpkeepTrigger(key) {
+    if(key==='bleed'){
+      state.bleedChecked=true;
+      state.bleedRoll=rollToken(roll,'bleed',state.active,attacker.bleed);
+    }else if(key==='holyPresence'){
+      state.holyPresenceChecked=true;
+      queueUpkeepDamage(state,1-state.active,'Holy Presence',attacker.holyPresence);
+    }else if(key==='powderKeg'){
+      state.pirateKegChecked=true;
+      [state.effectDie]=rollToken(roll,'powderKeg',state.active);
+      state.stage='pirateKegRoll';
+    }else{
+      state.fertilized=true;
+      return queueGrowth(state,state.active,1,'Fertilize','upkeep');
+    }
+    return true;
   }
   switch (action.type) {
     case 'finishPantherAbility':
@@ -3171,7 +3199,31 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(state.upkeepSettled)continueUpkeepAfterDamage(state,roll,random);
       break;
     }
+    case 'chooseUpkeepEffect': {
+      const effect=januaryUpkeepEffects(state).find(option=>option.key===action.status);
+      if(!effect)return previous;
+      chooseJanuaryUpkeepEffect(state,effect);
+      break;
+    }
+    case 'chooseUpkeepRemoval':
+      if(!upkeepRemovalChoices(state).includes(action.status))return previous;
+      startUpkeepRemoval(state,action.status,roll);
+      break;
+    case 'finishUpkeepRemoval':
+      continueUpkeepAfterDamage(state,roll,random);
+      break;
     case 'resolveUpkeep':
+      if(january2027(state)){
+        const effect=selectedJanuaryUpkeepEffect(state);
+        delete state.upkeepEffect;
+        if(effect?.actions?.resolveUpkeep&&resolveUpkeepTrigger(effect.key))break;
+        if(effect&&!effect.actions){
+          chooseJanuaryUpkeepEffect(state,effect);
+          if(!effect.amount&&state.players.some((_,seat)=>upkeepIncoming(state,seat)+upkeepUnpreventable(state,seat)>0))break;
+        }
+        finishUpkeep(state,roll,random);
+        break;
+      }
       if(attacker.sunDial!==undefined&&!state.sunUpkeep){
         state.sunUpkeep=true;
         if(!attacker.sunDawn)sunElf.increase(attacker,1);
@@ -3186,26 +3238,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         grantStatus(attacker,'reload');
         if(attacker.reload>before)add(`${names[state.active]} gains Reload from Quick Draw.`);
       }
-      if(attacker.bleed&&!state.bleedChecked){
-        state.bleedChecked=true;
-        state.bleedRoll=rollToken(roll,'bleed',state.active,attacker.bleed);
-        break;
-      }
-      if(attacker.holyPresence&&!state.holyPresenceChecked){
-        state.holyPresenceChecked=true;
-        queueUpkeepDamage(state,1-state.active,'Holy Presence',attacker.holyPresence);
-        break;
-      }
-      if(attacker.powderKeg&&!state.pirateKegChecked){
-        state.pirateKegChecked=true;
-        [state.effectDie]=rollToken(roll,'powderKeg',state.active);
-        state.stage='pirateKegRoll';
-        break;
-      }
-      if(heroId(state,state.active)===7&&!state.fertilized){
-        state.fertilized=true;
-        if(queueGrowth(state,state.active,1,'Fertilize','upkeep'))break;
-      }
+      if(attacker.bleed&&!state.bleedChecked&&resolveUpkeepTrigger('bleed'))break;
+      if(attacker.holyPresence&&!state.holyPresenceChecked&&resolveUpkeepTrigger('holyPresence'))break;
+      if(attacker.powderKeg&&!state.pirateKegChecked&&resolveUpkeepTrigger('powderKeg'))break;
+      if(heroId(state,state.active)===7&&!state.fertilized&&resolveUpkeepTrigger('fertilize'))break;
       finishUpkeep(state,roll,random);
       break;
     case 'evadeUpkeep': {
@@ -4094,11 +4130,24 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
           delete state.kegRollEnd;
           finishRoll(attack,true);
         }
+        if(state.stage==='turnEnd'&&!turnEndEffects(state).length)advanceTurn(state,roll,random);
       }
       break;
     }
+    case 'chooseTurnEndEffect':
+      if(!turnEndEffects(state).some(([key])=>key===action.status))return previous;
+      (state.turnEndResolved??=[]).push(action.status);
+      resolveTurnEndEffect(state,action.status);
+      if(state.stage==='turnEnd'&&!turnEndEffects(state).length)advanceTurn(state,roll,random);
+      break;
+    case 'finishTurnEnd':
+      advanceTurn(state,roll,random);
+      break;
     case 'next':
-      if(attacker.delayedPoison){
+      if(january2027(state)&&turnEndEffects(state).length>1){
+        state.pending=null;
+        state.stage='turnEnd';
+      }else if(attacker.delayedPoison){
         const amount=3*attacker.delayedPoison;
         attacker.delayedPoison=0;
         startSideDamage(state,state.active,amount,'Delayed Poison',true);
