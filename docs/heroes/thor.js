@@ -128,7 +128,7 @@ const thor=(()=>{
   },
   applyCard({id:card,s,seat,p,choice,random}){
    if(card===28){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=choice.v;if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}
-   if(card===29){p.electrokinesis-=2;const kind=incoming(s,seat);if(kind==='side')s.sideDamage.invulnerabilityAll=true;else if(kind==='upkeep')s.upkeepInvulnerability=true;else if(kind==='return')s.pending.returnInvulnerable=true;else {s.pending.invulnerabilityAll=true;updateDamage(s.pending);}return true;}
+   if(card===29){p.electrokinesis-=2;const kind=incoming(s,seat);if(kind==='side')s.sideDamage.invulnerabilityAll=true;else if(kind==='upkeep')preventUpkeepDamage(s,seat,'avoided');else if(kind==='return')s.pending.returnInvulnerable=true;else {s.pending.invulnerabilityAll=true;updateDamage(s.pending);}return true;}
    if(card===30){begin(s,seat,[{kind:'move',mode:'retrieve'},{kind:'cp',amount:1},{kind:'electro',amount:1}],s.stage,{exclude:card,locked:!!attackLocked(s)});return true;}
    if(card===31){drawCards(p,1,random,card);begin(s,seat,[{kind:'electro',amount:2}],s.stage,{exclude:card,locked:!!attackLocked(s)});return true;}
    if(card===33){drawCards(p,1,random,card);gainCP(p,1);grantStatus(p,'guardBreak');begin(s,seat,[{kind:'electro',amount:1}],s.stage,{exclude:card,locked:!!attackLocked(s)});return true;}

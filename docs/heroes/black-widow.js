@@ -62,8 +62,8 @@ const blackWidow=(()=>{
     if(seat!==s.active&&attackLocked(s))return null;
     return blackPanther.incoming(s,seat);
   }
-  function half(s,kind){
-    if(kind==='upkeep')s.upkeepProtect=(s.upkeepProtect??0)+1;
+  function half(s,kind,seat){
+    if(kind==='upkeep')preventUpkeepDamage(s,seat,'halves');
     else if(kind==='side')s.sideDamage.protect=(s.sideDamage.protect??0)+1;
     else {const key=kind==='return'?'returnProtect':'protect';s.pending[key]=(s.pending[key]??0)+1;updateDamage(s.pending);}
   }
@@ -148,13 +148,13 @@ const blackWidow=(()=>{
         p.agility--;s.response=null;s.widowAgility={seat,kind,dice:[roll()]};
       } else if(type==='resolveAgility'){
         const a=s.widowAgility;if(!a||s.cardRoll||s.retry||s.response)return invalid();
-        const result=dieValue(a.dice[0],p),eluded=a.eludePlayed&&[5,6].includes(result);
+        const result=dieValue(a.dice[0],s.players[a.seat]),eluded=a.eludePlayed&&[5,6].includes(result);
         if(eluded){
           if(a.kind==='side')s.sideDamage.evaded=true;
-          else if(a.kind==='upkeep')s.upkeepEvaded=true;
+          else if(a.kind==='upkeep')preventUpkeepDamage(s,a.seat,'avoided');
           else if(a.kind==='return')s.pending.returnEvaded=true;
           else {s.pending.evaded=true;updateDamage(s.pending);}
-        } else if(result>=1&&result<=3)half(s,a.kind);
+        } else if(result>=1&&result<=3)half(s,a.kind,a.seat);
         s.log.unshift(`Agility rolls ${a.dice[0]}: ${eluded?'Elude avoids all damage':result>=1&&result<=3?'prevent half incoming damage':'no prevention'}.`);s.widowAgility=null;
       } else if(type==='widowBombRoll'){
         if(s.stage!=='upkeep'||s.widowBombRoll||seat!==s.active)return invalid();

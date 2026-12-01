@@ -48,7 +48,7 @@ const sunElf=(()=>{
   }
   function shieldChoices(s,seat){
     if(s.stage==='sideDamage'&&s.sideDamage.seat===seat&&sideIncoming(s.sideDamage)>0)return [{kind:'side',label:'Prevent 3 damage'}];
-    if(s.stage==='upkeep'&&s.active===seat&&upkeepIncoming(s)>0)return [{kind:'upkeep',label:'Prevent 3 upkeep damage'}];
+    if(s.stage==='upkeep'&&upkeepIncoming(s,seat)>0)return [{kind:'upkeep',label:'Prevent 3 upkeep damage'}];
     if(!['defence','defenceResponse','damage','locked'].includes(s.stage))return [];
     return (seat===s.active?returnDamageFor(s):incomingDamage(s))>0?[{kind:seat===s.active?'return':'attack',label:'Prevent 3 damage'}]:[];
   }
@@ -89,7 +89,7 @@ const sunElf=(()=>{
         case 33:
           removeStatus(p,'chargedGem');
           if(choice.kind==='side')s.sideDamage.prevention=(s.sideDamage.prevention??0)+3;
-          else if(choice.kind==='upkeep')s.upkeepPrevention=(s.upkeepPrevention??0)+3;
+          else if(choice.kind==='upkeep')preventUpkeepDamage(s,seat,'flat',3);
           else {
             const key=choice.kind==='return'?'returnPrevention':'prevention';
             s.pending[key]=(s.pending[key]??0)+3;

@@ -32,7 +32,7 @@ const blackPanther=(()=>{
   }
   function incoming(s,seat){
     if(seat!==s.active&&attackLocked(s))return null;
-    if(s.stage==='upkeep'&&seat===s.active&&upkeepIncoming(s)>0)return 'upkeep';
+    if(s.stage==='upkeep'&&upkeepIncoming(s,seat)>0)return 'upkeep';
     if(s.stage==='sideDamage'&&s.sideDamage.seat===seat&&sideIncoming(s.sideDamage)>0)return 'side';
     if(['defence','defenceResponse','damage','locked'].includes(s.stage)){
       if(seat===s.active&&returnDamageFor(s)>0)return 'return';
@@ -42,7 +42,7 @@ const blackPanther=(()=>{
   }
   function prevent(s,seat,amount,kind){
     if(kind==='side')s.sideDamage.prevention=(s.sideDamage.prevention??0)+amount;
-    else if(kind==='upkeep')s.upkeepPrevention=(s.upkeepPrevention??0)+amount;
+    else if(kind==='upkeep')preventUpkeepDamage(s,seat,'flat',amount);
     else {
       const key=kind==='return'?'returnPrevention':'prevention';
       s.pending[key]=(s.pending[key]??0)+amount;

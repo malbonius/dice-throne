@@ -124,7 +124,7 @@ const jeanGrey=(()=>{
    if(a.type==='spendForceField'){
     removeStatus(p,'forceField');removeStatus(p,option.key,option.tokenId);
     if(option.kind==='side')s.sideDamage.protect=(s.sideDamage.protect??0)+1;
-    else if(option.kind==='upkeep')s.upkeepProtect=(s.upkeepProtect??0)+1;
+    else if(option.kind==='upkeep')preventUpkeepDamage(s,option.target,'halves');
     else if(option.kind==='return')s.pending.returnProtect=(s.pending.returnProtect??0)+1;
     else {s.pending.protect=(s.pending.protect??0)+1;updateDamage(s.pending);}
    }
