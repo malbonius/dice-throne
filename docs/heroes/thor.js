@@ -94,7 +94,9 @@ const thor=(()=>{
  function odin(s,counts){const q=[];if(counts.Hammer>=2)q.push({kind:'move',mode:'toggle'});if(counts.Worthy>=2)q.push({kind:'cp',amount:1});if(counts.Thunder)q.push({kind:'electro',amount:counts.Thunder});q.push({kind:'bonus'});begin(s,s.active,q,'thorAbility');}
  function refresh(s){const e=s.sideDamage;if(e?.thorAbilityDamage){e.shadowBlocked=!!s.players[e.seat].shadows;e.parlayBlocked=!!s.players[e.thorOwner].parlay;}}
  function busy(s){return !!(s.thorOverflow||s.cardRoll||s.retry||s.conjureTask||s.scarletJinx||s.lokiTask||s.lokiIllusion||s.lokiBag||s.strangeTask||s.premonitionTask||s.widowTask||s.widowReveal||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.growth||s.mainChoice||s.mainAction||s.sideDamage||s.forgeTask||s.shapeOverflow||s.ravenFeathers||s.grimOverflow||s.tacticalOverflow||s.tacticalRemoval||s.honorOverflow||s.bloodOverflow||s.mesmerizeRoll);}
- function canMove(s,seat){return !!(s.cards&&heroId(s,seat)===id&&s.players[seat].hand.length&&!busy(s)&&s.stage!=='finished'&&(!s.thorTask||s.thorTask.queue[0]?.kind==='repeat')&&(!attackLocked(s)||seat===s.active));}
+ function canMove(s,seat){return !!(s.cards&&heroId(s,seat)===id&&s.players[seat].hand.length&&!busy(s)&&s.stage!=='finished'&&
+  (!s.thorTask||s.thorTask.queue[0]?.kind==='repeat')&&(!attackLocked(s)||seat===s.active)&&
+  januaryEffectAllowed(s,seat,{type:'thorPassive'}));}
  function incoming(s,seat){if(seat!==s.active&&attackLocked(s))return null;return blackPanther.incoming(s,seat);}
  function will(s,seat){return !!(seat!==s.active&&!s.sideDamage&&s.pending?.attack&&!s.pending.ultimate&&!s.pending.stun&&['defence','defenceResponse','damage'].includes(s.stage)&&incomingDamage(s)>=s.players[seat].hp&&s.players[seat].hp>0);}
  function chainPairs(count) {
