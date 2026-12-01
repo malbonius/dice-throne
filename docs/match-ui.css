@@ -692,11 +692,23 @@ button.draw-count:hover {
 
 .storm-charge-heading,
 .potion-ability-heading,
+.spellbound-heading,
 .unearthed-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 6px;
+}
+
+.spellbound-indicator {
+  display: inline-flex;
+  flex: none;
+}
+
+.spellbound-indicator .token-icon {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
 }
 
 .ability-potions {
@@ -796,6 +808,29 @@ button.primary[data-action="defend"] .ability-name { color: inherit; }
 
 .card-option > button:first-child {
   text-align: start;
+}
+
+.premonition-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.premonition-card {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.premonition-placement {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.premonition-placement button {
+  min-width: 0;
+  min-height: 44px;
 }
 
 button.card-preview {
@@ -985,6 +1020,16 @@ button.card-preview:hover:not(:disabled) {
 }
 
 .effect-amount legend { padding: 0 4px; }
+
+.effect-amount .effect-amount-legend-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
 
 .effect-amount-picks {
   display: flex;

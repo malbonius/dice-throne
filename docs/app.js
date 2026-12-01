@@ -156,7 +156,7 @@ const statusNotes = {
   support:'Positive, stack limit 3. Spend 1 to give any player 1 CP or reroll one of their dice; spend 3 to let any player draw 1. No turn limit. Incoming gains arrive as one batch; existing tokens may be spent before collecting excess. Ultimate dice cannot be altered.',
   focusFire:'Negative, persistent, stack limit 2. Each token adds +1 incoming Attack damage as an Attack Modifier. Cannot increase pure damage or non-Attack damage.', 
   electrokinesis:'Stack limit 4. Once per turn in your own Main Phase, spend 4 to draw a card. If gaining beyond the limit in that window, you may draw before adding the excess tokens.',
-  mjolnir:'Companion. Discard one card at any time to throw or retrieve your own Mjölnir. Throw: move to an opponent and deal 1 isolated undefendable damage. Retrieve: move back to Thor and gain Electrokinesis. Ability movements do not require a discard.', 
+  mjolnir:'Companion. Discard one card when allowed to act to throw or retrieve your own Mjölnir. Throw: move to an opponent and deal 1 isolated undefendable damage. Retrieve: move back to Thor and gain Electrokinesis. Ability movements do not require a discard.',
   combo:'Unique, stack limit 1. After your attack and its Defensive Roll Phase conclude, spend once per turn to start another Offensive Roll Phase against the same opponent. No Income or Main Phase between them. Cannot be transferred; can be removed.',
   invisibility:'Unique, stack limit 1. Spend when attacked with undefendable or pure damage to activate a Defensive Ability. Cannot defend twice against one attack, or against Ultimate or isolated damage. Spider-Sense may instead discard this token for an additional Roll Attempt. Cannot be transferred; can be removed.',
   webbed:'Negative, stack limit 1. A newly inflicted token deals 2 isolated undefendable damage. The next normal attack becomes undefendable and consumes it. Ensnare inflicts its new token after damage, so it affects a later attack. Existing Webbed is not consumed by pure, undefendable or Ultimate attacks.',
@@ -165,7 +165,7 @@ const statusNotes = {
   conjure:'Once per turn in your own Main Phase, spend to inflict Reality Warp or gain one Positive Status Effect from a chosen player’s leaflet. The opponent may block the gain by discarding a card. Unique effects and companions are ineligible.',
   crackle:'Stack limit 3. After activating an attack, spend for +1 damage per remaining Positive or Negative Status token on your board, maximum +3. Unique effects do not count. At most two Crackle per turn. Cannot modify pure damage.',
   illusion:'Stack limit 2. Spend when attacked to arrange three hidden Illusion cards for the attacker to choose. Success gives the attacker Bag of Tricks; Partial Success prevents half damage; Fail prevents all damage. Cannot be transferred. Defence still resolves.',
-  bagOfTricks:'Stack limit 2. Remove and roll each token separately in Upkeep: 1 loses 1 CP; 2–5 lets its original Loki choose heal 2, gain 1 CP or take 2 damage; 6 gains 2 CP. Healing and damage accumulate until Upkeep ends.',
+  bagOfTricks:'Stack limit 2. Roll each token separately in Upkeep. On 1, lose 1 CP. On 2–5, the Loki who gave you the token chooses whether you heal 2, gain 1 CP or take 2 damage. On 6, gain 2 CP.',
   spellbound:'Stack limit 3. Blocks a named non-Ultimate Offensive Ability through upgrades. Existing tokens expire after your next Offensive Roll Phase; tokens inflicted by defence wait for your following Roll Phase. Cannot be transferred. Removed when the board flips.',
   premonition:'Stack limit 3. Once in your Income Phase, spend 1 to draw 2 cards or 3 to draw 3, instead of the usual 1. Return one of those drawn cards to the top or bottom of your deck. Cannot be used when Income is skipped.',
   dejaVu:'Spend before activating an ability to conclude your Offensive Roll Phase and start a new one. No new Income Phase. Statuses that expire at the end of the old Roll Phase are removed.',
@@ -383,7 +383,6 @@ function heroStatuses(seat) {
     p.crackle>0&&status('crackle',`Crackle ×${p.crackle}`),
     p.illusion>0&&status('illusion',`Illusion ×${p.illusion}`),
     ...(p.trickBags??[]).map(b=>status('bagOfTricks',`Bag of Tricks · ${names[b.owner]}`,`bag-${b.id}`)),
-    ...(p.boundAbilities??[]).map(b=>status('spellbound',`Spellbound · ${b.key}`,`bound-${b.id}`)),
     p.premonition>0&&status('premonition',`Premonition ×${p.premonition}`),
     p.dejaVu&&status('dejaVu','Déjà Vu'),
     p.crimsonBands&&status('crimsonBands','Crimson Bands'),
@@ -1192,7 +1191,11 @@ function currentTokenRoll(view, allowed = {}) {
   if (view.lokiBag?.kind === 'roll' && !view.lokiBag.outwit || allowed.rollTrickBag) {
     return {token:'bagOfTricks', seat:view.lokiBag?.seat ?? active};
   }
-  if (view.widowBombRoll) return {token:'timeBomb', seat:active, bombId:view.widowBombRoll.id};
+  if (view.widowBombRoll || allowed.widowBombRoll) {
+    const remaining = pendingTimeBombs(view);
+    return {token:'timeBomb', seat:active, bombId:view.widowBombRoll?.id ??
+      (remaining.length===1 ? remaining[0].id : undefined)};
+  }
   if (view.preyRoll || stage==='prey' && allowed.rollPrey) return {token:'prey', seat:1-active};
   if (view.bleedRoll) return {token:'bleed', seat:active};
   if (view.nevermoreRoll || allowed.rollNevermore) return {token:'nevermore', seat:active};
@@ -1208,7 +1211,7 @@ function currentTokenRoll(view, allowed = {}) {
   if (roll) {
     const [key,token] = roll;
     const result = view[key];
-    return {token, seat:result.target ?? result.seat ?? active};
+    return {token, seat:result.target ?? result.seat ?? active, locked:result.locked};
   }
   const token = {blind:'blind', pirateKegRoll:'powderKeg', sneakRoll:'sneak',
     ninjutsuRoll:'ninjutsu', ninjutsuChoice:'ninjutsu'}[stage];
@@ -1216,6 +1219,10 @@ function currentTokenRoll(view, allowed = {}) {
 }
 
 const tokenRollLabel = token => ({healbot:'Heal Bot',undead:'Undead'}[token] ?? statusLabel(token));
+
+function pendingTimeBombs(view) {
+  return (view.players[view.active].timeBombTimers??[]).filter(bomb=>!(view.widowBombChecked??[]).includes(bomb.id));
+}
 
 function undeadRollReference() {
   const scan = abilityScan('Undead',[2.1,18.5,47.7,31.7],1361/1247,`src="${art.undeadLeaflet}"`);
@@ -1246,16 +1253,18 @@ function nevermoreRollReference() {
 
 function tokenRollReference(source, heading) {
   if (!source) return '';
-  const {token, seat, bombId} = source;
+  const {token, seat, bombId, locked} = source;
   if (token==='undead') return undeadRollReference();
   if (token==='nevermore') return nevermoreRollReference();
   const label = tokenRollLabel(token);
   const note = token==='healbot'?botNotes.healbot:token==='nyra'?'Nyra takes 1 damage to reroll a die.':statusNotes[token];
+  const restriction = token==='cosmicRay' && locked ? ' These Ultimate dice cannot be altered.' : '';
   const icon = token==='healbot'?botIcon('healbot',state.players[seat].bots?.healbot??1)
-    : token==='nyra'?nyraIcon(state.players[seat].nyra?.downed??false):tokenImage(state,seat,token,bombId);
+    : token==='nyra'?nyraIcon(state.players[seat].nyra?.downed??false):tokenImage(state,seat,token,bombId) ||
+      (token==='timeBomb' && art.timeBomb ? `<img src="${art.timeBomb}" alt="">` : '');
   return `<div class="token-roll-reference" role="group" aria-label="${label} token effect">
     <span class="large-token-icon">${tokenSymbol(label,icon)}</span>
-    <div>${heading===label?'':`<strong>${label}</strong>`}${note?`<p>${note}</p>`:''}</div>
+    <div>${heading===label?'':`<strong>${label}</strong>`}${note?`<p>${note}${restriction}</p>`:''}</div>
   </div>`;
 }
 
@@ -1506,8 +1515,10 @@ function offenceAbilities(seat, available = []) {
     const effect=text.charAt(0).toUpperCase()+text.slice(1);
     const i = indices ? indices.get(a.name) : index;
     const unearthed = i===undefined;
-    const ready = !unearthed && available.includes(a.name);
+    const spellbound = loki.blocked(state,seat,a);
+    const ready = !unearthed && !spellbound && available.includes(a.name);
     const name = abilityName(a.label??a.name,'strong');
+    const binding = spellbound ? `<span class="spellbound-indicator" role="img" aria-label="Spellbound" title="Spellbound · this ability cannot be activated">${tokenSymbol('Spellbound',tokenImage(state,seat,'spellbound'))}</span>` : '';
     const chargeSlot = a.upgradeSlot??a.name;
     const potions = showPotions ? potionAbilityIcons(seat,chargeSlot) : '';
     const title = unearthed ? `<span class="unearthed-heading">${name}<small>Unearthed</small></span>`
@@ -1517,7 +1528,7 @@ function offenceAbilities(seat, available = []) {
     const action = testToggle.checked ? 'test-ability' : 'declare';
     const attrs = unearthed ? 'disabled' : `data-ability="${i}" ${testToggle.checked
       ? `data-index="${i}" data-test-ready="${ready}"` : ready ? '' : 'disabled'}`;
-    return button(action,`${title}<small class="ability-requirement">${requirement}</small><small class="ability-effect">${effect}</small>`,
+    return button(action,`${binding?`<span class="spellbound-heading">${title}${binding}</span>`:title}<small class="ability-requirement">${requirement}</small><small class="ability-effect">${effect}</small>`,
       `class="ability" ${attrs}`);
   }).join('')}</div>`;
 }
@@ -2389,11 +2400,11 @@ function arena(seat, responding, decisionSeat) {
   } else if(!state.response&&(allowed.rollTrickBag||state.lokiBag&&!state.cardRoll&&!state.retry)){
     const t=state.lokiBag;phase=t?.outwit?'Outwit!':'Upkeep · Bag of Tricks';
     if(t?.kind==='choose'){
-      heading=`${names[t.owner]} chooses the result`;detail=`Choose for ${names[t.seat]}.${t.outwit?'':' Healing and damage apply together at the end of Upkeep.'}`;
+      heading=`${names[t.owner]} chooses the result`;detail=`Choose for ${names[t.seat]}.`;
       content=button('chooseTrickBag',`Heal ${t.amount}`, 'data-status="heal"')+button('chooseTrickBag',`Gain ${t.outwit?3:1} CP`,'data-status="cp"')+button('chooseTrickBag',`Receive ${t.amount} damage`,'data-status="damage"');
     } else {
       heading=`${names[t?.seat??state.active]} rolls for ${t?.outwit?'Outwit!':'Bag of Tricks'}`;
-      detail=t?.outwit?'On 1–5, Loki chooses heal 3, gain 3 CP or receive 3 damage. On 6, gain 4 CP.':'On 1 lose 1 CP; on 2–5 its original Loki chooses heal 2, gain 1 CP or receive 2 damage; on 6 gain 2 CP.';
+      if(t?.outwit)detail='On 1–5, Loki chooses heal 3, gain 3 CP or receive 3 damage. On 6, gain 4 CP.';
       content=t?tray(t.dice,t.seat,false)+button('resolveTrickBag','Resolve roll','class="primary"'):
         testBlankRoll('rollTrickBag',1,state.active)+(state.players[state.active].trickBags??[]).map(b=>button('rollTrickBag',`Roll Bag of Tricks from ${names[b.owner]}`,`data-index="${b.id}"`)).join('');
     }
@@ -2406,11 +2417,15 @@ function arena(seat, responding, decisionSeat) {
       content=button('choosePremonition','Normal Income · draw 1','class="primary" data-amount="0"');
     } else if(t.kind==='return'){
       detail='Return one of these newly drawn cards. Other cards in your hand cannot be returned.';
-      content=t.drawn.map(id=>previewableOption(state,t.seat,id,`<div class="controls">
-        <strong>${seatCard(state,t.seat,id).name}</strong>
-        ${button('returnPremonition','Put on top',`data-index="${id}" data-status="top"`)}
-        ${button('returnPremonition','Put on bottom',`data-index="${id}" data-status="bottom"`)}
-      </div>`)).join('');
+      content=`<div class="premonition-cards">${t.drawn.map(id=>{
+        const name = seatCard(state,t.seat,id).name;
+        const placement = (position,label)=>button('returnPremonition',label,
+          `data-index="${id}" data-status="${position}" aria-label="Put ${name} on ${position}"`);
+        return `<div class="premonition-card">
+          ${previewableOption(state,t.seat,id,`<strong>${name}</strong>`)}
+          <div class="premonition-placement">${placement('top','Put on top')}${placement('bottom','Put on bottom')}</div>
+        </div>`;
+      }).join('')}</div>`;
     } else {detail='Income complete.';content=button('completePremonition','Continue to Main Phase','class="primary"');}
   } else if(state.strangeTask&&state.stage!=='sideDamage'){
     const task=state.strangeTask,t=task.queue[0];phase='Spells';heading=t.kind==='prepare'?'Prepare a Spell':t.kind==='cast'?'Cast a Spell':t.kind==='order'?'Order the remaining cards':t.kind==='heal'?'Choose a Hero to heal':t.kind==='dejaTarget'?'Give Déjà Vu to a player':'Remove a status effect';
@@ -2422,7 +2437,6 @@ function arena(seat, responding, decisionSeat) {
     }).join('')+(t.optional?button('strangeSkip','Continue without this effect','class="primary"'):'');
   } else if(!state.response&&state.cosmicRayRoll&&!state.cardRoll&&!state.retry){
     phase='Cosmic Ray';heading=`${actingName} chooses the damage bonus`;
-    detail=state.cosmicRayRoll.locked?'Ultimate: these dice cannot be altered. Choose one die.':'Choose one of the two dice to add to your attack. Dice may be altered before this choice is final.';
     const dice = state.cosmicRayRoll.dice;
     content=chooseDiceTray({dice,seat},'chooseCosmicRay',picks=>{
       const [index] = picks;
@@ -2462,12 +2476,14 @@ function arena(seat, responding, decisionSeat) {
     phase='Agility';heading=`${actingName} rolls for Agility`;
     detail='On 1–3, prevent half incoming damage. Elude! may be played on a 5–6 before resolving this roll.';
     content=tray(state.widowAgility.dice,seat,false)+button('resolveAgility','Resolve Agility','class="primary"');
-  } else if(!state.response&&(allowed.widowBombRoll||state.widowBombRoll&&!state.cardRoll&&!state.retry)){
-    phase='Upkeep · Time Bombs';heading=`${actingName} checks Time Bombs`;
-    detail='On a 6, remove the bomb. Otherwise advance its countdown.';
+  } else if(allowed.widowBombRoll||state.widowBombRoll&&!state.cardRoll&&!state.retry&&
+      (!state.response||state.response.action?.type==='widowBombResolve')){
+    phase='Upkeep · Time Bombs';heading=`${activeName} checks Time Bombs`;
+    if(state.response?.january==='dice')detail='Change the die or pass.';
     content=state.widowBombRoll
-      ?tray(state.widowBombRoll.dice,seat,false)+button('widowBombResolve','Resolve bomb roll','class="primary"')
-      :testBlankRoll('widowBombRoll',1,state.active)+(state.players[state.active].timeBombTimers??[]).filter(b=>!(state.widowBombChecked??[]).includes(b.id)).map(b=>button('widowBombRoll',
+      ?tray(state.widowBombRoll.dice,state.active,false)+(state.response
+        ?button('passResponse','Pass','class="primary"'):button('widowBombResolve','Resolve bomb roll','class="primary"'))
+      :testBlankRoll('widowBombRoll',1,state.active)+pendingTimeBombs(state).map(b=>button('widowBombRoll',
         tokenChoiceLabel(state,{key:'timeBomb',bombId:b.id,label:`Roll for bomb · 0:0${b.ticks}`},state.active),`data-index="${b.id}"`)).join('');
   } else if(allowed.collectShapeShift){
     phase='Status effect';heading='Collect Shape Shift';
@@ -3314,7 +3330,7 @@ function arena(seat, responding, decisionSeat) {
   const recentTokenResult = !testRoll && !['defence','defenceResponse'].includes(state.stage) &&
     state.gunContest?.kind!=='duel' && lastTokenResult?.next === state
     ? tokenRollReference(lastTokenResult.token) + rollResultTray(lastTokenResult) : '';
-  if (testRoll?.token) heading = tokenRollLabel(testRoll.token.token);
+  if (testRoll?.token && testRoll.token.token!=='timeBomb') heading = tokenRollLabel(testRoll.token.token);
   return `<section class="arena" aria-label="Match actions">
     <div class="phase"><span>Turn ${state.turn} · ${phase}</span><span>${state.stage==='offence' ? `Roll ${state.attempts}/${state.budget}` : ''}</span></div>
     ${playing?`<div class="decision-owner" data-player="${decisionSeat}">
@@ -3358,15 +3374,16 @@ function effectChoiceRow(id, title, choices, category = 'other', token, expandSi
 
 function quantityEffectRow(options) {
   const {id,title,category,token,amounts} = options;
-  return effectChoiceRow(id,title,[amountEffect(options)],category,token,amounts.length>1);
+  return effectChoiceRow(id,title,[amountEffect({...options,hideLegend:amounts.length>1})],category,token,amounts.length>1);
 }
 
-function amountEffect({action,title,token,amounts,label,seat,outcome,renderButton = (type,text,attrs)=>button(type,text,attrs,seat)}) {
+function amountEffect({action,title,token,amounts,label,seat,outcome,hideLegend=false,renderButton = (type,text,attrs)=>button(type,text,attrs,seat)}) {
   if (!amounts.length) return '';
   if (amounts.length===1) return renderButton(action,label(amounts[0]),`data-amount="${amounts[0]}"`);
   const name = `effect-amount-${seat}-${action}`;
   return `<fieldset class="effect-amount" data-effect-quantity>
-    <legend>${tokenChoiceLabel(state,{key:token,label:title},seat)}</legend>
+    ${hideLegend?`<legend class="effect-amount-legend-hidden">${title}</legend>`:
+      `<legend>${tokenChoiceLabel(state,{key:token,label:title},seat)}</legend>`}
     <div class="effect-amount-picks">${amounts.map((amount,index)=>`<label>
       <input type="radio" name="${name}" value="${amount}" ${index===0?'checked':''}><span>${amount}${outcome?` <small>${outcome(amount)}</small>`:''}</span>
       </label>`).join('')}</div>
@@ -3395,14 +3412,16 @@ function effectRowSignature(row) {
     return JSON.stringify([action,label,params,dice]);
   }).filter(Boolean).sort();
   const quantities = Array.from(markup.matchAll(/<option\s+value="([^"]+)"/g), ([,value])=>value);
-  return JSON.stringify([choices,quantities]);
+  return JSON.stringify([choices,quantities,row.id==='mjolnir' ? row.title : undefined]);
 }
 
 function effectNoticeCounts(rows, seat, visible) {
   const available = new Map(rows.map(row=>[row.id,effectRowSignature(row)]));
-  const seen = visible || !effectNotices[seat] ? new Map(available) : effectNotices[seat].seen;
+  const seen = effectNotices[seat]?.seen ?? new Map(available);
+  if (visible) for (const [id,signature] of available) seen.set(id,signature);
   for (const id of seen.keys()) {
-    if (!available.has(id)) seen.delete(id);
+    // Keep the last acknowledged Mjölnir options across temporary priority changes.
+    if (id!=='mjolnir' && !available.has(id)) seen.delete(id);
   }
   effectNotices[seat] = {available,seen};
   let added = 0, changed = 0;
@@ -4236,7 +4255,7 @@ match.addEventListener('click', event => {
   const panel = summary?.parentElement;
   if (panel?.matches('details[data-effect-owner]') && !panel.open) {
     const notice = effectNotices[Number(panel.dataset.effectOwner)];
-    notice.seen = new Map(notice.available);
+    for (const [id,signature] of notice.available) notice.seen.set(id,signature);
     summary.querySelector('.effect-notices')?.remove();
   }
   handleAction(event);
@@ -4540,7 +4559,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.68'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.69'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
