@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.66
+# Dice Throne Offline — Playtest 0.53.67
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.66
+## Latest update — 0.53.67
 
-Offensive self-effects and the audited Attack Modifiers now have a window before targeting. This update also corrects the timing of Elude!, Devise and Sun Marked in both rules profiles. Apply this patch over 0.53.65.
+In January 2027 matches, the active player can choose the order of pending Upkeep and end-of-turn effects. Ordinary Upkeep damage still settles together, and removal rolls for Wound and Phoenix Burn follow the damage. Apply this patch over 0.53.66.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.66 | Moved the audited self-effects and Attack Modifiers before targeting, and corrected Elude!, Devise and Sun Marked. |
 | 0.53.65 | Moved Walk the Plank’s target effects and enabled both uses of transferred Grim Pursuit. |
 | 0.53.64 | Added the Income window at 15 CP and same-face choices for So Wild! and Twice as Wild!. |
 | 0.53.63 | Corrected Retribution after full avoidance, Shame at activation and Druid’s Shape Shift timing. |

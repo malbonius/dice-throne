@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.66 (Offensive timing and hero rulings). This patch builds on game 0.53.65.
+Current version is Playtest 0.53.67 (January 2027 effect order). This patch builds on game 0.53.66.
+
+## January 2027 effect order — Playtest 0.53.67
+
+When multiple Upkeep effects are available, the active player chooses which to resolve next. Each selected effect uses its existing roll, card or token controls. Burn, Poison, Cursed Doubloon and Cursed damage enter the Upkeep total in the chosen order. Ordinary damage and prevention still settle together before checking the winner. Isolated damage such as a Powder Keg explosion resolves during its own effect.
+
+Once damage is applied, the active player can order both the Wound and Phoenix Burn removal rolls when they are pending together. The same choice is available for simultaneous end-of-turn effects, including Delayed Poison and Bushido. The current effect and its continuation are preserved in saves. Classic matches use their existing order.
+
+This patch implements the turn-boundary cases of Active Player Priority in the supplied October 2026 announcement. Hero-specific Roll Phase sequences still need a pass for effects that share a timing point. Review against the consolidated rulebook when it is available.
 
 ## Offensive timing and hero rulings — Playtest 0.53.66
 
