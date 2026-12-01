@@ -1,8 +1,8 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.56 — conservative legacy cleanup (awaiting device acceptance)**
+**Playtest 0.53.57 — single-window game storage safeguards (awaiting device acceptance)**
 
-0.53.55 passed all user acceptance tests. Manager remains 0.8.4.
+0.53.56 and Tournament Manager 0.8.5/0.8.6 passed all user acceptance tests. Manager remains at accepted 0.8.6.
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -16,14 +16,17 @@ python -m http.server 8000 --directory docs
 
 Open [http://localhost:8000/](http://localhost:8000/), choose both heroes in **Match setup** and select **Set up initiative**. Wait for **Ready for offline play** before disconnecting. If your browser offers **Install app**, you can install from an HTTPS deployment or localhost. The game saves your current match automatically. Open the same address with the same browser profile to resume it after an update.
 
+## What changed in 0.53.57
+
+- One game writer per browser profile/origin, using the browser's exclusive Web Locks API. A second game window cannot initialise gameplay or consume an incoming tournament launch/acknowledgement until the original game window closes or leaves. Close the other window, then select **Retry opening game**. The Tournament Manager remains independently usable. A page restored from browser history must explicitly reload before playing; no forced reload or takeover.
+- Unsupported or unavailable Web Locks API fails closed with a visible message. Use a current browser on HTTPS or localhost. This does not coordinate across different browsers, profiles or old builds that predate the lock. Close older game windows before upgrading. No simultaneous independent games are supported.
+- A standalone or linked autosave write failure now displays a warning and **Retry saving**. An unreadable autosave is not overwritten at startup; explicitly confirm a new game to attempt replacement. Failed result acknowledgement retains its handover link and pending result. This is not a full save manager or a comprehensive validator for historical game states.
+- No game rules, hero files, artwork, existing storage keys or bridge protocol changes. Offline manifest adds the small session bootstrap; all existing artwork remains reusable.
+- 29 offline/artwork/session tests pass. Recovered architecture/UI/integration suite, including autosave, failed receipt and retired writer checks, passes with 30,932 baseline comparisons (3,254 transitions across all 45 heroes) against 0.53.56. Real browser navigation remains blocked in the test environment; device acceptance is required.
+
 ## What changed in 0.53.56
 
-- Removed unused `.card-token-choices` CSS. Current card choice controls are unchanged.
-- Retired Psylocke's obsolete single Manifest image and its catalogue/manifest entry. All six individual die faces retain their original bytes and paths; original migration ordinals remain unchanged.
-- Removed two superseded install icons. The active application icons and manifest are unchanged.
-- Overlay the patch onto 0.53.55, then delete `docs/art/hero-37/029.webp`, `docs/icons/die-192.png` and `docs/icons/die-512.png` from the repository. The files are no longer referenced; leaving them temporarily does not prevent operation. Do not clear browser storage.
-- Retain uncertain artwork, legacy migration and saved-state compatibility, all hero modules, and bridge v1. The change is housekeeping, not a further major memory optimisation.
-- 23 offline/UI/artwork tests, recovered gameplay suite and 1,527 offline resource hash checks passed. Browser/device acceptance pending.
+- Conservative cleanup of superseded CSS, icons and Manifest artwork; accepted. Updates reported quick and crash-free.
 
 ## What changed in 0.53.55
 

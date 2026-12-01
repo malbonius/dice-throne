@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.56 (conservative legacy cleanup; awaiting device acceptance). User confirmed all 0.53.55 tests passed. Manager 0.8.4 remains accepted.
+Current version is Playtest 0.53.57 (game storage safeguards; awaiting device acceptance). User confirmed all 0.53.56, manager 0.8.5 and 0.8.6 tests passed. Manager 0.8.6 remains accepted.
+
+## Game storage and concurrent-window safeguards — Playtest 0.53.57
+
+R3 and game-side R4: `docs/game-session.js` obtains an exclusive origin/profile-scoped Web Lock named `dice-throne-card-pilot-v2:exclusive-game` before loading `app.js` or reading/writing game state. Holds it throughout gameplay, including pending result and receipt operations. A second window cannot initialise gameplay; it preserves the launch/receipt fragment and offers Retry opening game. Leaving the original document retires its writer, releases the lock, and inhibits controls. A back/forward cached page cannot resume its stale writer; explicit reload is required. No forced reload, takeover, lease expiry or cross-profile synchronisation. Unsupported/failed lock reservation fails closed; modern HTTPS/localhost browsers with Web Locks are required. Older pre-lock releases do not cooperate; close all older windows before upgrade. Browser/PWA activation and lock handover need real-device testing. No new storage keys or schema.
+
+The app checks writer activity before render/save, result capture, result discard, incoming handovers and new initiative. Ordinary autosave failures show a persistent warning and Retry saving, cleared only after a successful write. Basic unreadable/malformed autosave detection preserves the original raw slot; explicit confirmation is required to attempt replacement. This is not full deep validation or a save manager. Failed acknowledgement writes retain the fragment and pending result instead of consuming the handover. Existing outbox and game save formats remain unchanged. No rule, engine, hero, art, cache algorithm or shared bridge modifications. Result packets report 0.53.57. The hashed offline manifest includes the new bootstrap script; all existing images retain exact bytes.
+
+Validation: 29/29 offline, artwork and session simulations (six new session tests). Recovered architecture/UI/integration suite passed with save failure, explicit replacement, failed receipt and retired-writer checks; direct comparison with 0.53.56 produced 30,932 baseline comparisons, including 3,254 transitions across all 45 heroes. All 1,528 offline manifest hashes verified. Manager 0.8.6 regression suite 204/204 passed. Chromium localhost navigation attempted and blocked by administrator; no claim of real Web Locks, PWA handover or BFCache success. User acceptance pending. Next: manager 1.0 release candidate/final readiness gates.
 
 ## Conservative legacy cleanup — Playtest 0.53.56
 

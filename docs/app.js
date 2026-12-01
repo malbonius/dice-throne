@@ -26,6 +26,8 @@ let testVitalsSeat;
 let state;
 let bridgeTicket=null;
 let bridgePersistFailed=false;
+let saveReadError=false, saveWriteError=false;
+const canWriteGame = () => globalThis.DTGameSession?.active === true;
 let startSeat=null;
 let resultId=null, testUsed=false, capturedResult=null, outboxError=false;
 let rollRequest;
@@ -33,15 +35,17 @@ let lastTokenResult;
 let selectedDefence;
 let luckyHopeDraft;
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved?.version === 2 && saved.cards && saved.players?.length === 2 && Array.isArray(saved.log)) {
+  const raw = localStorage.getItem(storageKey);
+  const saved = JSON.parse(raw);
+  if (saved?.version === 2 && saved.cards && Array.isArray(saved.players) && saved.players.length === 2 && saved.players.every((player,seat)=>player && Number.isInteger(player.hero??seat) && HEROES[player.hero??seat]) && Array.isArray(saved.log)) {
     const {uiRollRequest, uiDefenceChoice, uiBridgeTicket, uiStartSeat, uiResultId, uiTestUsed, uiCapturedResult, ...matchState} = saved;
     bridgeTicket=uiBridgeTicket??null; startSeat=uiStartSeat??null;resultId=uiResultId??null;testUsed=uiTestUsed??false;capturedResult=uiCapturedResult??null;
     state = matchState;
     selectedDefence = uiDefenceChoice;
     if (uiRollRequest?.action || uiRollRequest?.setup) rollRequest = uiRollRequest;
-  } else if (saved?.uiRollRequest?.setup) {rollRequest = saved.uiRollRequest;bridgeTicket=saved.uiBridgeTicket??null;startSeat=saved.uiStartSeat??null;resultId=saved.uiResultId??null;testUsed=saved.uiTestUsed??false;capturedResult=saved.uiCapturedResult??null;}
-} catch {}
+  } else if (Array.isArray(saved?.uiRollRequest?.setup?.heroes) && saved.uiRollRequest.setup.heroes.length===2 && saved.uiRollRequest.setup.heroes.every(id=>Number.isInteger(id)&&HEROES[id])) {rollRequest = saved.uiRollRequest;bridgeTicket=saved.uiBridgeTicket??null;startSeat=saved.uiStartSeat??null;resultId=saved.uiResultId??null;testUsed=saved.uiTestUsed??false;capturedResult=saved.uiCapturedResult??null;}
+  else if (raw !== null && raw !== undefined) saveReadError=true;
+} catch {saveReadError=true;}
 let names = state ? heroNames(state) : [];
 let selectedCard=null;
 let cardRecipientPicks;
@@ -3445,6 +3449,7 @@ function matchTools(responding) {
   </nav>`;
 }
 function render() {
+  if (!canWriteGame()) return;
   if (state?.deadpoolLucky?.step!=='hope') luckyHopeDraft = undefined;
   if (lastTokenResult?.next !== state) lastTokenResult = undefined;
   if (cardRecipientPicks?.task !== (cardChoiceDraft ?? state?.mainChoice)) cardRecipientPicks = undefined;
@@ -3480,11 +3485,14 @@ function render() {
   bridgePersistFailed=false;
   captureCompletedResult();
   try {
-    if (state || rollRequest) {
+    if (!saveReadError && (state || rollRequest)) {
       const saved = {...state, uiRollRequest: rollRequest ?? undefined, uiDefenceChoice: selectedDefence, uiBridgeTicket:bridgeTicket, uiStartSeat:startSeat, uiResultId:resultId, uiTestUsed:testUsed, uiCapturedResult:capturedResult};
       localStorage.setItem(storageKey, JSON.stringify(saved));
+      saveWriteError=false;
     }
-  } catch {bridgePersistFailed=!!bridgeTicket;}
+  } catch {saveWriteError=true;}
+  bridgePersistFailed=!!bridgeTicket&&(saveReadError||saveWriteError);
+  renderSaveStatus();
   renderBridgeStatus();
 }
 function viewWithPileCard(view, seat, pile, id) {
@@ -3664,6 +3672,7 @@ function openHeroSheet(seat) {
 }
 
 function handleAction(event) {
+  if (!canWriteGame()) return;
   const target=event.target.closest('button[data-action], a.discard-link');
   if (!target) return;
   if (target.tagName==='A') event.preventDefault();
@@ -4203,6 +4212,9 @@ document.getElementById('random-hero').addEventListener('click',()=>{
 });
 
 function beginInitiative(ticket=null) {
+  if (!canWriteGame()) return false;
+  if (saveReadError && !confirm('The previous saved game could not be read. Starting a new game will attempt to replace that record. Continue?')) return false;
+  saveReadError=false;
   if (handDialog.open) handDialog.close();
   diceEdit=undefined;
   testRoll=null;
@@ -4230,11 +4242,12 @@ function beginInitiative(ticket=null) {
   document.getElementById('match-setup').open = false;
   render();
   match.querySelector('button[data-action="roll-request"]')?.focus();
+  return true;
 }
 function unfinishedGame(){return !!(rollRequest?.setup||(state&&state.stage!=='finished'));}
 function clearBridgeHash(){history.replaceState(history.state,'',location.pathname+location.search);}
 function captureCompletedResult(){
- if(!resultId||!state||state.stage!=='finished'||rollRequest)return;
+ if(!canWriteGame()||!resultId||!state||state.stage!=='finished'||rollRequest)return;
  try{
   if(!capturedResult){
    const heroes=state.players.map((_,seat)=>DTBridge.ids[heroId(state,seat)]);
@@ -4243,10 +4256,19 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.56'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.57'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
+}
+function renderSaveStatus(){
+ const el=document.getElementById('save-status');
+ el.hidden=!saveReadError&&!saveWriteError;el.textContent='';
+ if(saveReadError){el.textContent='The previous saved game could not be read. Its stored record has not been replaced. Reload to try again, or explicitly start a new game if you accept losing the old saved game.';}
+ else if(saveWriteError){
+  el.textContent='Warning: this game could not be saved locally. Keep this window open; reloading or closing it may lose progress. ';
+  const retry=document.createElement('button');retry.type='button';retry.textContent='Retry saving';retry.addEventListener('click',()=>{if(canWriteGame())render();});el.append(retry);
+ }
 }
 function renderBridgeStatus(){
  const el=document.getElementById('bridge-status');
@@ -4266,21 +4288,29 @@ function renderBridgeStatus(){
  for(const r of items){
   const p=document.createElement('p');p.textContent=`Pending result · ${r.heroes.map(id=>HEROES[DTBridge.ids.indexOf(id)].name).join(' vs ')} · ${r.outcome==='draw'?'Draw':HEROES[DTBridge.ids.indexOf(r.outcome)].name+' wins'}${r.testUsed?' · Test mode used':''}`;el.append(p);
   addButton(r.link?'Record result in Tournament Manager':'Record as standalone match',()=>{if(unfinishedGame()&&!confirm('Leave the unfinished game to transfer this earlier result?'))return;location.assign(DTBridge.url(r,'result'));});
-  addButton('Discard pending result',()=>{if(confirm('Discard this pending result? No match will be recorded automatically.')){try{DTBridge.handleResult(localStorage,r.resultId);render();}catch(e){alert(e.message);}}});
+  addButton('Discard pending result',()=>{if(!canWriteGame())return;if(confirm('Discard this pending result? No match will be recorded automatically.')){try{DTBridge.handleResult(localStorage,r.resultId);render();}catch(e){alert(e.message);}}});
  }
 }
 function openTournamentManager(linked=false){
  if(unfinishedGame()&&!confirm('Leave the current game? Unfinished gameplay may not be recoverable.'))return;
  location.assign(linked&&bridgeTicket?DTBridge.url(DTBridge.returnTicket(bridgeTicket),'return'):DTBridge.MANAGER_URL);
 }
+function applyBridgeReceipt(id){
+ try{DTBridge.handleResult(localStorage,id);outboxError=false;return true;}
+ catch{
+  outboxError=true;renderBridgeStatus();
+  alert('The result receipt could not be saved. The handover link has been retained. Reload after resolving the storage problem, or retry transferring the pending result; Tournament Manager will recognise an already recorded result.');
+  return false;
+ }
+}
 function acceptBridgeLaunch(){
- if(!location.hash.startsWith('#dt-bridge='))return;
+ if(!canWriteGame()||!location.hash.startsWith('#dt-bridge='))return;
  try{
   if(location.hash.length>8192)throw Error('Integration message is too large.');
   const packet=JSON.parse(decodeURIComponent(location.hash.slice('#dt-bridge='.length)));
-  if(packet.type==='ack'){const ack=DTBridge.read(location.hash,'ack');DTBridge.handleResult(localStorage,ack.resultId);outboxError=false;clearBridgeHash();render();return;}
+  if(packet.type==='ack'){const ack=DTBridge.read(location.hash,'ack');if(!applyBridgeReceipt(ack.resultId))return;clearBridgeHash();render();return;}
   const ticket=DTBridge.read(location.hash,'launch');
-  if(ticket.ackResultId){DTBridge.handleResult(localStorage,ticket.ackResultId);outboxError=false;}
+  if(ticket.ackResultId&&!applyBridgeReceipt(ticket.ackResultId))return;
   if(outboxError&&!confirm('Result storage is unavailable. Only continue if you have manually recorded the current result or accept losing it. Start the new fixture?')){clearBridgeHash();return;}
   if(HEROES.length!==DTBridge.ids.length||!HEROES.every((h,i)=>h.name.toLowerCase().replaceAll(' ','-')===DTBridge.ids[i]))throw Error('The game character catalogue does not match the integration mapping.');
   if(bridgeTicket?.ticketId===ticket.ticketId){render();if(!bridgePersistFailed)clearBridgeHash();return;}
@@ -4288,7 +4318,7 @@ function acceptBridgeLaunch(){
   for(const [seat,id] of ticket.heroes.entries()){setupHeroes[seat]=DTBridge.ids.indexOf(id);renderSetupHero(seat);}
   testToggle.checked=false;
   document.getElementById('promos').checked=false;
-  beginInitiative(ticket);if(!bridgePersistFailed)clearBridgeHash();
+  if(beginInitiative(ticket)&&!bridgePersistFailed)clearBridgeHash();
  }catch(e){clearBridgeHash();alert(e.message);}
 }
 document.getElementById('open-tournament-manager').addEventListener('click',()=>openTournamentManager());
@@ -4302,3 +4332,4 @@ if (!state && !rollRequest) document.getElementById('match-setup').open = true;
 // Do not accept malformed persisted bridge metadata.
 if(bridgeTicket){try{DTBridge.validate(bridgeTicket,'launch');const seats=rollRequest?.setup?.heroes??state?.players.map((_,seat)=>heroId(state,seat));if(!seats||!bridgeTicket.heroes.every((id,i)=>DTBridge.ids[seats[i]]===id))throw Error('Saved fixture mismatch');}catch{bridgeTicket=null;}}
 render();acceptBridgeLaunch();window.addEventListener('hashchange',acceptBridgeLaunch);
+globalThis.DTGameSession?.ready?.();

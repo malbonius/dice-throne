@@ -186,3 +186,8 @@ New games track ultimate activations once at first actual ability resolution, af
 Wire contract: launch `health` is an ordered pair of integers from 1 to 60. Result may contain `startingHealth` (same pair), `minutes` (non-negative integer or null), and `ultimates` (ordered pair of non-negative integers or null). Custom-health linked results must report matching actual initial health. Legacy standard-health results without these fields remain accepted. Result validation is shared byte-for-byte; no changes to identity, receipts, stale-ticket protection or acknowledgement flow.
 
 Game state adds `startingHealth`, `ultimateCounts`, `startedAt` for newly tracked games. These are stored in the existing local state slot. Each pending Ultimate has an `ultimateCounted` marker once resolution starts; repeated resolution entry does not increment twice. Tracking does not change ability effects or damage calculations.
+
+
+## 0.53.57 game storage ownership
+
+Manager 0.8.5 and 0.8.6 user acceptance passed. Game 0.53.57 adds a browser-managed single writer lock before `app.js` initialisation. Pending launch and acknowledgement URL fragments remain intact in a blocked window; after closing the active game, Retry opening game loads the current stored state and processes the fragment normally. A history-restored retired document cannot save or consume receipts, and asks for a deliberate reload. Failed receipt writes preserve the handover for retry. This protects cooperating game windows in one browser profile and origin only; there is no shared session across browsers/profiles or compatibility lock for pre-0.53.57 code. No changes to bridge v1, existing storage formats, manager schema 8 or tournament calculations. Device acceptance outstanding.

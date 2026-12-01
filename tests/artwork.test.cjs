@@ -46,7 +46,7 @@ test('every retained original image slot resolves to an offline WebP with the ex
 test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
   const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
   assert.equal(Object.keys(map).length,47);assert.deepEqual(map,source.sources);
-  assert.equal(manifest.size,1527);assert.ok([...manifest.keys()].filter(p=>p.startsWith('art/')).length===1372);
+  assert.equal(manifest.size,1528);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.ok([...manifest.keys()].filter(p=>p.startsWith('art/')).length===1372);
   assert.ok([...manifest].filter(([p])=>/^art-.*\.js$/.test(p)).reduce((sum,[,r])=>sum+r.bytes,0)<60000);
 });
 
