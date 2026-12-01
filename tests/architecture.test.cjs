@@ -1627,8 +1627,10 @@ function checkMatchInterface() {
     match.click('necroAction',undefined,`data-status="${action}"`);
   }
   match.click('settle');
+  assert.equal(savedMatch().stage,'undeadReady');
+  assert.equal(savedMatch().players[1].hp,44);
   assert.match(match.innerHTML,/aria-label="Undead ability effects"[\s\S]*src="undead-reference.webp"[\s\S]*aria-label="Unrolled dice"/);
-  match.click('roll-request');
+  match.click('rollUndead');
   assert.deepEqual(savedMatch().undeadRoll.dice,[4,4,4]);
   assert.match(match.innerHTML,/aria-label="Undead ability effects"[\s\S]*data-action="resolveUndead"/);
   assert.doesNotMatch(match.innerHTML,/data-action="advance-roll"/);

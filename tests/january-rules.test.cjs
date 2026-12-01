@@ -396,3 +396,232 @@ test('Cursed damage shares a lethal hit with Burn, without becoming preventable'
   state = step(state, 'resolveUpkeep');
   assert.equal(state.winner, 'Barbarian wins');
 });
+
+test('an existing Powder Keg explodes before defence, while Thick Skin II can prevent its replacement', () => {
+  for (const rules of ['jan2027','classic']) {
+    let state = announce(begin([8,0],rules), 'Light the Fuse', [1,2,3,4,4]);
+    Object.assign(state.players[1], {powderKeg:true,upgrades:{defence:28}});
+    state = step(step(state,'accept'),'resolveTarget');
+    assert.equal(state.stage, 'sideDamage');
+    assert.equal(state.sideDamage.source, 'Powder Keg');
+    assert.equal(state.sideDamage.resume, 'defence');
+    assert.equal(step(state,'defend'), state);
+    state = step(plain(state),'resolveSideDamage');
+    assert.equal(state.players[1].hp, 47);
+    assert.equal(state.players[1].powderKeg, true);
+    state = step(step(state,'defend',{},[4,4,1]),'resolveDefence');
+    assert.equal(state.stage, 'preventStatus');
+    state = step(state,'preventStatus',{status:'powderKeg'});
+    assert.equal(!!state.players[1].powderKeg, false);
+    assert.equal(state.players[1].hp, 51);
+    state = step(state,'settle');
+    assert.equal(state.stage, 'main');
+    assert.equal(state.players[1].hp, 44);
+  }
+});
+
+test('Parlay blocks Light the Fuse damage while its duplicate Keg still goes off', () => {
+  let state = announce(begin([8,0]), 'Light the Fuse', [1,2,3,4,4]);
+  state.players[0].parlay = true;
+  state.players[1].powderKeg = true;
+  state = step(step(state,'accept'),'resolveTarget');
+  assert.equal(state.sideDamage.source, 'Powder Keg');
+  state = step(state,'resolveSideDamage');
+  assert.equal(state.players[1].hp,47);
+  assert.equal(state.pending.damage,0);
+  state = step(state,'settle');
+  assert.equal(state.players[1].hp,47);
+  assert.equal(state.players[1].powderKeg,true);
+});
+
+test('Cursed triggers before collateral settles and before the end-of-roll Vine hit', () => {
+  let state = begin([14,8]);
+  state.players[1].cursed = true;
+  state.players[0].powderKeg = true;
+  state = announce(state,'Carpet Bomb',[1,1,2,6,6]);
+  state = step(step(state,'accept'),'resolveTarget');
+  assert.equal(state.sideDamage.source, 'Powder Keg');
+  assert.equal(state.sideDamage.seat,0);
+  state = step(state,'resolveSideDamage');
+  assert.equal(state.players[0].hp,47);
+  assert.equal(state.players[1].hp,50);
+  state = step(state,'settle');
+  assert.equal(state.players[1].hp,48);
+  assert.equal(state.players[0].powderKeg,true);
+
+  state = begin([14,8]);
+  state.players[1].cursed = true;
+  Object.assign(state.players[0],{powderKeg:true,barbed:true});
+  Object.assign(state,{stage:'offence',dice:[1,2,3,4,5],attempts:1,vineAttempts:1});
+  state = step(state,'end');
+  assert.equal(state.sideDamage.source,'Powder Keg');
+  state = step(state,'resolveSideDamage');
+  assert.equal(state.sideDamage.source,'Barbed Vine');
+  assert.equal(state.players[0].hp,47);
+});
+
+test('a failed Blind triggers Cursed, whereas Déjà Vu and the Profiteer restart skip it', () => {
+  let state = begin([1,8]);
+  state.players[1].cursed = true;
+  state.players[0].blind = true;
+  state = announce(state,'Longbow',[1,1,1,2,4]);
+  state = step(step(state,'accept',{},[1]),'resolveBlind');
+  assert.equal(state.stage,'main');
+  assert.equal(state.players[0].powderKeg,true);
+
+  state = begin([27,8]);
+  state.players[1].cursed = true;
+  state.players[0].dejaVu = true;
+  state = step(step(state,'begin'),'spendDejaVu');
+  assert.equal(state.stage,'offence');
+  assert.equal(!!state.players[0].powderKeg,false);
+
+  state = begin([14,8]);
+  state.players[1].cursed = true;
+  state = announce(state,'Profiteer',[4,4,5,1,2]);
+  state = step(step(step(state,'accept'),'rollEffect',{},[6]),'resolveEffect');
+  assert.equal(state.stage,'offence');
+  assert.equal(!!state.players[0].powderKeg,false);
+});
+
+test('Crit Bash locks out Panther, Rogue and Forgemaster defensive passives', () => {
+  for (const [hero, setup, field, expected] of [
+    [24,{kineticEnergy:7},'kineticEnergy',7],
+    [37,{ionicEnergy:0},'ionicEnergy',0],
+    [22,{armor:{helm:0,shield:3}},'armor',{helm:0,shield:3}]
+  ]) {
+    let state = announce(begin([0,hero]), 'Crit Bash', [6,6,6,6,2]);
+    Object.assign(state.players[1],setup);
+    state = step(state,'accept');
+    if(state.response)state=step(state,'passResponse');
+    assert.equal(state.stage,'locked');
+    state = step(state,'settle');
+    assert.equal(state.stage,'offence');
+    assert.equal(state.players[1].hp,45);
+    assert.deepEqual(plain(state.players[1][field]),expected);
+    assert.equal(state.players[1].kineticBursts,undefined);
+  }
+});
+
+test('Sun Marked heals the attacker during Stun with no defender card response', () => {
+  let state = announce(begin([0,23],'classic'), 'Crit Bash', [6,6,6,6,2]);
+  state.players[1].sunMarked=true;
+  state.players[0].hp=40;
+  state=step(state,'accept');
+  assert.equal(state.stage,'sunMarked');
+  state.players[1].hand=[7];
+  assert.equal(cardChoices(state,1,7).length,0);
+  assert.equal(cardActor(state),0);
+  state=step(state,'resolveSunMarked');
+  assert.equal(state.players[0].hp,42);
+  assert.equal(state.stage,'locked');
+  assert.ok(!state.response);
+});
+
+test('Ultimate Webbed damage stays isolated and grants Panther no Kinetic Energy', () => {
+  let state=announce(begin([30,24]),'Venom Shockwave!',[6,6,6,6,6]);
+  Object.assign(state.players[1],{hp:50,kineticEnergy:7});
+  state=step(state,'accept');
+  assert.equal(state.sideDamage.source,'Webbed');
+  assert.equal(state.sideDamage.pantherLocked,true);
+  state.players[1].hand=[10];
+  assert.equal(cardChoices(state,1,10).length,0);
+  state=step(state,'resolveSideDamage');
+  assert.equal(state.players[1].hp,48);
+  assert.equal(state.players[1].kineticEnergy,7);
+  state=step(state,'settle');
+  assert.equal(state.players[1].hp,35);
+  assert.equal(state.players[1].kineticEnergy,7);
+});
+
+test('Pirate’s Touch explodes the old Keg before the Ultimate hit and Blessing still applies', () => {
+  let state=announce(begin([8,10]),'Pirate’s Touch!',[6,6,6,6,6]);
+  Object.assign(state.players[1],{hp:3,powderKeg:true,blessing:true,protect:1});
+  state=step(state,'accept');
+  if(state.response)state=step(state,'passResponse');
+  state=step(state,'resolvePirateChoice',{choice:2});
+  assert.equal(state.sideDamage.source,'Powder Keg');
+  assert.equal(state.sideDamage.pantherLocked,true);
+  state=step(state,'resolveSideDamage');
+  assert.equal(state.players[1].hp,1);
+  assert.equal(!!state.players[1].blessing,false);
+  assert.equal(state.players[1].powderKeg,true);
+  state=step(state,'settle');
+  assert.equal(state.winner,'Cursed Pirate wins');
+});
+
+test('Undead removal rolls happen once after damage, and a lethal hit closes the game first', () => {
+  const attack=begin([17,0]);
+  Object.assign(attack,{stage:'damage',pending:{name:'Shear',attack:true,grossDamage:3,damage:3,returnDamage:0}});
+  attack.players[0].undead.warrior=1;
+  const boosted=step(attack,'necroAction',{status:'spear'});
+  for (const [hp, exempt] of [[50,false],[50,true],[4,false]]) {
+    let state=plain(boosted);
+    state.players[1].hp=hp;
+    if(exempt)state.players[0].undeadFreeTurn=state.turn;
+    state=step(state,'settle');
+    assert.equal(state.players[1].hp,hp-4);
+    if(hp===4||exempt){
+      assert.equal(state.stage,hp===4?'finished':'main');
+      assert.equal(state.undeadReady,undefined);
+      continue;
+    }
+    assert.equal(state.stage,'undeadReady');
+    assert.equal(state.undeadReady,1);
+    assert.equal(step(state,'settle'),state);
+    state=step(plain(state),'rollUndead',{},[4]);
+    assert.deepEqual([...state.undeadRoll.dice],[4]);
+    state=step(step(state,'resolveUndead'),'removeUndead',{status:'warrior'});
+    assert.equal(state.players[0].undead.warrior,0);
+    assert.equal(state.players[1].hp,hp-4);
+    assert.equal(state.stage,'main');
+  }
+});
+
+test('a saved pre-damage Undead roll resumes its pending hit without rolling twice', () => {
+  let state=begin([17,0]);
+  Object.assign(state,{
+    stage:'undeadRoll',
+    pending:{name:'Shear',attack:true,grossDamage:4,damage:4,returnDamage:0,undeadSettled:true},
+    undeadRoll:{seat:0,dice:[4],resume:'damage'}
+  });
+  Object.assign(state.players[0],{undead:{warrior:1},undeadUsed:{turn:state.turn,rolled:1,resolved:1}});
+  state=step(plain(state),'resolveUndead');
+  state=step(state,'removeUndead',{status:'warrior'});
+  assert.equal(state.stage,'damage');
+  assert.equal(state.players[1].hp,50);
+  state=step(state,'settle');
+  assert.equal(state.stage,'main');
+  assert.equal(state.players[1].hp,46);
+});
+
+test('Meteoroid prevents the Cursed passive even though it deals no attack damage', () => {
+  let state=begin([2,8]);
+  state.players[0].upgrades.Meteorite=26;
+  state.players[1].cursed=true;
+  state=announce(state,'Meteoroid',[6,6,6,1,2]);
+  state=step(state,'accept');
+  assert.equal(state.stage,'locked');
+  assert.equal(state.players[1].burn,true);
+  assert.equal(!!state.players[0].powderKeg,false);
+  state=step(state,'settle');
+  assert.equal(state.stage,'offence');
+  assert.equal(!!state.players[0].powderKeg,false);
+});
+
+test('the attacker can play Head Bash after a qualifying Stun hit before the extra roll phase starts', () => {
+  let state=begin([0,5]);
+  Object.assign(state.players[0],{crit:true,upgrades:{'Crit Bash':24},hand:[30]});
+  state=announce(state,'Crit Bash',[6,6,6,6,2]);
+  state=step(state,'accept');
+  if(state.response)state=step(state,'passResponse');
+  state=step(state,'crit');
+  state=step(state,'settle');
+  assert.equal(state.stage,'postHit');
+  assert.equal(state.players[1].hp,39);
+  state=play(state,0,30);
+  assert.equal(state.players[1].concussion,true);
+  state=step(state,'continueHit');
+  assert.equal(state.stage,'offence');
+  assert.equal(state.turn,1);
+});
