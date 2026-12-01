@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.59 (Available effects notifications). This patch builds on game 0.53.58. Tournament Manager 1.0 is a separate release.
+Current version is Playtest 0.53.60 (January 2027 timing). This patch builds on game 0.53.59.
+
+## January 2027 timing — Playtest 0.53.60
+
+New standalone and linked matches save `rules: 'jan2027'`. Saves created before this patch keep their timing and deck behaviour. The active player can act before passing. A valid opposing action returns priority to the active player. The game stores the pending step in the saved response, so a match can resume the same handoff. The match screen uses the existing controls and Available effects panels.
+
+The playtest covers the announcement, post-defence-roll and pre-damage response points, plus dice-only responses on subsidiary rolls and prevention or avoidance of isolated hits. An exhausted standard Hero deck draws no cards. Krampus’s Reject deck still recycles, and Income still grants CP. Bad Tidings closes the intermediate CP response. Dryad retains its prevention choice, and Invisibility and Recourse II use a dedicated defence choice. Guard Break acts before Webbed converts normal damage. Flying Punch!, Sargey and the naughty branch of Extremely Naughty! close when defence starts or is declined. The patch also applies the published Monk and Paladin gain timing, requires the tokens for Never Let Go!, and resolves Donut, Strength of the Ocean and Bag of Tricks healing immediately in new matches. Ensnare’s end-of-phase Webbed timing and Infiltrate II’s bomb order continue to apply.
+
+Review against the consolidated rulebook when it appears. Follow-up testing includes player-selectable ordering of simultaneous effects in hero-specific sequences and the remaining cross-set damage-settlement findings from the timing audits.
+
+- [Official January 2027 rules update](https://shop.dicethrone.com/blogs/news/2026-rules-updates)
 
 ## Available effects notifications — Playtest 0.53.59
 

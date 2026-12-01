@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.59
+# Dice Throne Offline — Playtest 0.53.60
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.59
+## Latest update — 0.53.60
 
-Each hero’s **Available effects** heading flags new effects and changes to existing choices. Open that hero’s panel to clear their badges. Choices tied to the current decision still have their own reminders. This patch applies over 0.53.58.
+New matches use the published January 2027 timing update. The active player has the first chance to act. When the opponent has a legal response, **Pass** appears on the match screen. Subsidiary rolls accept only effects that modify that roll, and ordinary Hero decks stop drawing when empty. Existing saves finish under their original timing. Apply this patch over 0.53.59.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.59 | Added new and changed badges to each hero’s Available effects panel. |
 | 0.53.58 | Grouped effects by hero and purpose, with quantity pickers and expandable target lists. |
 | 0.53.57 | Protected autosaves and tournament result handovers with a single active game window. |
 | 0.53.53–0.53.56 | Verified offline cache, smaller artwork downloads, retry recovery and legacy clean-up. |
