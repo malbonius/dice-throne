@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.64 (Income and dice choices). This patch builds on game 0.53.63.
+Current version is Playtest 0.53.65 (Walk the Plank and Grim Pursuit). This patch builds on game 0.53.64.
+
+## Walk the Plank and Grim Pursuit — Playtest 0.53.65
+
+Walk the Plank records the selected effect in the Offensive Roll Phase. The steal or discard happens after targeting, before defence. In classic matches the defender can spend their last CP or legal card before the effect resolves even if that makes the chosen effect fail. The January profile restricts the defender to the announcement response. Abyssal Walk applies both effects in the same target step. Saved discard prompts from older builds retain their original continuation.
+
+Transferred Grim Pursuit can be spent for the extra Roll Attempt or the five-die Attack Modifier roll. The roll uses the holder’s dice and adds zero for a holder without Horseshoe faces. Each of the two spends is still limited to once per turn.
+
+Timing follows the supplied Dice Throne Advanced Rules and Clarifications entries on Walk the Plank and Transferring Grim Pursuit.
 
 ## Income and dice choices — Playtest 0.53.64
 

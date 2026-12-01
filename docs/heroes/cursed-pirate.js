@@ -51,7 +51,7 @@ const cursedPirate = (() => {
     state.stage = 'pirateChoice';
   }
 
-  function steal(p, opponent, bounded) {
+  function steal(p, opponent) {
     if (!opponent.cp) return;
     opponent.cp--;
     gainCP(p,1);
@@ -93,7 +93,7 @@ const cursedPirate = (() => {
         default: return [];
       }
     },
-    resolveChoice(state, selection, {roll,bounded,grantPirateStatus,rollContext,releaseChangedAnnouncement,add}) {
+    resolveChoice(state, selection, {roll,grantPirateStatus,rollContext,releaseChangedAnnouncement,add}) {
       const choice = state.pirateChoice;
       const {seat,kind,index,after} = choice;
       const p = state.players[seat], opponent = state.players[1-seat];
@@ -103,8 +103,7 @@ const cursedPirate = (() => {
         case 'coins': setCoins(state,seat,seat,coins(state,seat,seat)+selection); break;
         case 'remove': setCoins(state,seat,seat,coins(state,seat,seat)-selection); break;
         case 'plank':
-          if (selection===0) steal(p,opponent,bounded);
-          else if (opponent.hand.length) choose(state,1-seat,'discard',{after});
+          state.pending.piratePlankEffect = selection===0 ? 'steal' : 'discard';
           break;
         case 'discard':
           if (p.hand.length) p.discard.push(p.hand.splice(selection,1)[0]);
@@ -147,8 +146,8 @@ const cursedPirate = (() => {
         else p.pirateCoins = counts.Skull??0;
       }
     },
-    prepareAbility(state,{bounded}) {
-      const seat = state.active, p = state.players[seat], target = state.players[1-seat], hit = state.pending;
+    prepareAbility(state) {
+      const seat = state.active, p = state.players[seat], hit = state.pending;
       if (hit.pirateCoinDamage) {
         hit.damage += coins(state,1-seat,seat);
         hit.pirateCoinDamage = false;
@@ -156,8 +155,7 @@ const cursedPirate = (() => {
       if (hit.piratePlank) {
         hit.piratePlank = false;
         if (!p.cursed) { choose(state,seat,'plank',{after:'offence'}); return true; }
-        steal(p,target,bounded);
-        if (target.hand.length) { choose(state,1-seat,'discard',{after:'offence'}); return true; }
+        hit.piratePlankEffect = 'both';
       }
       if (hit.pirateCoins) {
         const count = hit.pirateCoins;
@@ -165,6 +163,16 @@ const cursedPirate = (() => {
         if (this.coinOptions(state,seat,count,'offence')) return true;
       }
       return false;
+    },
+    resolvePlankTarget(state) {
+      const hit = state.pending, effect = hit.piratePlankEffect;
+      if (!effect) return false;
+      delete hit.piratePlankEffect;
+      const seat = state.active, target = state.players[1-seat];
+      if (effect==='steal'||effect==='both') steal(state.players[seat],target);
+      if (effect==='steal'||!target.hand.length) return false;
+      choose(state,1-seat,'discard',{after:'target'});
+      return true;
     },
     inflictCoins,
     cardRollSize(card) { return cardRolls[card] ?? 0; },
@@ -189,7 +197,7 @@ const cursedPirate = (() => {
           if (p.cursed) p.hp=bounded(p.hp+3,60);
           else this.coinOptions(s,seat,1);
           return true;
-        case 26: steal(p,opponent,bounded); return true;
+        case 26: steal(p,opponent); return true;
         case 27:
           startSideDamage(s,seat,1,'Scurvy!',false,{afterPirateStatus:[1-seat,'wither'],keepPending:true});
           return true;

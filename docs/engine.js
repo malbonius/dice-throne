@@ -393,6 +393,9 @@ function cardChoices(s,seat,id) {
  if(id===10){
   if(s.stage==='sideDamage'&&['Barbed Vine','Powder Keg','Swashbuckle!','Scurvy!','Cursed Cards!','Nanobot','Ravage!','Absorb Vitality','Kinetic Energy','Time Bomb','Outwit!','Webbed','Mjölnir','Chain Lightning','Freeze the Day!','Phoenix Burn','Shattered!','Lightning','Wind Shear','Intimidate!','Fastball Special!','Potion Explosion!','Tonic!','Give a Little!','Explosive Flex!','Egg Nog','Santa’s Helper!','Extremely Naughty!','Do You Feel Lucky?!'].includes(s.sideDamage.source))return heroes.filter(x=>x.target===s.sideDamage.seat&&sideIncoming(s.sideDamage)>0);
   if(s.stage==='locked'&&vineDamage(s))return heroes.filter(x=>x.target===s.active&&returnDamageFor(s)>0);
+  if(!january2027(s)&&s.stage==='targeting'&&seat!==s.active&&s.pending?.piratePlankEffect&&
+     !shadowAvoids(s)&&!s.players[s.active].parlay&&s.pending.damage>(s.pending.prevention??0))
+    return heroes.filter(x=>x.target===seat);
   return s.stage==='damage'?heroes.filter(x=>(x.target===s.active?returnDamageFor(s):incomingDamage(s))>0):[];
  }
  const pairedFlips=options=>options.flatMap(first=>options.filter(second=>second.i>first.i).map(second=>({label:`${first.label}, ${second.label}`,i:first.i,v:first.v,j:second.i,w:second.v})));
@@ -722,7 +725,7 @@ function grimChoices(s,seat){
     s.tacticalRemoval||s.mesmerizeRoll||s.horseRoll||s.response&&s.response.seat!==seat)return [];
  const choices=[];
  if(p.grimAttemptTurn!==s.turn&&['offence','announce'].includes(s.stage))choices.push('attempt');
- if(p.grimDamageTurn!==s.turn&&heroId(s,seat)===headlessHorseman.id&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+ if(p.grimDamageTurn!==s.turn&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
     ['defence','defenceResponse','damage','locked'].includes(s.stage))choices.push('damage');
  return choices;
 }
@@ -887,7 +890,7 @@ function applyCard(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   if(s.stage==='sideDamage'){s.sideDamage.prevention=(s.sideDamage.prevention??0)+6;return;}
   const key=choice.target===s.active?'returnPrevention':'prevention';
   s.pending[key]=(s.pending[key]??0)+6;
-  updateDamage(s.pending);
+  if(s.pending.grossDamage!==undefined)updateDamage(s.pending);
   return;
  }
  if(id===15){
@@ -2057,6 +2060,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.stage='effect';
       return;
     }
+    if(cursedPirate.resolvePlankTarget(state))return;
     for(const key of p.paladinGain??[])grantStatus(attacker,key);
     if (p.evasive) grantStatus(state.players[p.grantSeat??state.active],'evasive',p.evasive);
     if(p.chiGain)grantStatus(attacker,'chi',p.chiGain);
@@ -2153,7 +2157,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(parlayBlocked){p.damage=0;p.parlayBlocked=true;}
     if(state.cards){
       p.grossDamage=p.damage;
-      if(p.decrepReduction||p.witherReduction||p.blindingHalf||p.shameReduction)updateDamage(p);
+      if(p.prevention||p.decrepReduction||p.witherReduction||p.blindingHalf||p.shameReduction)updateDamage(p);
     }
     if (p.heal) {
       const health = attacker.hp;
@@ -2221,7 +2225,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.stage='druidReady';
       return;
     }
-    if(heroId(state,state.active)===cursedPirate.id&&cursedPirate.prepareAbility(state,{bounded}))return;
+    if(heroId(state,state.active)===cursedPirate.id&&cursedPirate.prepareAbility(state))return;
     if(p.wellsSelf){grantStatus(attacker,'wellspring');p.wellsSelf=false;}
     if(p.grow){
       const amount=p.grow;
@@ -2913,8 +2917,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'resolvePirateChoice': {
       if(!cursedPirate.choices(state)[action.choice])return previous;
-      const after=cursedPirate.resolveChoice(state,action.choice,{roll,bounded,grantPirateStatus,rollContext,releaseChangedAnnouncement,add});
+      const after=cursedPirate.resolveChoice(state,action.choice,{roll,grantPirateStatus,rollContext,releaseChangedAnnouncement,add});
       if(after==='offence')continueOffence(state.pending);
+      if(after==='target')activate();
       if(after==='damage')state.stage='damage';
       if(after==='finishRoll')finishRoll();
       break;

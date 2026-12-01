@@ -829,3 +829,129 @@ test('So Wild and Twice as Wild can select current faces and preserve other card
     assert.deepEqual([...state.players[0].discard], [13, 11]);
   }
 });
+
+test('Walk the Plank commits the choice before targeting and steals CP afterwards', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = announce(begin([8, 0], rules), 'Walk the Plank', [1, 2, 4, 5, 6]);
+    Object.assign(state.players[1], {cp: 1, deck: [11, 12], hand: [6]});
+    state = step(state, 'accept');
+    if (state.response) state = step(state, 'passResponse');
+    assert.equal(state.pirateChoice.kind, 'plank');
+    state = step(state, 'resolvePirateChoice', {choice: 0});
+    assert.equal(state.stage, 'targeting');
+    assert.deepEqual(Array.from(state.players, player => player.cp), [5, 1]);
+    if (rules === 'jan2027') {
+      assert.equal(step(state, 'playCard', {seat: 1, id: 6, choice: 0}), state);
+    } else {
+      state = play(state, 1, 6);
+      assert.deepEqual([...state.players[1].hand], [12, 11]);
+    }
+    state = step(plain(state), 'resolveTarget');
+    if (state.response) state = step(state, 'passResponse');
+    assert.equal(state.stage, 'defence');
+    assert.deepEqual(Array.from(state.players, player => player.cp), rules === 'jan2027' ? [6, 0] : [5, 0]);
+    assert.equal(state.pirateChoice, null);
+    assert.equal(step(state, 'resolveTarget'), state);
+  }
+});
+
+test('Walk the Plank asks the target to discard after targeting and honours classic prevention', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = announce(begin([8, 0], rules), 'Walk the Plank', [1, 2, 4, 5, 6]);
+    Object.assign(state.players[1], {cp: 1, hand: [10]});
+    state = step(state, 'accept');
+    if (state.response) state = step(state, 'passResponse');
+    state = step(state, 'resolvePirateChoice', {choice: 1});
+    assert.equal(state.stage, 'targeting');
+    assert.deepEqual([...state.players[1].hand], [10]);
+    if (rules === 'jan2027') {
+      assert.equal(step(state, 'playCard', {seat: 1, id: 10, choice: 0}), state);
+    } else {
+      state = play(state, 1, 10, choice => choice.target === 1);
+    }
+    state = step(state, 'resolveTarget');
+    if (rules === 'jan2027') {
+      assert.equal(state.pirateChoice.seat, 1);
+      assert.equal(state.pirateChoice.kind, 'discard');
+      state = step(plain(state), 'resolvePirateChoice', {choice: 0});
+    }
+    assert.equal(state.stage, 'defence');
+    assert.equal(state.pending.damage, rules === 'jan2027' ? 7 : 1);
+    assert.deepEqual([...state.players[1].discard], [10]);
+    assert.equal(state.players[0].cp, 5);
+  }
+});
+
+test('Abyssal Walk applies both target effects once before Wither and defence', () => {
+  let state = begin([8, 0]);
+  state.players[0].cursed = true;
+  Object.assign(state.players[1], {cp: 3, hand: [12, 13]});
+  state = step(announce(state, 'Abyssal Walk', [1, 2, 4, 5, 6]), 'accept');
+  if (state.response) state = step(state, 'passResponse');
+  assert.equal(state.stage, 'targeting');
+  assert.deepEqual(Array.from(state.players, player => player.cp), [5, 3]);
+  state = step(state, 'resolveTarget');
+  assert.equal(state.pirateChoice.seat, 1);
+  assert.equal(state.pirateChoice.kind, 'discard');
+  assert.deepEqual(Array.from(state.players, player => player.cp), [6, 2]);
+  state = step(plain(state), 'resolvePirateChoice', {choice: 1});
+  assert.equal(state.stage, 'defence');
+  assert.deepEqual(Array.from(state.players, player => player.cp), [6, 2]);
+  assert.deepEqual([...state.players[1].hand], [12]);
+  assert.equal(state.players[1].wither, 1);
+  assert.equal(state.pending.damage, 8);
+});
+
+test('a saved Walk the Plank discard from an earlier build still resumes the attack', () => {
+  let state = step(announce(begin([8, 0], 'classic'), 'Walk the Plank', [1, 2, 4, 5, 6]), 'accept');
+  const former = {seat: 1, kind: 'discard', resume: state.pirateChoice.resume, after: 'offence'};
+  state.pirateChoice = former;
+  state.players[1].hand = [14, 17];
+  state = step(plain(state), 'resolvePirateChoice', {choice: 1});
+  assert.equal(state.stage, 'targeting');
+  assert.deepEqual([...state.players[1].hand], [14]);
+  state = step(state, 'resolveTarget');
+  assert.equal(state.stage, 'defence');
+  assert.deepEqual([...state.players[1].discard], [17]);
+  assert.deepEqual(Array.from(state.players, player => player.cp), [5, 5]);
+});
+
+test('transferred Grim Pursuit offers a five-die roll for zero damage as well as an extra attempt', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = begin([0, 16], rules);
+    state.players[0].hand = [1, 1];
+    state.players[1].grim = 2;
+    const takeGrim = choice => choice.status === 'grim' && choice.target === 1;
+    state = play(play(state, 0, 1, takeGrim), 0, 1, takeGrim);
+    assert.equal(state.players[0].grim, 2);
+    assert.equal(state.players[1].grim, 0);
+    state = step(state, 'begin');
+    state = step(state, 'spendGrim', {status: 'attempt'});
+    assert.equal(state.budget, 4);
+    assert.equal(step(state, 'spendGrim', {status: 'attempt'}), state);
+    state = step(state, 'roll', {}, [1, 1, 1, 2, 4]);
+    state = step(step(state, 'declare', {ability: 'Smack'}), 'accept');
+    state = step(state, 'resolveTarget');
+    const before = state.pending.damage;
+    state = step(state, 'spendGrim', {status: 'damage', effectSeat: 0}, [4, 4, 4, 5, 5]);
+    assert.equal(state.stage, 'horseRoll');
+    assert.equal(state.horseRoll.dice.length, 5);
+    assert.equal(state.players[0].grim, 0);
+    state = step(plain(state), 'resolveGrimRoll');
+    assert.equal(state.pending.damage, before);
+    assert.equal(state.stage, 'defence');
+    state.players[0].grim = 1;
+    assert.equal(step(state, 'spendGrim', {status: 'damage', effectSeat: 0}), state);
+  }
+});
+
+test('Headless Horseman still adds damage for each Horseshoe rolled by Grim Pursuit', () => {
+  let state = step(begin([16, 0]), 'horseUpkeep', {status: 'skip'});
+  state = step(state, 'resolveUpkeep');
+  state = announce(state, 'Ride Down', [1, 2, 3, 4, 5]);
+  state = step(step(state, 'accept'), 'resolveTarget');
+  state = step(state, 'spendGrim', {status: 'damage', effectSeat: 0}, [1, 2, 3, 4, 5]);
+  assert.equal(state.stage, 'horseRoll');
+  state = step(state, 'resolveGrimRoll');
+  assert.equal(state.pending.damage, 8);
+});
