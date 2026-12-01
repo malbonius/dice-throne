@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.61 (Upkeep damage). This patch builds on game 0.53.60.
+Current version is Playtest 0.53.62 (Roll Phase timing). This patch builds on game 0.53.61.
+
+## Roll Phase timing — Playtest 0.53.62
+
+A duplicate Powder Keg opens an isolated 3-damage event before the interrupted decision resumes. Thick Skin II can prevent the incoming Keg after the old Keg explodes. Parlay blocks the affected Attack’s damage and the old Keg’s damage resolves independently. The flipped Cursed Pirate’s Cursed passive checks for an Attack when the Offensive Roll Phase concludes. It covers collateral-only abilities and failed Blind or Blinding Light, and skips roll restarts and Stun lockouts.
+
+Stun and Ultimate lockouts apply to the defending hero’s reactions and passive abilities during resolution. Isolated damage caused during an Ultimate inherits the lockout. Blessing of Divinity can still save its holder. After a qualifying Stun hit, Barbarian can play Head Bash! before the extra Offensive Roll Phase begins.
+
+Necromancer’s Undead removal roll opens after damage and the game-over check. Each activation that requires a check contributes one die. Deadman’s Party still waives those rolls. A save already paused in an Undead removal roll from 0.53.61 can finish that roll and resume its saved damage step.
+
+The changes apply to both rules profiles. Timing follows the supplied Dice Throne Advanced Rules and Clarifications entries on Powder Keg and Thick Skin II, Cursed, Kinetic Energy during Stun and Ultimate, and effects that follow damage dealt successfully.
 
 ## Upkeep damage — Playtest 0.53.61
 
