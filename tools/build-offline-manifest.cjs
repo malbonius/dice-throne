@@ -16,6 +16,15 @@ if (!html.includes(`data-version="${version}"`) || !html.includes(`Playtest ${ve
 const app = fs.readFileSync(path.join(docs,'app.js'),'utf8');
 if (!app.includes(`gameVersion:'${version}'`)) throw Error('Version mismatch in app.js');
 for (const [, p] of html.matchAll(/<script src="\.\/([^"?]+)"/g)) if (!paths.includes(p)) throw Error('Uncached script: '+p);
+// All URL-only artwork catalogues must resolve to explicitly cached images.
+const cachedPaths = new Set(paths);
+for (const name of fs.readdirSync(docs).filter(p=>/^art-.*\.js$/.test(p))) {
+  const catalogue = fs.readFileSync(path.join(docs,name),'utf8');
+  if (/data:image\/[^;]+;base64,/.test(catalogue)) throw Error('Embedded artwork is no longer supported: '+name);
+  for (const [, p] of catalogue.matchAll(/['"]\.\/(art\/[^'"\s]+\.webp)['"]/g)) {
+    if (!cachedPaths.has(p)) throw Error('Uncached artwork: '+p);
+  }
+}
 const rows = paths.map(p=>{const bytes=fs.readFileSync(path.join(docs,p));return [p,crypto.createHash('sha256').update(bytes).digest('hex'),bytes.length];});
 const generated = source.replace(pattern, (_,start,old,end)=>start+'[\n'+rows.map(row=>'  '+JSON.stringify(row)).join(',\n')+'\n]'+end);
 if (process.argv.includes('--check')) {

@@ -1,0 +1,49 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const crypto=require('node:crypto');
+const docs=path.join(__dirname,'../docs');
+const read=p=>fs.readFileSync(path.join(docs,p));
+const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
+const source=JSON.parse(fs.readFileSync(path.join(__dirname,'../tools/artwork-migration-source.json'),'utf8'));
+const worker=read('service-worker.js').toString();
+const manifest=new Map(JSON.parse(worker.match(/\/\* manifest:start \*\/\s*(\[[\s\S]*?\])\s*\/\* manifest:end \*\//)[1]).map(([p,h,b])=>[p,{hash:h,bytes:b}]));
+function catalogue(){
+  const context=vm.createContext({window:{}});
+  const scripts=[...read('index.html').toString().matchAll(/<script src="\.\/(art-[^"/]+\.js)"/g)].map(m=>m[1]);
+  assert.equal(scripts.length,47);
+  for(const name of scripts){const js=read(name).toString();assert.doesNotMatch(js,/data:image\//);vm.runInContext(js,context,{filename:name});}
+  return context.window.diceThroneArt;
+}
+function flatten(value,out=[]){
+  if(typeof value==='string') out.push(value);
+  else if(value&&typeof value==='object') for(const child of Object.values(value)) flatten(child,out);
+  else assert.fail('Unexpected artwork lookup value: '+value);
+  return out;
+}
+test('all 45 hero catalogues retain board, leaflet, die and unique-card arrays',()=>{
+  const art=catalogue();
+  for(const key of ['boards','fullBoards','leaflets','dice','uniqueCards']) assert.equal(art[key].length,45,key);
+  for(let i=0;i<45;i++) {
+    assert.equal(art.dice[i].length,6,`dice ${i}`);assert.equal(art.leaflets[i].length,2,`leaflets ${i}`);
+    assert.ok(art.uniqueCards[i].length>0,`unique cards ${i}`);
+  }
+  assert.equal(art.sharedCards.length,18);assert.equal(art.marvelSharedCards.length,18);
+  for(const k of ['cursedPirateFullBoard','werewolfFullBoard','jeanDarkFullBoard','bearDruidFullBoard','catDruidFullBoard','manifestDice','gambitAces','deadpoolShoot','krampusRejects']) assert.ok(art[k],k);
+});
+test('every original image slot resolves to an offline WebP with the exact source digest',()=>{
+  const refs=flatten(catalogue()).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
+  assert.equal(refs.length,1373);assert.equal(new Set(refs).size,1373);
+  const expected=new Map(source.images.map(([p,h,b])=>[p,{hash:h,bytes:b}]));
+  assert.equal(expected.size,1373);
+  assert.deepEqual(new Set(refs),new Set(expected.keys()));
+  for(const p of refs){const bytes=read(p),row=expected.get(p);assert.equal(bytes.subarray(0,4).toString(),'RIFF',p);assert.equal(bytes.subarray(8,12).toString(),'WEBP',p);assert.equal(bytes.length,row.bytes,p);assert.equal(digest(bytes),row.hash,p);assert.deepEqual(manifest.get(p),row,p);}
+});
+test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
+  const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
+  assert.equal(Object.keys(map).length,47);assert.deepEqual(map,source.sources);
+  assert.equal(manifest.size,1528);assert.ok([...manifest.keys()].filter(p=>p.startsWith('art/')).length===1373);
+  assert.ok([...manifest].filter(([p])=>/^art-.*\.js$/.test(p)).reduce((sum,[,r])=>sum+r.bytes,0)<60000);
+});

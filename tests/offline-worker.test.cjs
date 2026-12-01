@@ -42,11 +42,13 @@ function environment() {
   env.online=files=>{env.network=new Map(Object.entries(files).map(([p,t])=>[url(p),t]));};
   return env;
 }
-function worker(env, files, version='0.53.53') {
+function worker(env, files, version='0.53.54', legacySources=null) {
   const handlers={};
   const self={registration:{scope},clients:{async matchAll(){return [{url:scope,postMessage:m=>env.messages.push(m)},{url:'https://example.test/other/',postMessage(){throw Error('wrong scope');}}];},async claim(){env.claimed++;}},addEventListener:(name,fn)=>handlers[name]=fn,skipWaiting(){throw Error('Forced activation prohibited');}};
-  const ctx=vm.createContext({self,caches:env.caches,fetch:env.fetch,crypto:webcrypto,URL,Request,Response,AbortController,Uint8Array,setTimeout:(fn,ms)=>setTimeout(fn,ms>=120000?ms:0),clearTimeout});
-  vm.runInContext(source.replace(manifestPattern,(_,a,b,c)=>a+JSON.stringify(manifestOf(files))+c).replace("const version = '0.53.53'",`const version = '${version}'`),ctx);
+  const ctx=vm.createContext({self,caches:env.caches,fetch:env.fetch,crypto:webcrypto,URL,Request,Response,AbortController,Uint8Array,setTimeout:(fn,ms)=>setTimeout(fn,ms>=120000?ms:0),clearTimeout,atob});
+  let program=source.replace(manifestPattern,(_,a,b,c)=>a+JSON.stringify(manifestOf(files))+c).replace(/const version = '[^']+'/,`const version = '${version}'`);
+  if (legacySources) program=program.replace(/(\/\* legacy-art:start \*\/\s*)\{[\s\S]*?\}(\s*\/\* legacy-art:end \*\/)/,(_,a,b)=>a+JSON.stringify(legacySources)+b);
+  vm.runInContext(program,ctx);
   async function fire(name,data={}){let result;handlers[name]({...data,waitUntil:p=>result=p,respondWith:p=>result=p});return result;}
   return {install:()=>fire('install'),activate:()=>fire('activate'),query:()=>fire('message',{data:{type:'dt-offline-query'},source:{postMessage:m=>env.messages.push(m)}}),repair:()=>fire('message',{data:{type:'dt-offline-repair'}}),get:(p,mode='same-origin')=>fire('fetch',{request:{method:'GET',url:url(p),mode}})};
 }
@@ -71,7 +73,7 @@ test('failed upgrade leaves active cache untouched and retry reuses partial veri
 test('future small update reuses shared immutable entries and keeps old release fetchable until activation',async()=>{
   const e=environment();e.online(files);const v1=worker(e,files);await v1.install();await v1.activate();
   const next={...files,'app.js':'next code'};e.online({'app.js':next['app.js']});e.downloads.length=0;
-  const v2=worker(e,next,'0.53.54');await v2.install();assert.deepEqual(e.downloads,[url('app.js')]);
+  const v2=worker(e,next,'0.53.55');await v2.install();assert.deepEqual(e.downloads,[url('app.js')]);
   assert.equal(await (await v1.get('app.js')).text(),files['app.js']);assert.equal(await (await v2.get('app.js')).text(),next['app.js']);
   assert.equal(e.stores.get(shared).size,5);await v2.activate();assert.equal(e.stores.get(shared).size,4);assert.ok(!e.stores.get(shared).has(key('app.js',files['app.js'])));
 });
@@ -95,4 +97,49 @@ test('fresh install never reports ready until all verified files are present',as
   assert.equal(e.downloads.length,Object.keys(files).length);assert.equal(e.peak,1);
   for(const m of e.messages.filter(m=>m.phase==='ready')) assert.equal(m.completed,m.total);
   assert.equal(e.claimed,0);await w.activate();assert.equal(e.claimed,1);
+});
+
+const artA=Buffer.from('RIFFfirstWEBP\x00\x01','latin1');
+const artB=Buffer.from('RIFFsecondWEBP\x02\xff','latin1');
+const oldArtCode=`window.diceThroneArt={a:"data:image/webp;base64,${artA.toString('base64')}",b:"data:image/webp;base64,${artB.toString('base64')}"};`;
+const newArtCode='window.diceThroneArt={a:"./art/hero-1/001.webp",b:"./art/hero-1/002.webp"};';
+const oldArtFiles={'index.html':'old shell','art-hero-1.js':oldArtCode,'app.js':'unchanged'};
+const artFiles={'index.html':'new shell','art-hero-1.js':newArtCode,'app.js':'unchanged','art/hero-1/001.webp':artA,'art/hero-1/002.webp':artB};
+const artSources={'hero-1':digest(oldArtCode)};
+async function seedArt(env) {env.online(oldArtFiles);const old=worker(env,oldArtFiles,'0.53.53');await old.install();await old.activate();env.downloads.length=0;return old;}
+test('artwork migration reconstructs exact images from a verified old catalogue with no image downloads',async()=>{
+  const e=environment(),old=await seedArt(e);
+  e.online({'index.html':artFiles['index.html'],'art-hero-1.js':newArtCode});
+  const next=worker(e,artFiles,'0.53.54',artSources);await next.install();
+  assert.deepEqual(e.downloads,[url('index.html'),url('art-hero-1.js')]);
+  assert.equal(e.messages.at(-1).reused,3);
+  assert.equal(await (await old.get('art-hero-1.js')).text(),oldArtCode);
+  await next.activate();e.online({});
+  const response=await next.get('art/hero-1/001.webp');assert.equal(response.headers.get('Content-Type'),'image/webp');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()),artA);
+  assert.deepEqual(Buffer.from(await (await next.get('art/hero-1/002.webp')).arrayBuffer()),artB);
+  assert.ok(!e.stores.get(shared).has(key('art-hero-1.js',oldArtCode)));
+});
+test('artwork migration rejects a mismatching candidate and downloads the new bytes',async()=>{
+  const e=environment();await seedArt(e);
+  const changed=Buffer.from('RIFFnewerWEBP\x02\xff','latin1');
+  const nextFiles={...artFiles,'art/hero-1/002.webp':changed};e.online(nextFiles);
+  const next=worker(e,nextFiles,'0.53.54',artSources);await next.install();
+  assert.deepEqual(e.downloads,[url('index.html'),url('art-hero-1.js'),url('art/hero-1/002.webp')]);
+  assert.deepEqual(Buffer.from(await (await next.get('art/hero-1/002.webp')).arrayBuffer()),changed);
+});
+test('fresh artwork installation fetches image files when old bundles are absent',async()=>{
+  const e=environment();e.online(artFiles);const next=worker(e,artFiles,'0.53.54',artSources);await next.install();
+  assert.deepEqual(e.downloads,Object.keys(artFiles).map(url));assert.equal(e.peak,1);
+});
+test('interrupted artwork migration preserves the live release and reuses migrated bytes on retry',async()=>{
+  const e=environment(),old=await seedArt(e);
+  const changed=Buffer.from('changed');const nextFiles={...artFiles,'art/hero-1/002.webp':changed};
+  e.online({'index.html':nextFiles['index.html'],'art-hero-1.js':newArtCode});
+  await assert.rejects(worker(e,nextFiles,'0.53.54',artSources).install(),/Offline/);
+  assert.ok(e.stores.get(shared).has(key('art/hero-1/001.webp',artA)));
+  assert.equal(await (await old.get('art-hero-1.js')).text(),oldArtCode);
+  e.online({'art/hero-1/002.webp':changed});e.downloads.length=0;
+  const retry=worker(e,nextFiles,'0.53.54',artSources);await retry.install();assert.deepEqual(e.downloads,[url('art/hero-1/002.webp')]);
+  await retry.activate();assert.ok(!e.stores.get(shared).has(key('art-hero-1.js',oldArtCode)));
 });
