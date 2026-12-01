@@ -39,7 +39,7 @@ function announce(state, ability, faces) {
   state = step(state, 'begin');
   state = step(state, 'roll', {}, faces);
   state = step(state, 'declare', {ability});
-  assert.equal(state.stage, 'announce');
+  assert.equal(state.stage, 'announce', ability);
   return state;
 }
 
@@ -1271,4 +1271,222 @@ test('Treant can finish Fertilize before resolving another Upkeep effect', () =>
   state = step(state, 'resolveUpkeep');
   assert.equal(state.stage, 'main1');
   assert.equal(state.players[0].hp, 47);
+});
+
+test('additional Attack Modifier cards add damage before targeting and queue their negative statuses', () => {
+  const cases = [
+    {hero: 8, name: 'Cutlass Strike', faces: [1, 2, 1, 3, 5], card: 31, bonus: 2},
+    {hero: 10, name: 'Holy Blade', faces: [1, 2, 1, 3, 5], card: 31, roll: [1], bonus: 3},
+    {hero: 10, name: 'Holy Blade', faces: [1, 2, 1, 3, 5], card: 32, roll: [1, 2, 3, 4, 6], bonus: 3, status: 'blindingLight'},
+    {hero: 11, name: 'Gouge', faces: [1, 2, 3, 4, 5], card: 33, roll: [1, 2, 3, 4, 5], bonus: 3, status: 'bleed'},
+    {hero: 12, name: 'Revolver', faces: [1, 2, 3, 4, 5], card: 31, roll: [1, 2, 3, 1, 5], bonus: 4, status: 'knockdown'},
+    {hero: 13, name: 'Katana Slice', faces: [1, 2, 1, 4, 5], card: 28, roll: [1], bonus: 2},
+    {hero: 13, name: 'Katana Slice', faces: [1, 2, 1, 4, 5], card: 30, roll: [1, 2, 3, 4, 5], bonus: 3, status: 'shame'},
+    {hero: 15, name: 'Animalistic', faces: [1, 2, 1, 3, 4], card: 29, roll: [1, 2, 3, 4, 5], bonus: 2, status: 'bleed'},
+    {hero: 15, name: 'Animalistic', faces: [1, 2, 1, 3, 4], card: 30, roll: [6], bonus: 3},
+    {hero: 19, name: 'Craven', faces: [1, 2, 3, 4, 6], card: 29, roll: [1, 2, 3, 4, 5], bonus: 3},
+    {hero: 24, name: 'Vibranium Claws', faces: [1, 2, 1, 4, 5], card: 30, roll: [1, 2, 3, 4, 5], bonus: 3},
+    {hero: 25, name: 'Baton Strike', faces: [1, 2, 3, 4, 5], card: 30, bonus: 2},
+    {hero: 27, name: 'Augury', faces: [3, 4, 6, 6, 1], card: 30, roll: [5, 6], bonus: 2, status: 'crimsonBands'},
+  ];
+  for (const {hero, name, faces, card, roll, bonus, status} of cases) {
+    let state = begin([hero, 0]);
+    if (state.stage==='upkeep') state = step(state, 'resolveUpkeep');
+    state = announce(state, name, faces);
+    state.players[0].hand = [card];
+    assert.equal(cardChoices(state, 0, card).length, 0, name);
+    state = step(state, 'accept');
+    assert.equal(state.stage, 'targeting', name);
+    const original = state.pending.damage;
+    const unmodified = step(plain(state), 'resolveTarget');
+    assert.equal(cardChoices(state, 0, card).length, 1, name);
+    state = step(state, 'playCard', {seat: 0, id: card, choice: 0}, roll);
+    if (roll) {
+      assert.ok(state.cardRoll, name);
+      state = step(state, 'finishCardRoll');
+    }
+    assert.equal(state.pending.damage, original + bonus, name);
+    if (status) assert.ok(!state.players[1][status], name);
+    state = step(plain(state), 'resolveTarget');
+    assert.equal(state.pending.damage, unmodified.pending.damage + bonus, name);
+    if (status) assert.ok(state.players[1][status], name);
+  }
+});
+
+test('Run Ya Through! queues a Powder Keg and resolves its duplicate hit once before defence', () => {
+  let state = step(announce(begin([8, 0]), 'Cutlass Strike', [1, 2, 1, 3, 5]), 'accept');
+  Object.assign(state.players[1], {powderKeg: true, upgrades: {defence: 28}});
+  state.players[0].hand = [30];
+  state = step(state, 'playCard', {seat: 0, id: 30, choice: 0}, [1, 2, 1, 4, 5]);
+  state = step(state, 'finishCardRoll');
+  assert.equal(state.stage, 'targeting');
+  assert.equal(state.sideDamage, undefined);
+  assert.equal(state.players[1].hp, 50);
+  state = step(plain(state), 'resolveTarget');
+  assert.equal(state.sideDamage.source, 'Powder Keg');
+  state = step(state, 'resolveSideDamage');
+  assert.equal(state.players[1].hp, 47);
+  state = step(step(state, 'defend', {}, [4, 4, 1]), 'resolveDefence');
+  state = step(state, 'preventStatus', {status: 'powderKeg'});
+  assert.equal(state.stage, 'damage');
+  assert.ok(!state.players[1].powderKeg);
+});
+
+test('Liar Liar! and Pantaloons on Fire! work in either order before the recipient gets Bag of Tricks', () => {
+  for (const order of [[29, 30], [30, 29]]) {
+    let state = step(announce(begin([28, 0]), 'Mockery', [1, 2, 1, 4, 5]), 'accept');
+    state.players[0].hand = [...order];
+    for (const card of order) {
+      state = step(state, 'playCard', {seat: 0, id: card, choice: 0}, [1, 2, 5, 6]);
+      if (card === 29) state = step(state, 'finishCardRoll');
+    }
+    assert.equal(state.pending.damage, 12);
+    assert.equal(state.players[0].bagOfTricks, 1);
+    assert.ok(!state.players[1].bagOfTricks);
+    state = step(plain(state), 'resolveTarget');
+    assert.equal(state.pending.damage, 12);
+    assert.equal(state.players[1].bagOfTricks, 1);
+    assert.equal(state.players[1].trickBags[0].owner, 0);
+  }
+});
+
+test('Budō makes Honor available before targeting and handles a full stack before collecting it', () => {
+  for (const full of [false, true]) {
+    let state = announce(begin([13, 0]), 'Budō', [1, 2, 3, 4, 6]);
+    state.players[0].honor = full ? 2 : 0;
+    state = step(state, 'accept');
+    assert.equal(state.stage, 'targeting');
+    if (full) assert.ok(state.honorOverflow);
+    else assert.equal(state.players[0].honor, 1);
+    state = step(state, 'spendHonor', {amount: full ? 2 : 1});
+    if (full) state = step(plain(state), 'collectHonor');
+    assert.equal(state.players[0].honor, full ? 1 : 0);
+    state = step(state, 'resolveTarget');
+    assert.equal(state.players[0].honor, full ? 1 : 0);
+    assert.equal(state.pending.damage, full ? 9 : 7);
+  }
+});
+
+test('Reload, Grim Pursuit and Shock Bot can modify an established Attack before targeting', () => {
+  let state = begin([12, 0]);
+  state = step(state, 'resolveUpkeep');
+  state = step(announce(state, 'Revolver', [1, 2, 3, 4, 6]), 'accept');
+  state.players[0].reload = 1;
+  state.players[0].hand = [27];
+  const revolverDamage = state.pending.damage;
+  state = step(state, 'spendReload', {}, [1]);
+  assert.equal(state.stage, 'gunReload');
+  state = play(state, 0, 27);
+  state = step(state, 'rerollReload', {status: 'wildWest'}, [6]);
+  state = step(state, 'resolveReload');
+  assert.equal(state.stage, 'targeting');
+  assert.equal(state.pending.damage, revolverDamage + 4);
+
+  state = begin([16, 0]);
+  state = step(state, 'horseUpkeep', {status: 'skip'});
+  state = step(state, 'resolveUpkeep');
+  state = step(announce(state, 'Cleave', [1, 2, 3, 4, 6]), 'accept');
+  state.players[0].grim = 1;
+  const cleaveDamage = state.pending.damage;
+  state = step(state, 'spendGrim', {status: 'damage'}, [1, 2, 4, 5, 6]);
+  state = step(state, 'resolveGrimRoll');
+  assert.equal(state.stage, 'targeting');
+  assert.equal(state.pending.damage, cleaveDamage + 2);
+
+  state = begin([9, 0]);
+  state = step(state, 'collectSynth');
+  state = step(state, 'resolveUpkeep');
+  state = step(announce(state, 'Eureka', [1, 2, 4, 4, 5]), 'accept');
+  Object.assign(state.players[0], {bots: {shockbot: 1}, synth: 5});
+  state = step(state, 'artificerAction', {status: 'shock'});
+  assert.equal(state.stage, 'targeting');
+  assert.equal(state.players[0].synth, 3);
+  assert.equal(state.pending.damage, 10);
+  state = step(state, 'resolveTarget');
+  assert.equal(state.pending.damage, 10);
+});
+
+test('Sneak Attack gives the defender a dice-only response and uses the changed die', () => {
+  let state = begin([3, 0]);
+  state.players[0].sneak = 1;
+  state = step(announce(state, 'Dagger Strike', [1, 1, 1, 3, 4]), 'accept');
+  const base = state.pending.damage;
+  state = step(state, 'spendSneak', {}, [6]);
+  state.players[1].hand = [8, 9];
+  state = step(state, 'resolveSneak');
+  assert.equal(state.response.january, 'dice');
+  assert.equal(state.response.seat, 1);
+  assert.equal(cardChoices(state, 1, 9).length, 0);
+  state = play(plain(state), 1, 8, choice => choice.v === 5);
+  state = step(state, 'resolveSneak');
+  assert.equal(state.stage, 'targeting');
+  assert.equal(state.pending.damage, base + 5);
+});
+
+test('the defender can change the die from Gambit’s Heart Ace before Gambit heals', () => {
+  let state = begin([33, 0]);
+  Object.assign(state.players[0], {hp: 40, highStakesTurn: state.turn});
+  state.players[0].aces.heart.charge = 4;
+  state = step(state, 'resolveUpkeep');
+  state = step(announce(state, 'Bo Staff', [1, 2, 3, 4, 5]), 'accept');
+  state = step(state, 'gambitExplode', {status: 'heart'}, [4]);
+  state.players[1].hand = [8, 9];
+  state = step(state, 'gambitResolveRoll');
+  assert.equal(state.response.january, 'dice');
+  assert.equal(state.response.seat, 1);
+  assert.equal(cardChoices(state, 1, 9).length, 0);
+  state = play(plain(state), 1, 8, choice => choice.v === 5);
+  state = step(state, 'gambitResolveRoll');
+  assert.equal(state.players[0].hp, 43);
+  assert.equal(state.players[0].aces.heart.up, false);
+  assert.equal(state.stage, 'targeting');
+});
+
+test('Warrior of Wakanda! and Surprise Bite! close after the defender rolls or declines', () => {
+  for (const scenario of [
+    {hero: 24, name: 'Vibranium Claws', card: 29},
+    {hero: 20, name: 'Ferocity', card: 26, form: 'cat'}
+  ]) {
+    let state = begin([scenario.hero, 0]);
+    if (scenario.form) state.players[0].druidForm = scenario.form;
+    state = step(announce(state, scenario.name, [1, 2, 3, 4, 5]), 'accept');
+    if (scenario.form) state = step(state, 'finishDruidAbility');
+    assert.equal(state.stage, 'targeting');
+    state.players[0].hand = [scenario.card];
+    const early = step(play(plain(state), 0, scenario.card), 'resolveTarget');
+    assert.equal(early.stage, 'damage');
+    assert.equal(early.pending.undefendable, true);
+
+    state = step(state, 'resolveTarget');
+    assert.equal(state.stage, 'defence');
+    assert.equal(cardChoices(state, 0, scenario.card).length, 1);
+    for (const action of ['defend', 'skipDefence']) {
+      const after = step(plain(state), action);
+      assert.equal(cardChoices(after, 0, scenario.card).length, 0);
+      assert.equal(step(after, 'playCard', {seat: 0, id: scenario.card, choice: 0}), after);
+    }
+  }
+});
+
+test('Blood Boil! counts Bleed inflicted by the same attack after the target is known', () => {
+  let state = step(announce(begin([11, 0]), 'Blood Magic', [1, 2, 3, 4, 5]), 'accept');
+  state.players[0].hand = [32];
+  assert.equal(cardChoices(state, 0, 32).length, 0);
+  state = step(state, 'resolveTarget');
+  assert.equal(state.players[1].bleed, 1);
+  state = play(state, 0, 32);
+  assert.equal(state.pending.damage, 10);
+});
+
+test('Storm can roll Gale Force! before targeting with a fixed-damage ability', () => {
+  let state = step(announce(begin([38, 0]), 'Lightning Field', [1, 2, 3, 4, 5]), 'accept');
+  state = step(state, 'finishStormAbility');
+  assert.equal(state.stage, 'targeting');
+  state.players[0].hand = [27];
+  state = step(state, 'playCard', {seat: 0, id: 27, choice: 0}, [1, 2, 4, 6]);
+  state = step(state, 'finishCardRoll');
+  assert.equal(state.pending.damage, 7);
+  assert.equal(state.players[0].tornado, 1);
+  state = step(state, 'resolveTarget');
+  assert.equal(state.pending.damage, 7);
 });
