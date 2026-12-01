@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.58 (grouped Available effects, device acceptance pending). Game 0.53.57 was accepted. Tournament Manager 1.0 is a separate release.
+Current version is Playtest 0.53.59 (Available effects notifications). This patch builds on game 0.53.58. Tournament Manager 1.0 is a separate release.
+
+## Available effects notifications — Playtest 0.53.59
+
+The match UI compares each hero’s current effect rows with the choices last shown in their panel. Closed panels show **new** and **changed** counts. Quantity, target and dice-option changes can change a row’s count. Consumed or expired effects fall out of the notice immediately. Opening a panel acknowledges that hero’s choices. The first display of an existing match establishes the starting set of effects. Prior notices are session-only. The phase-specific reminder, such as Guard Break, is independent of unread notices.
+
+The README now groups older releases into a short summary table. Game rules, saved matches and the Tournament Manager bridge use the existing formats.
+
+Verification: 30 Node test entries passed, including effect notice regressions and 30,932 baseline comparisons. The manifest verified all 1,528 offline resources. Chromium covered the badge interaction at 320, 390 and 1,280 px, then upgraded from 0.53.58 and resumed a saved defence offline.
 
 ## Available effects redesign — Playtest 0.53.58
 

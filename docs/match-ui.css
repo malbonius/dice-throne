@@ -897,6 +897,26 @@ button.card-preview:hover:not(:disabled) {
   font-weight: normal;
 }
 
+.effect-notices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline-start: 6px;
+}
+
+.effect-notice {
+  padding: 1px 6px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+
+.effect-notice.new {
+  background: var(--gold);
+  color: #141414;
+}
+
 .effect-reminder {
   display: block;
   margin-top: 3px;

@@ -55,6 +55,7 @@ let diceEdit;
 const dicePicks = new Map();
 const effectDicePlans = [];
 const openEffectPanels = new Map();
+const effectNotices = [null,null];
 let effectPanelTurn;
 let selectedPotion;
 const handDialog=document.getElementById('hand-dialog');
@@ -2076,7 +2077,12 @@ function advanceRollRequest() {
   } else {
     let index = 0;
     state = request.setup ? createMatch(() => request.initiative[index++], request.setup) : request.next;
-    if(request.setup){startSeat=state.active;testUsed=testUsed||testToggle.checked;if(request.setup.trackStatistics)state.startedAt=Date.now();}
+    if(request.setup){
+      effectNotices.fill(null);
+      startSeat=state.active;
+      testUsed=testUsed||testToggle.checked;
+      if(request.setup.trackStatistics)state.startedAt=Date.now();
+    }
     const revealed = request.reveal?.[0];
     if (revealed?.current && revealed.rerolled?.length && !revealed.scalar) {
       const context = rollContext(state);
@@ -3313,10 +3319,47 @@ function effectTargets(title, choices) {
   return `<details class="effect-targets"><summary>${title}</summary><div class="effect-choices">${choices.join('')}</div></details>`;
 }
 
+function effectRowSignature(row) {
+  const markup = row.control ?? row.choices.join('');
+  // Compare the offered choices. Render-time indices and the faces on display can change without altering them.
+  const choices = Array.from(markup.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g), ([,attrs,body])=>{
+    const action = attrs.match(/data-action="([^"]+)"/)?.[1];
+    if (!action || action.startsWith('inspect-') || action==='pick-reroll-die' || action==='pick-match-die') return '';
+    const label = body.replace(/<[^>]*>/g,'').trim().replace(/\s+/g,' ');
+    const params = attrs.match(/data-(?:amount|target|status)="[^"]*"/g) ?? [];
+    const diceIndex = action==='open-effect-dice' ? Number(attrs.match(/data-index="(\d+)"/)?.[1]) : -1;
+    const plan = effectDicePlans[diceIndex];
+    const dice = plan?.options.map(({dice,confirm})=>JSON.stringify([dice,confirm])).sort();
+    return JSON.stringify([action,label,params,dice]);
+  }).filter(Boolean).sort();
+  const quantities = Array.from(markup.matchAll(/<option\s+value="([^"]+)"/g), ([,value])=>value);
+  return JSON.stringify([choices,quantities]);
+}
+
+function effectNoticeCounts(rows, seat, visible) {
+  const available = new Map(rows.map(row=>[row.id,effectRowSignature(row)]));
+  const seen = visible || !effectNotices[seat] ? new Map(available) : effectNotices[seat].seen;
+  for (const id of seen.keys()) {
+    if (!available.has(id)) seen.delete(id);
+  }
+  effectNotices[seat] = {available,seen};
+  let added = 0, changed = 0;
+  for (const [id,signature] of available) {
+    if (!seen.has(id)) added++;
+    else if (seen.get(id)!==signature) changed++;
+  }
+  return {added,changed};
+}
+
 function effectPanel(rows, seat, title, initiallyOpen = false) {
-  if (!rows.length) return '';
   const key = `effects-${state.stage}-${seat}`;
+  const open = openEffectPanels.get(key)?.open ?? initiallyOpen;
+  const {added,changed} = effectNoticeCounts(rows,seat,open);
+  if (!rows.length) return '';
   const saved = openEffectPanels.get(key);
+  const notice = added || changed
+    ? `<span class="effect-notices">${added?`<span class="effect-notice new">${added} new</span>`:''}${changed?`<span class="effect-notice changed">${changed} changed</span>`:''}</span>`
+    : '';
   const expiring = [...new Set(rows.filter(row=>row.category==='decision').map(row=>row.title))];
   const reminder = expiring.length===1 ? `${expiring[0]} available now` : expiring.length ? `${expiring.length} choices for this decision` : '';
   const sections = effectCategories.map(([category,heading])=>{
@@ -3331,8 +3374,8 @@ function effectPanel(rows, seat, title, initiallyOpen = false) {
     }).join('');
     return `<section class="effect-section"><h3>${heading}</h3>${markup}</section>`;
   }).join('');
-  return `<details class="match-effects" data-effect-panel="${key}" ${saved?.open??initiallyOpen?'open':''}>
-    <summary><span>${title}</span> <small>· ${rows.length} ${rows.length===1?'effect':'effects'}</small>${reminder?`<span class="effect-reminder">${reminder}</span>`:''}</summary>
+  return `<details class="match-effects" data-effect-panel="${key}" data-effect-owner="${seat}" ${open?'open':''}>
+    <summary><span>${title}</span> <small>· ${rows.length} ${rows.length===1?'effect':'effects'}</small>${notice}${reminder?`<span class="effect-reminder">${reminder}</span>`:''}</summary>
     <div class="effect-options">${sections}</div></details>`;
 }
 
@@ -4117,7 +4160,16 @@ match.addEventListener('change', event => {
     commit.hidden = commit.dataset.amount!==quantity.value;
   }
 });
-match.addEventListener('click',handleAction);
+match.addEventListener('click', event => {
+  const summary = event.target.closest('summary');
+  const panel = summary?.parentElement;
+  if (panel?.matches('details[data-effect-owner]') && !panel.open) {
+    const notice = effectNotices[Number(panel.dataset.effectOwner)];
+    notice.seen = new Map(notice.available);
+    summary.querySelector('.effect-notices')?.remove();
+  }
+  handleAction(event);
+});
 handContent.addEventListener('click',handleAction);
 deckContent.addEventListener('click',handleAction);
 heroSheetContent.addEventListener('click',handleAction);
@@ -4417,7 +4469,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.58'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.59'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
