@@ -248,6 +248,7 @@ test('Holy Presence and Burn settle together in both rules profiles and both sea
     state.stage = 'upkeep';
     Object.assign(state.players[active], {hp:2, burn:true, holyPresence:2});
     state.players[1-active].hp = 2;
+    if (rules==='jan2027') state = step(state, 'chooseUpkeepEffect', {status:'holyPresence'});
     state = step(state, 'resolveUpkeep');
     assert.deepEqual(Array.from(state.players, player=>player.hp), [2,2]);
     assert.equal(upkeepIncoming(state, 1-active), 2);
@@ -283,7 +284,10 @@ test('Regenerate can heal after Wound is queued and before Upkeep damage lands',
   let state = begin([0,20]);
   state.stage = 'upkeep';
   Object.assign(state.players[0], {hp:1, wound:2, regenerate:1});
-  state = step(step(state, 'checkWound'), 'checkWound');
+  for (let index=0; index<2; index++) {
+    state = step(state, 'chooseUpkeepEffect', {status:'checkWound'});
+    state = step(state, 'checkWound');
+  }
   state = step(state, 'checkRegenerate');
   assert.equal(state.players[0].hp, 3);
   state = step(state, 'resolveUpkeep');
@@ -295,6 +299,7 @@ test('Bleed rolls and removals happen first and Protect sees the combined Bleed 
   let state = begin([5,11]);
   state.stage = 'upkeep';
   Object.assign(state.players[0], {hp:3, burn:true, bleed:2, protect:1});
+  state = step(state, 'chooseUpkeepEffect', {status:'bleed'});
   state = step(state, 'resolveUpkeep', {}, [2,5]);
   assert.deepEqual([...state.bleedRoll], [2,5]);
   state = step(state, 'resolveBleed');
@@ -313,6 +318,7 @@ test('Phoenix Burn shares one damage application with Burn and a replacement get
   state.stage = 'upkeep';
   Object.assign(state.players[0], {hp:2, burn:true, blessing:true});
   grantStatus(state.players[0],'phoenixBurn');
+  state = step(state, 'chooseUpkeepEffect', {status:'checkPhoenixBurn'});
   state = step(state, 'checkPhoenixBurn');
   assert.equal(state.players[0].hp, 2);
   assert.equal(state.jeanBurnRoll, undefined);
@@ -352,6 +358,7 @@ test('the non-active player can spend Evasive against queued Upkeep damage after
   state.stage = 'upkeep';
   Object.assign(state.players[0], {hp:2,burn:true,holyPresence:2});
   Object.assign(state.players[1], {hp:2,evasive:1});
+  state = step(state, 'chooseUpkeepEffect', {status:'holyPresence'});
   state = step(state, 'resolveUpkeep');
   assert.ok(!state.response);
   assert.equal(step(state, 'evadeUpkeep'), state);
@@ -385,6 +392,7 @@ test('Cursed damage shares a lethal hit with Burn, without becoming preventable'
   let state = begin([8,0]);
   state.stage = 'upkeep';
   Object.assign(state.players[0], {hp:3, cursed:true, burn:true, blessing:true, evasive:1});
+  state = step(state, 'chooseUpkeepEffect', {status:'Cursed'});
   const combined = step(state, 'resolveUpkeep');
   assert.equal(combined.players[0].hp, 1);
   assert.equal(!!combined.players[0].blessing, false);
@@ -1109,4 +1117,158 @@ test('Devise checks whether its qualifying dice need the Manifest slot', () => {
       assert.equal(state.players[0].cp, cp);
     }
   }
+});
+
+test('January Upkeep lets the active player order Burn and Poison and combine their damage', () => {
+  for (const [first, second] of [['Poison', 'Burn'], ['Burn', 'Poison']]) {
+    let state = begin([0, 0]);
+    state.stage = 'upkeep';
+    Object.assign(state.players[0], {hp: 2, burn: true, poison: 2, blessing: true});
+    assert.equal(legal(state).chooseUpkeepEffect, true);
+    assert.equal(step(state, 'resolveUpkeep'), state);
+    assert.equal(step(state, 'chooseUpkeepEffect', {status: 'Bleed'}), state);
+    state = step(state, 'chooseUpkeepEffect', {status: first});
+    assert.equal(state.players[0].hp, 2);
+    assert.equal(state.players[0].blessing, true);
+    assert.equal(upkeepIncoming(state), 4);
+    assert.equal(state.orderedUpkeepDamage[first], 2);
+    assert.equal(legal(state).chooseUpkeepEffect, undefined);
+    state = step(plain(state), 'resolveUpkeep');
+    assert.equal(state.players[0].hp, 1);
+    assert.ok(!state.players[0].blessing);
+    assert.equal(state.winner, null);
+    assert.match(state.log[1], new RegExp(`Upkeep damage from .*\\b${second}\\b`));
+  }
+});
+
+test('January Upkeep keeps Regenerate and Powder Keg in the chosen order across a reload', () => {
+  for (const healFirst of [true, false]) {
+    let state = begin([20, 0]);
+    state.stage = 'upkeep';
+    Object.assign(state.players[0], {hp: 2, powderKeg: true, regenerate: 1});
+    if (healFirst) {
+      state = step(state, 'chooseUpkeepEffect', {status:'checkRegenerate'});
+      assert.equal(legal(state).checkRegenerate, true);
+      assert.equal(step(state, 'resolveUpkeep'), state);
+      state = step(plain(state), 'checkRegenerate');
+      assert.equal(state.players[0].hp, 4);
+    } else {
+      state = step(state, 'chooseUpkeepEffect', {status:'powderKeg'});
+    }
+    state = step(plain(state), 'resolveUpkeep', {}, [1]);
+    assert.equal(state.stage, 'pirateKegRoll');
+    assert.equal(step(state, 'checkRegenerate'), state);
+    state = step(state, 'resolvePirateKeg');
+    assert.equal(state.sideDamage.source, 'Powder Keg');
+    state = step(state, 'resolveSideDamage');
+    assert.equal(state.players[0].hp, healFirst ? 1 : 0);
+    assert.equal(state.stage, healFirst ? 'upkeep' : 'finished');
+    if (healFirst) {
+      state = step(state, 'resolveUpkeep');
+      assert.equal(state.players[0].hp, 1);
+      assert.equal(state.stage, 'main1');
+    }
+  }
+});
+
+test('January Upkeep lets both post-damage removal rolls resolve in the chosen order', () => {
+  for (const first of ['Phoenix Burn','Wound']) {
+    let state = begin([0, 35]);
+    state.stage = 'upkeep';
+    state.players[0].wound = 1;
+    grantStatus(state.players[0], 'phoenixBurn');
+    state = step(state, 'chooseUpkeepEffect', {status:'checkWound'});
+    state = step(state, 'checkWound');
+    state = step(state, 'checkPhoenixBurn');
+    state = step(state, 'resolveUpkeep', {}, [6]);
+    assert.equal(state.stage, 'upkeepAfterDamage');
+    assert.equal(state.players[0].hp, 47);
+    assert.equal(step(state, 'chooseUpkeepRemoval', {status:'Burn'}), state);
+    state = step(plain(state), 'chooseUpkeepRemoval', {status:first}, [6]);
+    assert.equal(state.stage, first==='Wound'?'woundRoll':'jeanBurnRoll');
+    if (first==='Wound') state = step(state, 'resolveWound');
+    state = step(step(state, 'rollPhoenixBurn', {}, [6]), 'resolvePhoenixBurn', {}, [6]);
+    if (first==='Phoenix Burn') state = step(state, 'resolveWound');
+    assert.equal(state.players[0].hp, 47);
+    assert.ok(!state.players[0].phoenixBurn);
+    assert.equal(state.players[0].wound, 0);
+    assert.equal(state.stage, 'main1');
+  }
+});
+
+test('classic Upkeep keeps its fixed order and automatic Burn and Poison settlement', () => {
+  let state = begin([20, 0], 'classic');
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp: 5, burn: true, poison: 2, regenerate: 1});
+  assert.equal(legal(state).chooseUpkeepEffect, undefined);
+  assert.equal(step(state, 'chooseUpkeepEffect', {status:'Poison'}), state);
+  state = step(state, 'checkRegenerate');
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.players[0].hp, 3);
+  assert.equal(state.stage, 'main1');
+});
+
+test('January end-of-turn ordering survives reload and finishes each effect once', () => {
+  for (const poisonFirst of [true, false]) {
+    let state = begin([13, 0]);
+    state.stage = 'discard';
+    state.attempts = 2;
+    Object.assign(state.players[0], {hp: 6, delayedPoison: 1, hex: true, honor: 0, hand: [9]});
+    state = step(state, 'next');
+    assert.equal(state.stage, 'turnEnd');
+    assert.equal(legal(state).chooseTurnEndEffect, true);
+    assert.equal(cardChoices(state, 0, 9).length, 0);
+    if (!poisonFirst) {
+      state = step(state, 'chooseTurnEndEffect', {status:'bushido'});
+      assert.equal(state.players[0].honor, 1);
+      assert.equal(step(state, 'chooseTurnEndEffect', {status:'bushido'}), state);
+    }
+    state = step(plain(state), 'chooseTurnEndEffect', {status:'delayedPoison'});
+    assert.equal(state.sideDamage.source, 'Delayed Poison');
+    assert.equal(state.active, 0);
+    state = step(plain(state), 'resolveSideDamage');
+    assert.equal(state.stage, 'turnEnd');
+    assert.equal(state.players[0].hp, 3);
+    assert.equal(state.players[0].honor??0, poisonFirst ? 0 : 1);
+    state = step(state, 'chooseTurnEndEffect', {status:'hex'});
+    if (poisonFirst) state = step(state, 'chooseTurnEndEffect', {status:'bushido'});
+    assert.equal(state.stage, 'main1');
+    assert.equal(state.active, 1);
+    assert.equal(state.turn, 2);
+    assert.ok(!state.players[0].hex);
+    assert.equal(state.players[0].honor, 1);
+    assert.equal(state.turnEndResolved, undefined);
+  }
+});
+
+test('classic Delayed Poison still resolves before other end-of-turn effects', () => {
+  let state = begin([13, 0], 'classic');
+  state.stage = 'discard';
+  state.attempts = 2;
+  Object.assign(state.players[0], {delayedPoison: 1, honor: 0});
+  state = step(state, 'next');
+  assert.equal(state.stage, 'sideDamage');
+  assert.equal(state.players[0].honor??0, 0);
+  assert.equal(state.sideDamage.endTurn, true);
+  state = step(state, 'resolveSideDamage');
+  assert.equal(state.players[0].honor, 1);
+  assert.equal(state.active, 1);
+  assert.equal(state.stage, 'main1');
+});
+
+test('Treant can finish Fertilize before resolving another Upkeep effect', () => {
+  let state = begin([7, 0]);
+  Object.assign(state.players[0], {hp: 45, regenerate: 1});
+  assert.equal(legal(state).chooseUpkeepEffect, true);
+  state = step(state, 'chooseUpkeepEffect', {status:'fertilize'});
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.stage, 'growSpirits');
+  state = step(plain(state), 'growSpirit', {status:'seedling'});
+  assert.equal(state.stage, 'upkeep');
+  assert.equal(state.players[0].seedling, 1);
+  assert.equal(state.players[0].hp, 45);
+  state = step(state, 'checkRegenerate');
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.stage, 'main1');
+  assert.equal(state.players[0].hp, 47);
 });

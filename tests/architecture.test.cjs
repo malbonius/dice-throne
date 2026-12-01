@@ -3467,6 +3467,10 @@ function checkMatchInterface() {
   Object.assign(seraphUpkeep.players[0], {hp:2,hand:[],burn:true,holyPresence:2});
   Object.assign(seraphUpkeep.players[1], {hp:2,hand:[],evasive:1});
   storage.set('dice-throne-card-pilot-v2',JSON.stringify(seraphUpkeep));context=mount();
+  assert.match(match.innerHTML, /Choose the next Upkeep effect/);
+  match.click('chooseUpkeepEffect',undefined,'data-status="holyPresence"');
+  context=mount();
+  assert.match(match.innerHTML, /Apply Holy Presence/);
   match.click('resolveUpkeep');
   assert.match(match.innerHTML,/Moon Elf has 2 incoming Upkeep damage/);
   assert.doesNotMatch(match.innerHTML,/data-action="evadeUpkeep"/);
