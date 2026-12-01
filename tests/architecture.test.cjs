@@ -1196,18 +1196,18 @@ function checkMatchInterface() {
   context.testMatch = plain(phoenixBurn);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   match.click('checkPhoenixBurn');
-  assert.equal(savedMatch().stage, 'sideDamage');
+  assert.equal(savedMatch().stage, 'upkeep');
   assert.match(match.innerHTML, /data-action="spendForceField"[^>]+data-effect-seat="1"/);
   match.click('spendForceField');
-  assert.equal(savedMatch().sideDamage.protect, 1);
+  assert.equal(savedMatch().upkeepMitigation[0].halves, 1);
   assert.ok(!savedMatch().players[1].forceField);
   assert.equal(savedMatch().players[0].hp, 50);
   assert.doesNotMatch(match.innerHTML, /data-action="passResponse"/);
   vm.runInContext('let phoenixRollCalls = 0; Math.random = () => { phoenixRollCalls++; return .99; };', context);
-  match.click('resolveSideDamage');
+  match.click('resolveUpkeep');
   assert.equal(savedMatch().stage, 'jeanBurnRoll');
   assert.equal(savedMatch().players[0].hp, 49);
-  assert.equal(savedMatch().sideDamage, null);
+  assert.ok(!savedMatch().sideDamage);
   assert.equal(vm.runInContext('phoenixRollCalls', context), 0);
   assert.match(match.innerHTML, /aria-label="Unrolled dice"/);
   assert.equal(savedMatch().uiRollRequest, undefined);
@@ -1217,19 +1217,24 @@ function checkMatchInterface() {
   assert.deepEqual(savedMatch().jeanBurnRoll.dice, [6]);
   assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"|data-action="passResponse"/);
   match.click('resolvePhoenixBurn');
-  assert.equal(savedMatch().stage, 'upkeep');
+  assert.equal(savedMatch().stage, 'main1');
   assert.ok(!savedMatch().players[0].phoenixBurn);
   assert.equal(savedMatch().players[0].hp, 49);
 
-  const oldBurnPrompt = step(engine, phoenixBurn, 'checkPhoenixBurn');
+  const oldBurnPrompt = plain(phoenixBurn);
+  oldBurnPrompt.jeanBurnChecked = 1;
+  engine.startSideDamage(oldBurnPrompt,0,2,'Phoenix Burn',false,{keepPending:true,jeanBurnCheck:1});
   oldBurnPrompt.uiRollRequest = {
     action: {type: 'resolveSideDamage'}, count: 1, description: 'Resolve damage', randomPrefix: []
   };
   storage.set('dice-throne-card-pilot-v2', JSON.stringify(oldBurnPrompt));
   context = mount();
+  assert.equal(savedMatch().players[0].hp, 50);
+  assert.equal(savedMatch().stage, 'upkeep');
+  assert.equal(savedMatch().uiRollRequest, undefined);
+  match.click('resolveUpkeep');
   assert.equal(savedMatch().players[0].hp, 48);
   assert.equal(savedMatch().stage, 'jeanBurnRoll');
-  assert.equal(savedMatch().uiRollRequest, undefined);
   assert.match(match.innerHTML, /data-action="rollPhoenixBurn"/);
 
   const lethalBurn = plain(phoenixBurn);
@@ -1237,7 +1242,7 @@ function checkMatchInterface() {
   context.testMatch = lethalBurn;
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   match.click('checkPhoenixBurn');
-  match.click('resolveSideDamage');
+  match.click('resolveUpkeep');
   assert.equal(savedMatch().stage, 'finished');
   assert.equal(savedMatch().jeanBurnRoll, undefined);
 
@@ -3432,6 +3437,21 @@ function checkMatchInterface() {
   match.click('resolveTarget');
   assert.equal(savedMatch().stage,'defence');
   assert.doesNotMatch(match.innerHTML,/data-action="passResponse"/);
+
+  const seraphUpkeep = start(engine, [10,1]);
+  Object.assign(seraphUpkeep, {rules:'jan2027',stage:'upkeep'});
+  Object.assign(seraphUpkeep.players[0], {hp:2,hand:[],burn:true,holyPresence:2});
+  Object.assign(seraphUpkeep.players[1], {hp:2,hand:[],evasive:1});
+  storage.set('dice-throne-card-pilot-v2',JSON.stringify(seraphUpkeep));context=mount();
+  match.click('resolveUpkeep');
+  assert.match(match.innerHTML,/Moon Elf has 2 incoming Upkeep damage/);
+  assert.doesNotMatch(match.innerHTML,/data-action="evadeUpkeep"/);
+  match.click('resolveUpkeep');
+  assert.match(match.innerHTML,/Moon Elf can respond/);
+  assert.match(match.innerHTML,/data-action="evadeUpkeep"/);
+  context=mount();
+  match.click('passResponse');
+  assert.equal(savedMatch().winner,'Draw');
   // Retired game context cannot persist gameplay or consume receipt hashes.
   storage.set('dice-throne-card-pilot-v2',oldGame);context=mount();context.DTGameSession.active=false;
   const beforeRetired=storage.get('dice-throne-card-pilot-v2'),beforeQueue=storage.get('dt-offline-result-outbox-v1');

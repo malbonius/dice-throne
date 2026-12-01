@@ -12,8 +12,8 @@ for (const [, file] of html.matchAll(/<script src="\.\/((?:heroes\/[^"]+|damage|
 }
 const app = fs.readFileSync(path.join(docs, 'app.js'), 'utf8');
 vm.runInContext(app.slice(app.indexOf('function effectPriorityView('), app.indexOf('function transitionWithRerolls(')), match);
-const {createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage} = vm.runInContext(
-  '({createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage})', match);
+const {createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus} = vm.runInContext(
+  '({createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus})', match);
 const random = () => 0.37;
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -240,4 +240,159 @@ test('Donut and Strength of the Ocean heal during the effect, with the cap appli
   assert.equal(state.upkeepOceanHeal,undefined);
   state=step(state,'resolveUpkeep');
   assert.equal(state.players[0].hp,58);
+});
+
+test('Holy Presence and Burn settle together in both rules profiles and both seat orders', () => {
+  for (const [rules, active] of [['jan2027',0],['jan2027',1],['classic',0]]) {
+    let state = begin(active===0?[10,0]:[0,10], rules, active);
+    state.stage = 'upkeep';
+    Object.assign(state.players[active], {hp:2, burn:true, holyPresence:2});
+    state.players[1-active].hp = 2;
+    state = step(state, 'resolveUpkeep');
+    assert.deepEqual(Array.from(state.players, player=>player.hp), [2,2]);
+    assert.equal(upkeepIncoming(state, 1-active), 2);
+    state = step(plain(state), 'resolveUpkeep');
+    assert.deepEqual(Array.from(state.players, player=>player.hp), [0,0]);
+    assert.equal(state.winner, 'Draw');
+  }
+});
+
+test('both Wounds use one Blessing and roll for each removal after the damage', () => {
+  let state = begin([0,20]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:1, blessing:true, wound:2});
+  state = step(step(state,'checkWound'),'checkWound');
+  assert.equal(state.players[0].blessing, true);
+  assert.equal(state.woundRoll, undefined);
+  state = step(state, 'resolveUpkeep', {}, [4]);
+  assert.equal(state.stage, 'woundRoll');
+  assert.equal(state.players[0].hp, 1);
+  assert.equal(!!state.players[0].blessing, false);
+  assert.equal(state.players[0].wound, 2);
+  state = step(plain(state), 'resolveWound', {}, [6]);
+  assert.equal(state.players[0].wound, 1);
+  assert.equal(state.stage, 'woundRoll');
+  state = step(state, 'resolveWound');
+  assert.equal(state.players[0].wound, 0);
+  assert.equal(state.players[0].hp, 1);
+  assert.equal(state.stage, 'main1');
+  assert.equal(state.winner, null);
+});
+
+test('Regenerate can heal after Wound is queued and before Upkeep damage lands', () => {
+  let state = begin([0,20]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:1, wound:2, regenerate:1});
+  state = step(step(state, 'checkWound'), 'checkWound');
+  state = step(state, 'checkRegenerate');
+  assert.equal(state.players[0].hp, 3);
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.players[0].hp, 1);
+  assert.equal(state.stage, 'woundRoll');
+});
+
+test('Bleed rolls and removals happen first and Protect sees the combined Bleed and Burn damage', () => {
+  let state = begin([5,11]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:3, burn:true, bleed:2, protect:1});
+  state = step(state, 'resolveUpkeep', {}, [2,5]);
+  assert.deepEqual([...state.bleedRoll], [2,5]);
+  state = step(state, 'resolveBleed');
+  assert.equal(state.players[0].bleed, 1);
+  assert.equal(state.players[0].hp, 3);
+  assert.equal(upkeepIncoming(state), 3);
+  state = step(state, 'protect');
+  assert.equal(upkeepIncoming(state), 1);
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.players[0].hp, 2);
+  assert.equal(state.stage, 'main1');
+});
+
+test('Phoenix Burn shares one damage application with Burn and a replacement gets its own check', () => {
+  let state = begin([0,35]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:2, burn:true, blessing:true});
+  grantStatus(state.players[0],'phoenixBurn');
+  state = step(state, 'checkPhoenixBurn');
+  assert.equal(state.players[0].hp, 2);
+  assert.equal(state.jeanBurnRoll, undefined);
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.players[0].hp, 1);
+  assert.equal(state.stage, 'jeanBurnRoll');
+  state.players[0].hp = 10;
+  state.players[0].phoenixBurn = false;
+  grantStatus(state.players[0], 'phoenixBurn');
+  state = step(step(state, 'rollPhoenixBurn', {}, [6]), 'resolvePhoenixBurn');
+  assert.equal(state.stage, 'upkeep');
+  assert.equal(state.players[0].phoenixBurn, true);
+  state = step(step(state, 'checkPhoenixBurn'), 'resolveUpkeep');
+  assert.equal(state.players[0].hp, 8);
+  state = step(step(state,'rollPhoenixBurn',{},[6]),'resolvePhoenixBurn');
+  assert.equal(!!state.players[0].phoenixBurn, false);
+  assert.equal(state.stage, 'main1');
+});
+
+test('Nanobot spends Synth and clears Nanites before its damage settles with Burn', () => {
+  let state = begin([9,0]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:2, burn:true, synth:4, bots:{nanobot:1}});
+  Object.assign(state.players[1], {hp:1, nanite:1});
+  state = step(state, 'artificerAction', {status:'nano'});
+  assert.equal(state.players[0].synth, 2);
+  assert.equal(state.players[1].nanite, 0);
+  assert.equal(state.players[1].hp, 1);
+  assert.equal(upkeepIncoming(state, 1), 1);
+  state.artUpkeep.collected = true;
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.winner, 'Draw');
+});
+
+test('the non-active player can spend Evasive against queued Upkeep damage after priority passes', () => {
+  let state = begin([10,1]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:2,burn:true,holyPresence:2});
+  Object.assign(state.players[1], {hp:2,evasive:1});
+  state = step(state, 'resolveUpkeep');
+  assert.ok(!state.response);
+  assert.equal(step(state, 'evadeUpkeep'), state);
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.response.january, 'damage');
+  assert.equal(state.response.seat, 1);
+  state = step(plain(state), 'evadeUpkeep', {}, [1]);
+  assert.equal(state.evasionSeat, 1);
+  state = step(state, 'resolveEvade');
+  assert.equal(upkeepIncoming(state,0), 2);
+  assert.equal(upkeepIncoming(state,1), 0);
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.winner, 'Moon Elf wins');
+  assert.equal(state.players[1].hp, 2);
+});
+
+test('an isolated Time Bomb can end the match before ordinary Upkeep damage', () => {
+  let state = begin([10,25]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:4,holyPresence:2});
+  state.players[1].hp = 2;
+  state = step(state, 'resolveUpkeep');
+  assert.equal(upkeepIncoming(state,1), 2);
+  startSideDamage(state,0,4,'Time Bomb',false,{keepPending:true});
+  state = step(state, 'resolveSideDamage');
+  assert.equal(state.winner, 'Black Widow wins');
+  assert.equal(state.players[1].hp, 2);
+});
+
+test('Cursed damage shares a lethal hit with Burn, without becoming preventable', () => {
+  let state = begin([8,0]);
+  state.stage = 'upkeep';
+  Object.assign(state.players[0], {hp:3, cursed:true, burn:true, blessing:true, evasive:1});
+  const combined = step(state, 'resolveUpkeep');
+  assert.equal(combined.players[0].hp, 1);
+  assert.equal(!!combined.players[0].blessing, false);
+  assert.equal(combined.winner, null);
+  state.players[0].blessing = false;
+  state = step(state, 'evadeUpkeep', {}, [1]);
+  state = step(state, 'resolveEvade');
+  assert.equal(upkeepIncoming(state), 0);
+  state = step(state, 'resolveUpkeep');
+  assert.equal(state.winner, 'Barbarian wins');
 });
