@@ -1,6 +1,18 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.52.
+Current version is Playtest 0.53.53 (offline reliability; awaiting device acceptance). Accepted predecessor: 0.53.52.
+
+## Offline update reliability — Playtest 0.53.53
+
+Scope: first release following the offline/legacy audit. No artwork extraction or speculative legacy deletions; manager remains 0.8.4 accepted and 0.8.5 data hardening is still pending. All 45 heroes, the gameplay engine, bridge v1 and localStorage keys remain intact. `app.js` changes only the reported game version.
+
+`docs/service-worker.js` embeds an explicit 155-entry manifest (path, SHA-256, byte length). `tools/build-offline-manifest.cjs` regenerates it from the exact release files and checks version alignment and script coverage; run after any runtime changes, before publication. Keep deployment bytes and line endings identical to hashed bytes. The service worker itself is versioned by the browser registration, not a precache entry.
+
+New storage cache: `dice-throne:<scope>:verified-assets-v1`. Keys combine the original path with a SHA-256 query component, used internally only. Verified responses are immutable for the worker's release. New install stages one resource at a time: reuse a verified key; otherwise try matching bytes from the old version-named cache; otherwise download the exact release bytes with up to three attempts and a two-minute per-request timeout. Quota errors fail without repeated writes. Hash mismatches are rejected, including when a GitHub Pages deployment is incomplete. Verified partial entries remain for retries, while the old complete cache is untouched. No `skipWaiting`; natural activation follows closure of all previous controlled windows. After confirming completeness, activation removes unreferenced keys (unless another update is already staging) and obsolete version caches. Failed staging cannot trigger old-cache deletion. If an active resource is evicted, the worker only repairs it with matching bytes; it does not mix in newer code. Browser storage eviction is still outside application control.
+
+`install.js` tracks worker status, target version, resource counts and explicit failure/retry. Ready requires the controlling worker's version to match the page and the full manifest to be present. The old 0.53.52 UI cannot display the new worker's progress on the initial upgrade; the user must close all game windows and reopen after preparation, verify the new header and ready status. Later releases show the waiting update and allow deliberate closure/reopening. No forced reload. The first migration can still temporarily duplicate approximately 223.5 MiB of cache contents; the new cache format avoids full cache copies on subsequent releases. The old 47 Base64 art scripts remain eager-loaded at startup, so renderer memory pressure is not eliminated in this step. Exact crash cause remains unverified.
+
+Verification: 155 manifest entries matched the actual files; 152 unchanged from 0.53.52 (234,051,160 bytes), 3 changed listed resources (313,635 bytes); all hero modules, art and integration.js byte-identical. Recovered game architecture/UI/integration suite passed; 11 new simulated worker/status tests passed (old-cache migration, partial retry, small subsequent update, wrong content, quota, cold status/repair, fresh installation and UI status/activation safeguards). Browser navigation attempt blocked by `ERR_BLOCKED_BY_ADMINISTRATOR`; no real-browser service worker lifecycle, CacheStorage quota or Android crash outcome verified. Device acceptance required. No optional historical baseline comparisons rerun. No manager application code changed.
 
 ## Test mode
 
@@ -889,4 +901,19 @@ Install with Dice Throne Offline 0.53.52. Linked matches accept known starting h
 
 New games track ultimate activations once at first actual ability resolution, after Blind succeeds if applicable. Announcements and failed abilities do not count. Elapsed duration is measured from the end of initiative until completed-result capture, rounded to the nearest whole minute; includes pauses and time away. These statistics, actual initial health and existing result metadata transfer through optional v1 fields. Older results and ongoing games without tracking retain unknown values; zero is distinct from unknown. Existing records, CSV and statistics use the same fields, with no schema migration. Manager service worker refreshes HTTP-cache entries during installation.
 
-181 manager tests passed. Game architecture and UI simulation suite passed, including ultimate activation for all 45 characters and 30,932 baseline comparisons (3,254 transitions). Actual installed-PWA and offline acceptance remain outstanding.
+Original release verification: 181 manager tests passed; the game architecture and UI simulation suite passed, including ultimate activation for all 45 characters and 30,932 baseline comparisons (3,254 transitions), as recorded in the supplied release documentation. The user subsequently confirmed both installed versions had been tested and accepted.
+
+## Baseline recovery and acceptance — 30 November 2026
+
+Accepted installed versions: Tournament Manager **0.8.3** and Dice Throne Offline **0.53.52**, as confirmed by the user. The complete repository ZIPs supplied after the conversation reverted to an earlier development point are the authoritative baseline; ignore the older 0.8.2/0.53.51 patch offered in that earlier reply. No application code, schema, cache version or assets have been changed by this recovery.
+
+Fresh recovery verification: version declarations and cache versions agree; shared integration bridge is byte-identical; all 73 manager and 155 game cache entries exist; syntax checks passed for the manager modules/service worker and game non-art scripts. Neither supplied repository includes its test directory. An earlier local test suite was recovered, with obsolete health and sequencing assertions updated to the actual 0.8.3 source, and four new custom-health/statistic result tests. All 178 recovered manager tests passed; the recovered game architecture/UI simulation suite passed without the optional original-engine baseline comparison. The exact 181-test release suite and original 30,932-comparison run were not reproduced; these remain historical verification, not new results. Browser smoke scripts are older and have not been rerun. Actual deployment and device acceptance are based on the user's confirmation.
+
+Current sequencing uses `nextAction`: prioritise the same unfinished series, then an eligible fixture in the originating current round; otherwise offer a group, round, stage or tournament navigation action. Choosing an alternative fixture uses the existing tournament view, not a direct fixture dropdown. Cross-group fixtures listed in the originating round are eligible; other groups are explicitly selected. This supersedes any conflicting earlier mock-ups or proposals.
+
+Next: a focused 1.0 readiness review, not another integration milestone. Preserve existing independent offline operation, schema 8 and bridge v1; review known defects, migration/backup and browser/device behaviour before release. Stable manager 1.0 is not yet issued. Game versioning remains independent.
+
+
+## Offline update reliability review (0.53.52 accepted)
+
+User reports repeated crashes during offline preparation on updates, normal gameplay after successful completion. `offline-and-legacy-audit.md` documents the current 155-entry precache, 47 eagerly loaded Base64 art scripts, misleading readiness on upgrades, legacy candidates and proposed staged reliability work. No runtime changes. Prioritise bounded cache preparation, version-specific progress and recovery, then byte-preserving image extraction and immutable content reuse. All 45 heroes remain offline; do not clear live data or force reload in unfinished games. Device crash diagnostics and acceptance pending.

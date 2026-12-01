@@ -1,6 +1,8 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.52**
+**Playtest 0.53.53 — offline update reliability (awaiting device acceptance)**
+
+Accepted predecessor: 0.53.52. Recovered architecture/UI suite and 11 new offline worker/status tests passed. See SYSTEM.md for scope and limitations.
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -13,6 +15,15 @@ python -m http.server 8000 --directory docs
 ```
 
 Open [http://localhost:8000/](http://localhost:8000/), choose both heroes in **Match setup** and select **Set up initiative**. Wait for **Ready for offline play** before disconnecting. If your browser offers **Install app**, you can install from an HTTPS deployment or localhost. The game saves your current match automatically. Open the same address with the same browser profile to resume it after an update.
+
+## What changed in 0.53.53
+
+- Offline preparation now verifies SHA-256 and exact byte length for each resource individually, with one download at a time, up to three attempts for a network/hash failure, and a visible status/count/retry control. The worker stores verified resources under content-specific keys; subsequent versions reuse unchanged resources without downloading or copying them again.
+- Migration from 0.53.52 reads and verifies the old cache before reusing its contents. Of the 155 listed resources, 152 are byte-identical to the supplied baseline. If the old cache is complete and matches, only the three changed listed resources (313,635 bytes uncompressed), plus the worker itself and normal browser requests, need downloading by the new preparation process. A fresh install still needs every resource. The migration can temporarily retain both old and new copies; it does not reduce the artwork footprint yet.
+- An update waits until all windows controlled by the previous game worker are closed; no forced mid-game reload or early deletion of the active cache. A failed stage leaves the current cache intact and already verified new resources available for retry. The readiness message requires the controlling worker to verify the page's release and complete cache. New-version status cannot be shown by the old 0.53.52 interface during the first migration.
+- **First upgrade:** finish any active match, record/acknowledge pending results where practical, open the deployed game online to allow update preparation, close all Dice Throne game windows/tabs (including the installed PWA), then reopen online. If the header still says 0.53.52, the migration is not active yet; allow it to prepare and close/reopen again. Only disconnect after the header and readiness indicator both report 0.53.53. Do not clear site data, uninstall the app or delete its caches to force an update. A fully cached version remains playable if a staged update fails, subject to browser eviction/storage policy.
+- Future releases: finish the game and close/reopen once the new status says the update is prepared. Retry failures from the status strip when online. No new gameplay rules, artwork, hero modules, storage keys, integration protocol or manager update. Lossless artwork extraction is a separate release.
+- Development: update the version in `docs/index.html`, `docs/app.js` (result metadata) and `docs/service-worker.js`; keep its explicit manifest path list current. Run `node tools/build-offline-manifest.cjs` after all runtime changes, then `node tools/build-offline-manifest.cjs --check`. Hashes must match the exact deployed bytes, including line endings: preserve unchanged files and do not renormalise text after hashing. Run `node --test tests/offline-worker.test.cjs tests/offline-ui.test.cjs` alongside the recovered architecture test. These are simulated worker/UI tests, not actual browser CacheStorage or Android performance measurements.
 
 ## What changed in 0.53.50
 
@@ -280,4 +291,4 @@ Install with Dice Throne Offline 0.53.52. Linked matches accept known starting h
 
 New games track ultimate activations once at first actual ability resolution, after Blind succeeds if applicable. Announcements and failed abilities do not count. Elapsed duration is measured from the end of initiative until completed-result capture, rounded to the nearest whole minute; includes pauses and time away. These statistics, actual initial health and existing result metadata transfer through optional v1 fields. Older results and ongoing games without tracking retain unknown values; zero is distinct from unknown. Existing records, CSV and statistics use the same fields, with no schema migration. Manager service worker refreshes HTTP-cache entries during installation.
 
-181 manager tests passed. Game architecture and UI simulation suite passed, including ultimate activation for all 45 characters and 30,932 baseline comparisons (3,254 transitions). Actual installed-PWA and offline acceptance remain outstanding.
+Original release verification: 181 manager tests passed; the game architecture and UI simulation suite passed, including ultimate activation for all 45 characters and 30,932 baseline comparisons (3,254 transitions), as recorded in the supplied release documentation. The user subsequently confirmed both installed versions had been tested and accepted.
