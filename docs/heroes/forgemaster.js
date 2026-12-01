@@ -33,7 +33,7 @@ const forgemaster=(()=>{
        s.response&&s.response.seat!==seat||seat!==s.active&&attackLocked(s))return [];
     const options=[];
     const ctx=rollContext(s), dice=diceOwnedBy(ctx,seat,s);
-    if(p.cp>=3&&p.minesDrawTurn!==s.turn&&(p.deck.length||p.discard.length)){
+    if(p.cp>=3&&p.minesDrawTurn!==s.turn&&hasCardsToDraw(s,seat)){
       options.push({kind:'draw',label:'Spend 3 CP · draw 1 card'});
     }
     if(seat===s.active&&isMain(s)&&!s.cardRoll&&!s.mainAction&&!s.mainChoice){

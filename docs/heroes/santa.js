@@ -62,7 +62,7 @@ const santa=(()=>{
   cardChoices(card,{s,seat,one}){const p=s.players[seat],r=s.pending?.santa;
    if(card===26||card===30)return attack(s,seat)?one:[];
    if(card===28)return p.eggNog>=5?one:[];
-   if(card===29)return attack(s,seat)&&r?.naughty&&!r.extreme?one:[];return one;
+   if(card===29)return attack(s,seat)&&r?.naughty&&!r.extreme&&(!january2027(s)||!r.bad||!s.pending.defenceStarted)?one:[];return one;
   },
   applyCard({id:card,s,seat,p,random}){
    if(card===26){damage(s,p.cheer??0);return true;}

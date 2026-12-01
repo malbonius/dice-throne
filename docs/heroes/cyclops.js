@@ -49,7 +49,7 @@ const cyclops=(()=>{
   if(p.battlePlan>=3&&!used.includes('focus'))out.push({kind:'focus',cost:3,label:`Inflict Focus Fire on ${heroNames(s)[1-seat]}`});
   return out;
  }
- function canRecourse(s,seat){const h=s.pending,p=s.players[seat];return !!(s.cards&&heroId(s,seat)===id&&p.upgrades?.defence&&p.battlePlan>=2&&seat!==s.active&&s.stage==='damage'&&h?.attack&&h.undefendable&&!h.pure&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&!h.cyclopsDefenceUsed&&!s.sideDamage&&!busy(s)&&!shadowAvoids(s));}
+ function canRecourse(s,seat){const h=s.pending,p=s.players[seat];return !!(s.cards&&heroId(s,seat)===id&&p.upgrades?.defence&&p.battlePlan>=2&&seat!==s.active&&s.stage===(january2027(s)?'defenceException':'damage')&&h?.attack&&h.undefendable&&!h.pure&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&!h.cyclopsDefenceUsed&&!s.sideDamage&&!busy(s)&&!shadowAvoids(s));}
  function pump(s,random){
   if(s.stage==='finished'||s.response||s.cardRoll||s.retry||s.sideDamage||s.stage!=='cyclopsSequence')return;
   while(s.cyclopsTask){
@@ -107,9 +107,9 @@ const cyclops=(()=>{
   cardChoices(card,{s,seat,one,pos,d}){
    if([25,26].includes(card))return attack(s,seat)?one:[];
    if(card===27){
-    if(attackLocked(s))return one;
-    const p=s.players[seat],changes=p.support&&p.battlePlan?pos.filter(x=>dieOwner(d,x.i)===seat).flatMap(x=>[1,2,3,4,5,6].filter(v=>v!==x.value).map(v=>({i:x.i,v,label:`Spend Support and Battle Plan · die ${x.i+1}: ${x.value} → ${v}`}))):[];
-    return [...changes,{label:'Play without changing a die (still counts as Leadership)'}];
+    if(attackLocked(s))return january2027(s)?[]:one;
+    const p=s.players[seat],changes=p.support&&p.battlePlan?pos.filter(x=>dieOwner(d,x.i)===seat).flatMap(x=>[1,2,3,4,5,6].filter(v=>january2027(s)||v!==x.value).map(v=>({i:x.i,v,label:`Spend Support and Battle Plan · die ${x.i+1}: ${x.value} → ${v}`}))):[];
+    return january2027(s)?changes:[...changes,{label:'Play without changing a die (still counts as Leadership)'}];
    }
    if(card===28)return [0,1].filter(target=>incoming(s,target)).map(target=>({target,label:`Prevent 3 incoming damage · ${heroNames(s)[target]}`}));
    return one;

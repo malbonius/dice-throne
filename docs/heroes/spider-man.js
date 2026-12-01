@@ -28,7 +28,7 @@ const spiderMan=(()=>{
   if(h?.attack&&!h.pure&&!h.ultimate&&!h.undefendable&&p.webbed){removeStatus(p,'webbed');h.undefendable=true;h.webbedConverted=true;s.log.unshift('Webbed makes the normal attack undefendable, then is removed.');}
  }
  function busy(s){return !!(s.cardRoll||s.retry||s.conjureTask||s.scarletJinx||s.lokiTask||s.lokiIllusion||s.lokiBag||s.strangeTask||s.premonitionTask||s.widowTask||s.widowReveal||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.growth||s.mainChoice||s.mainAction||s.sideDamage||s.forgeTask||s.shapeOverflow||s.ravenFeathers||s.grimOverflow||s.tacticalOverflow||s.tacticalRemoval||s.honorOverflow||s.bloodOverflow||s.mesmerizeRoll);}
- function canInvisibility(s,seat){const h=s.pending;return !!(s.cards&&!busy(s)&&seat!==s.active&&s.players[seat].invisibility&&s.stage==='damage'&&h?.attack&&(h.undefendable||h.pure)&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&!h.spiderDefenceUsed&&!attackLocked(s)&&!shadowAvoids(s));}
+ function canInvisibility(s,seat){const h=s.pending;return !!(s.cards&&!busy(s)&&seat!==s.active&&s.players[seat].invisibility&&s.stage===(january2027(s)?'defenceException':'damage')&&h?.attack&&(h.undefendable||h.pure)&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&!h.spiderDefenceUsed&&!attackLocked(s)&&!shadowAvoids(s));}
  function canSenseReroll(s,seat){return !!(s.cards&&!busy(s)&&seat!==s.active&&heroId(s,seat)===id&&s.stage==='defenceResponse'&&s.defenceKind==='spiderSense'&&s.players[seat].invisibility&&!s.pending.spiderSenseRerolled&&!attackLocked(s));}
  function canCombo(s){const p=s.players[s.active];return !!(s.stage==='spiderCombo'&&p.combo&&p.comboTurn!==s.turn&&p.hp&&s.players[1-s.active].hp);}
  function refresh(s){

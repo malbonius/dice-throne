@@ -57,7 +57,7 @@ const mysticBrawler=(()=>{
    if(card===26)return [{kind:'mountain',label:'Gain Strength of the Mountain'},{kind:'damage',label:'Deal 2 isolated damage to the opponent'}];
    if(card===27)return [{kind:'sky',label:'Gain Strength of the Sky'},{kind:'heal',label:'Heal 2'}];
    if(card===28)return attack(s,seat)?one:[];
-   if(card===29)return attack(s,seat)&&p.strengthSky&&!h.ultimate&&!h.undefendable?one:[];
+   if(card===29)return attack(s,seat)&&p.strengthSky&&!h.ultimate&&!h.undefendable&&(!january2027(s)||!h.defenceStarted)?one:[];
    if(card===30)return seat!==s.active&&p.strengthMountain&&h?.attack&&!h.ultimate&&['defence','defenceResponse','damage'].includes(s.stage)&&incomingDamage(s)>0?one:[];
    if(card===31)return d&&!attackLocked(s)?d.dice.flatMap((v,i)=>dieOwner(d,i)===seat&&!iceman.contextLocked(s,d,i)?[1,2,3].filter(n=>n!==v).map(v=>({i,v,label:`Own die ${i+1} → ${v}`})):[]):[];
    if(card===32)return [{extra:0,label:'Gain 1 Strength'},...(p.cp>=3?[{extra:2,label:'Pay 2 additional CP · gain 2 Strengths instead'}]:[])];
@@ -91,7 +91,13 @@ const mysticBrawler=(()=>{
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='mysticStrength'){const q=s.mysticTask.queue[0];q.left--;q.allocation[a.status]=(q.allocation[a.status]??0)+1;}
    if(a.type==='mysticTectonic'){s.mysticTask.queue.shift();if(a.status==='gain')psylocke.withAbility(s,()=>grantStatus(p,'strengthMountain'));else{removeStatus(p,'strengthMountain');s.pending.damage+=3;}}
-   if(a.type==='spendOcean'){p.strengthOcean-=a.amount;p.oceanUsedTurn=s.turn;gainCP(p,1);if(a.amount===2)s.upkeepOceanHeal=(s.upkeepOceanHeal??0)+2;}
+   if(a.type==='spendOcean'){
+    p.strengthOcean-=a.amount;p.oceanUsedTurn=s.turn;gainCP(p,1);
+    if(a.amount===2){
+     if(january2027(s))p.hp=bounded(p.hp+2,60);
+     else s.upkeepOceanHeal=(s.upkeepOceanHeal??0)+2;
+    }
+   }
    if(a.type==='rollMysticContest'){s.pending.mysticTargeted=true;s.mysticContest={seat,dice:rollBatch(roll,2,[seat,1-seat])};s.stage='mysticContest';}
    if(a.type==='resolveMysticContest'){const r=s.mysticContest,win=dieValue(r.dice[0],s.players[r.seat])>=dieValue(r.dice[1],s.players[1-r.seat]);s.pending.damage+=win?0:1;s.pending.mystic.strengths=win?1:0;s.pending.mystic.contestDone=true;delete s.mysticContest;s.stage='mysticAbility';}
    if(a.type==='mysticWildReroll'){for(const i of a.indices)s.cardRoll.dice[i]=rerollDie(roll,s.cardRoll.dice,i);s.cardRoll.mysticWildUsed=true;}

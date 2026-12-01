@@ -101,7 +101,12 @@ const deadpool=(()=>{
    if(a.type==='deadpoolRpsReveal'){const q=s.deadpoolRps;if(q.winner===null){q.picks=[null,null];q.step='first';}else if(s.players[1-q.winner].shootActive)q.step='shoot';else finishRps(s,q.winner===q.seat);}
    if(a.type==='deadpoolShoot'){const q=s.deadpoolRps;if(a.status==='yes'){s.players[seat].shootActive=false;q.winner=seat;}finishRps(s,q.winner===q.seat);}
    if(a.type==='spendDonut'){removeStatus(p,'donut');s.deadpoolDonutRoll={seat,dice:[roll()]};}
-   if(a.type==='resolveDonut'){const q=s.deadpoolDonutRoll;s.upkeepDonutHeal=(s.upkeepDonutHeal??0)+Math.ceil(dieValue(q.dice[0],s.players[q.seat])/2);delete s.deadpoolDonutRoll;}
+   if(a.type==='resolveDonut'){
+    const q=s.deadpoolDonutRoll,holder=s.players[q.seat],amount=Math.ceil(dieValue(q.dice[0],holder)/2);
+    if(january2027(s))holder.hp=bounded(holder.hp+amount,60);
+    else s.upkeepDonutHeal=(s.upkeepDonutHeal??0)+amount;
+    delete s.deadpoolDonutRoll;
+   }
    if(a.type==='deadpoolLuckyHope'){s.deadpoolLucky.hope=a.amount;s.deadpoolLucky.step='ready';}
    if(a.type==='deadpoolLuckyRoll'){s.deadpoolLucky.dice=[roll()];s.deadpoolLucky.step='roll';}
    if(a.type==='deadpoolLuckyResolve'){const q=s.deadpoolLucky,win=dieValue(q.dice[0],s.players[q.target])===q.hope;s.stage=q.resume;delete s.deadpoolLucky;if(win)s.players[q.target].hp=bounded(s.players[q.target].hp+3,60);else startSideDamage(s,q.target,3,'Do You Feel Lucky?!',false,{keepPending:true});}
