@@ -191,7 +191,8 @@ function januaryCardChangesDice(s,seat,id) {
  const hero=heroId(s,seat);
  return hero===shadowThief.id&&id===29 || hero===thor.id&&id===28 ||
    hero===cyclops.id&&id===27 || hero===gambit.id&&[29,32].includes(id) ||
-   hero===cursedPirate.id&&id===29 || hero===blackWidow.id&&id===29&&!!s.widowAgility;
+   hero===cursedPirate.id&&id===29 || hero===blackWidow.id&&id===29&&!!s.widowAgility ||
+   hero===gunslinger.id&&id===27&&s.gunReload?.seat===seat;
 }
 
 function januaryIsolatedCard(s,seat,id) {
@@ -262,6 +263,7 @@ const voluntaryEffects = new Set([
 const januaryRollCommits = new Set([
  'finishCardRoll','resolveBlind','resolveEffect','chooseThorChain','resolveChargedGem','resolveGuardBreak',
  'resolvePrey','resolveEvade','resolveSeraphRoll','resolveGunContest','resolveReload','resolveGrimRoll',
+ 'resolveSneak','gambitResolveRoll',
  'resolveUndead','resolveBackStrike','resolveMesmerize','resolveBleed','resolveNevermore','resolveWound',
  'resolveArtRoll','resolvePirateKeg','resolveNinjutsu','resolvePhoenixBurn','resolveDonut','deadpoolLuckyResolve',
  'resolveEggNog','resolveSantaRoll','resolveMysticContest','resolveAlchemistLab','resolveRageRecovery','resolveAlpha',
@@ -326,6 +328,16 @@ function canPlayOffensiveModifier(state, seat) {
  return seat===state.active&&hit&&!hit.pure&&!hit.evaded&&
    (hit.attack??((hit.grossDamage??hit.damage)>0&&!hit.nonAttack))&&
    ['targeting','defence','defenceResponse','damage','locked'].includes(state.stage);
+}
+
+function canPlayEarlyAttackModifier(state, seat) {
+ const hit=state.pending;
+ return january2027(state)&&state.stage==='targeting'&&canPlayOffensiveModifier(state,seat)&&
+   !hit.parlayBlocked&&!state.players[seat].parlay&&!hit.showdown&&!hit.nonAttack;
+}
+
+function beforeDefenceChoice(state) {
+ return !state.defenceDice.length&&(!january2027(state)||!state.pending.defenceStarted);
 }
 
 function cardChoices(s,seat,id) {
@@ -700,9 +712,9 @@ function applyTactical(s,seat,option,roll,random){
 const constrictCost=s=>s.attempts>0&&s.players[s.active].constrict?1:0;
 function honorChoices(s,seat){
  const hit=s.pending, p=s.players[seat];
- return s.cards&&p.honor&&seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
-   !s.cardRoll&&!s.retry&&!s.bloodOverflow&&!s.mesmerizeRoll&&
-   ['defence','defenceResponse','damage','locked','gunContest','gunDuelChoice','purify'].includes(s.stage)?p.honor:0;
+ return s.cards&&p.honor&&!s.cardRoll&&!s.retry&&!s.bloodOverflow&&!s.mesmerizeRoll&&
+   (canPlayEarlyAttackModifier(s,seat)||seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+   ['defence','defenceResponse','damage','locked','gunContest','gunDuelChoice','purify'].includes(s.stage))?p.honor:0;
 }
 function canBackStrike(s,seat){
  const hit=s.pending;
@@ -712,8 +724,9 @@ function canBackStrike(s,seat){
 }
 function canReload(s,seat){
  const hit=s.pending;
- return s.cards&&s.players[seat].reload&&seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
-   !s.cardRoll&&!s.retry&&!s.bloodOverflow&&!s.honorOverflow&&!s.gunReload&&['defence','defenceResponse','damage','locked'].includes(s.stage);
+ return s.cards&&s.players[seat].reload&&!s.cardRoll&&!s.retry&&!s.bloodOverflow&&!s.honorOverflow&&!s.gunReload&&
+   (canPlayEarlyAttackModifier(s,seat)||seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+   ['defence','defenceResponse','damage','locked'].includes(s.stage));
 }
 function reloadRerolls(s){
  const reload=s.gunReload, hit=s.pending, player=s.players[reload.seat];
@@ -729,8 +742,8 @@ function grimChoices(s,seat){
     s.tacticalRemoval||s.mesmerizeRoll||s.horseRoll||s.response&&s.response.seat!==seat)return [];
  const choices=[];
  if(p.grimAttemptTurn!==s.turn&&['offence','announce'].includes(s.stage))choices.push('attempt');
- if(p.grimDamageTurn!==s.turn&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
-    ['defence','defenceResponse','damage','locked'].includes(s.stage))choices.push('damage');
+ if(p.grimDamageTurn!==s.turn&&(canPlayEarlyAttackModifier(s,seat)||hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&
+    ['defence','defenceResponse','damage','locked'].includes(s.stage)))choices.push('damage');
  return choices;
 }
 function gainGrim(s,seat,amount){
@@ -1703,8 +1716,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       s.response=null;
       s.players[seat].honor-=amount;
       const bonus=amount===2?3:1;
-      s.pending.grossDamage+=bonus;
-      updateDamage(s.pending);
+      addAttackDamage(s.pending,bonus);
       s.log.unshift(`${heroNames(s)[seat]} spends ${amount} Honor for +${bonus} damage.`);
       return s;
     }
@@ -1783,8 +1795,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       } else if(key==='shock'){
         p.synth-=artificer.cost(p,'shockbot');
         p.shockTurn=s.turn;
-        hit.grossDamage+=3;
-        updateDamage(hit);
+        addAttackDamage(hit,3);
       } else if(key==='heal'){
         p.synth-=artificer.cost(p,'healbot');
         hit.healBotUses=(hit.healBotUses??0)+1;
@@ -2112,7 +2123,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.timeBomb)p.priorBombIds=(defender.timeBombTimers??[]).map(b=>b.id);
     if(p.jawsTargeted&&p.incomingStatus.includes('prey'))p.priorStatus.prey=p.jawsPrior;
     for(const k of p.incomingStatus){
-      if(p.cardStatuses?.[k])psylocke.withoutAbility(state,()=>grantStatus(defender,k,p.cardStatuses[k]));
+      if(p.cardStatuses?.[k])psylocke.withoutAbility(state,()=>{
+        if(k==='powderKeg')grantPirateStatus(state,1-state.active,k);
+        else grantStatus(defender,k,p.cardStatuses[k]);
+      });
       if(!p[k])continue;
       if(k==='prey'&&p.jawsTargeted)continue;
       if(k==='prey'&&p.damage>0&&!p.pure&&!attacker.parlay&&defender.prey+p.prey>2)
@@ -2127,6 +2141,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       else grantStatus(defender,k,k==='delayedPoison'||k==='nanite'||k==='bleed'||k==='shame'||k==='prey'||k==='wound'||k==='focusFire'||k==='diceCube'||k==='influence'?p[k]:1);
     }
     delete p.cardStatuses;
+    if(p.lokiCardBags){
+      psylocke.withoutAbility(state,()=>loki.give(state,1-state.active,state.active,p.lokiCardBags));
+      delete p.lokiCardBags;
+    }
     if(p.advanceBombs==='after')blackWidow.advanceAll(state);
     if(p.pirateInflict)cursedPirate.inflictCoins(state,state.active,p.pirateInflict);
     if(p.artSynth)grantStatus(attacker,'synth',p.artSynth);
@@ -2191,11 +2209,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       attacker.tacticalCap=statusCap(attacker,'tactical')+1;
       gainTactical(state,state.active,attacker.tacticalCap);
     } else if(p.tacticalGain)gainTactical(state,state.active,p.tacticalGain);
-    if(p.honorGain&&!psylocke.block(state,attacker,'honor',p.honorGain)){
-      if((attacker.honor??0)+p.honorGain>statusCap(attacker,'honor')&&honorChoices(state,state.active))
-        state.honorOverflow={seat:state.active,amount:p.honorGain};
-      else grantStatus(attacker,'honor',p.honorGain);
-    }
+    resolveOffensiveHonor(p);
     if(p.bloodGain)gainBloodPower(state,state.active,p.bloodGain);
     if(p.purify&&p.seraphTarget!==state.active&&!p.purifyDone){
       state.stage='purify';
@@ -2248,6 +2262,15 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     resolveOffensiveSelfEffects(p);
     gainMastery(p);
     state.stage='targeting';
+    if(january2027(state))resolveOffensiveHonor(p);
+  }
+  function resolveOffensiveHonor(p) {
+    const amount=p.honorGain;
+    if(!amount||psylocke.block(state,attacker,'honor',amount))return;
+    if(january2027(state))delete p.honorGain;
+    if((attacker.honor??0)+amount>statusCap(attacker,'honor')&&honorChoices(state,state.active))
+      state.honorOverflow={seat:state.active,amount};
+    else grantStatus(attacker,'honor',amount);
   }
   function gainTitheCP(p){
     if(!p.titheGain)return;
@@ -3171,8 +3194,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'resolveGrimRoll': {
       const {dice,seat,resume}=state.horseRoll;
       const bonus=tally(effectiveDice(dice,state.players[seat]),heroId(state,seat)).Horseshoe??0;
-      state.pending.grossDamage+=bonus;
-      updateDamage(state.pending);
+      addAttackDamage(state.pending,bonus);
       delete state.horseRoll;
       state.stage=resume;
       add(`Grim Pursuit adds ${bonus} damage.`);
@@ -3402,8 +3424,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'resolveReload': {
       const reload=state.gunReload, hit=state.pending;
       const amount=Math.ceil(dieValue(reload.dice[0],state.players[reload.seat])/2)+reload.extra;
-      hit.grossDamage+=amount;
-      updateDamage(hit);
+      addAttackDamage(hit,amount);
       state.stage=reload.resume;
       delete state.gunReload;
       add(`${names[reload.seat]} adds ${amount} damage with Reload.`);
@@ -3873,7 +3894,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const p=state.pending;
       if(action.status && !p.incomingStatus.includes(action.status))return previous;
       if(action.status==='webbed'&&p.webAfter)p.spiderWebBlocked=true;
-      const replacementKeg=action.status==='powderKeg'&&p.powderKeg&&defender.powderKeg;
+      const replacementKeg=action.status==='powderKeg'&&defender.powderKeg;
       if(action.status && !(action.status==='webbed'&&p.webAfter) && (replacementKeg||(defender[action.status]||0)>p.priorStatus[action.status])){
         if(action.status==='timeBomb'){const bomb=(defender.timeBombTimers??[]).find(b=>!p.priorBombIds?.includes(b.id));if(bomb)blackWidow.removeBomb(defender,bomb.id);}
         else removeStatus(defender,action.status);

@@ -3065,6 +3065,9 @@ function arena(seat, responding, decisionSeat) {
         phase='Ability roll'; heading=pendingAbility;
         content=testBlankRoll('resolveTarget',2,state.active,[state.active,1-state.active])+
           button('resolveTarget','Roll both dice','class="primary"');
+      } else if (canPlayEarlyAttackModifier(state,state.active)) {
+        phase='Offensive Roll Phase'; heading=pendingAbility;
+        content=button('resolveTarget',`Apply effects to ${names[1-state.active]}`,'class="primary"');
       } else {
         phase='Targeting'; heading=`${pendingAbility} targets ${names[1-seat]}`;
         content=button('resolveTarget','Apply ability effects','class="primary"');
@@ -4537,7 +4540,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.67'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.68'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
