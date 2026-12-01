@@ -67,7 +67,7 @@ test('failed upgrade leaves active cache untouched and retry reuses partial veri
   const e=environment();await e.seed(oldName,{'index.html':'old shell','art-hero.js':files['art-hero.js']});e.online({'index.html':files['index.html']});
   const w=worker(e,files);await assert.rejects(w.install(),/Offline/);
   assert.ok(e.stores.has(oldName));assert.equal(e.claimed,0);assert.equal(e.messages.at(-1).phase,'failed');
-  assert.equal(e.downloads.filter(u=>u===url('app.js')).length,3);assert.ok(e.stores.get(shared).has(key('index.html',files['index.html'])));
+  assert.match(e.messages.at(-1).error,/app\.js: Offline/);assert.equal(e.downloads.filter(u=>u===url('app.js')).length,3);assert.ok(e.stores.get(shared).has(key('index.html',files['index.html'])));
   e.online(files);e.downloads.length=0;const retry=worker(e,files);await retry.install();assert.ok(!e.downloads.includes(url('index.html')));assert.ok(!e.downloads.includes(url('art-hero.js')));
 });
 test('future small update reuses shared immutable entries and keeps old release fetchable until activation',async()=>{

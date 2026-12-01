@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.54 (lossless artwork externalisation; awaiting device acceptance). Predecessor 0.53.53 installed successfully; broader offline acceptance not explicitly reported.
+Current version is Playtest 0.53.55 (offline retry recovery; awaiting device acceptance). 0.53.54 installed on PC and mobile; mobile updated quickly without crashes, PC preparation failed twice and refreshing resumed it until completion. Full functional acceptance not explicitly reported.
+
+## Offline retry recovery — Playtest 0.53.55
+
+Source-confirmed UI defect: Retry previously cleared `failedUpdate` before calling `registration.update()`, which may settle without a replacement worker starting. The previous active worker can then report ready and hide the failed-update message. This explains a possible no-op retry, not the underlying cause of the PC installation failures. Retain the error until an update actually starts. After an unsuccessful update request with no new active/installing/waiting worker, offer an explicit **Reload to resume update** action with instructions to finish any current game first. Never auto-reload or unregister. A delayed `updatefound` event supersedes the fallback. Failed initial registration is retried by registering again, whereas an incomplete active version is repaired directly. Failed network attempts identify the resource path; storage quota errors retain their existing handling. Previously verified resources remain reusable. No artwork, engine, hero, protocol or save-key changes; manager 0.8.4 unchanged. The update must first activate before the new interface can be used.
+
+Validation: 22 simulated worker/UI and actual artwork/hash tests pass (four new UI tests), recovered architecture/gameplay/UI/integration suite passes, 1,528 manifest paths verified. Browser lifecycle and the cause of the PC errors are not established. User acceptance should verify normal incremental update, explicit reload fallback if preparation fails, offline restart, artwork and linked/standalone gameplay; no need to intentionally clear the cache. Manager 0.8.5 and conservative legacy cleanup remain outstanding.
 
 ## Lossless artwork externalisation — Playtest 0.53.54
 

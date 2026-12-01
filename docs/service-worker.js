@@ -1,15 +1,15 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.54';
+const version = '0.53.55';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
-  ["index.html","f40c57c3e63245849c5d18656a7c8d699a941567842ae10d8215476dd510e5ad",18196],
+  ["index.html","71288a9746d4c21a6d16c1739b7ff2e51b174c4999ec359daeb384b49c6ef7b6",18196],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
   ["match-ui.css","40ac1e4d4f8254b03a62ec4a9571b543dbdc5a510aa17f8a04e6fde8027405ef",27571],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
-  ["install.js","88895c721f4c4661f857ca7f1ef04f071f1707b86c56b8c972a8f84fe06a0bb6",6758],
+  ["install.js","688916931141e6542c3c2949081a05e927aa1b924e6a24a90a9cdadcbbc7fc97",8444],
   ["heroes/barbarian.js","d3d0bc670753d8a903d02e156e2dcd7a233f237921468c810abf287c7679cbc8",5032],
   ["heroes/moon-elf.js","3f71c5fcb68bf6bbb94561faa5ee0dce1e313864372efd47434f517289df65c8",5127],
   ["heroes/pyromancer.js","e24a44e12bbd4cee2feb80fb7e149cf724040defe68c260b01e51a8de2d53816",5032],
@@ -60,7 +60,7 @@ const manifest = /* manifest:start */
   ["rolls.js","7cca75b07ec5786144a64e5071185bee0afd2bf47b629ca1de5a89dd1ca6ac17",16027],
   ["engine.js","b1cd27a63c3c8338d8d52e859ce16fd4ee01de9c45bfd00f5dcfd578c5c12202",225794],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","aff262a4b38148f8f86dfc4134ec449a47029961d0f8ce6e83e44c8b41afe147",288681],
+  ["app.js","fd4dfa8ab602b6a0e5b6aabd6949d9c34a7606bc40016be27764e277a46229ca",288681],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],
@@ -1642,7 +1642,7 @@ async function fetchVerified(entry, cache) {
     } finally { clearTimeout(timer); }
     if (attempt<2) await new Promise(resolve => setTimeout(resolve, 300*(attempt+1)));
   }
-  throw lastError;
+  throw new Error('Unable to prepare ' + entry.path + ': ' + String(lastError?.message || lastError || 'Download failed'));
 }
 function oldVersionCache(name) {
   return name.startsWith(cachePrefix) && /^\d+(?:\.\d+)+$/.test(name.slice(cachePrefix.length));

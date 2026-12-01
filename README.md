@@ -1,8 +1,8 @@
 # Dice Throne Offline Engine
 
-**Playtest 0.53.54 — lossless artwork externalisation (awaiting device acceptance)**
+**Playtest 0.53.55 — offline retry recovery (awaiting device acceptance)**
 
-Predecessor 0.53.53 installed successfully on the user’s device; wider acceptance checks not explicitly reported. Recovered architecture/UI suite, 15 offline worker/status tests and three artwork tests passed. See SYSTEM.md for scope and limitations.
+0.53.54 installed on both PC and mobile. Mobile updated quickly without crashes; PC preparation failed twice, the Retry button did not visibly resume it, and refreshing resumed partial preparation until completion. The immediate browser/network failure cause is unknown. The full acceptance checklist was not explicitly reported.
 
 An offline Dice Throne engine for playing and testing two-hero matches. Play both sides in a browser or install the game as a web app on supported Windows and Android browsers. The roster includes 45 heroes from Season One Rerolled, Season Two, Outcasts, Vanguard, Marvel, X-Men and Singles.
 
@@ -16,14 +16,16 @@ python -m http.server 8000 --directory docs
 
 Open [http://localhost:8000/](http://localhost:8000/), choose both heroes in **Match setup** and select **Set up initiative**. Wait for **Ready for offline play** before disconnecting. If your browser offers **Install app**, you can install from an HTTPS deployment or localhost. The game saves your current match automatically. Open the same address with the same browser profile to resume it after an update.
 
+## What changed in 0.53.55
+
+- Retain the offline failure message until a replacement worker actually starts. If the browser returns from `registration.update()` without starting installation, display **Reload to resume update** rather than silently dismissing the failure. Reload only on the user's explicit action; finish any current game before using it. Late `updatefound` events restore normal progress.
+- Re-register after a failed first installation; repair an incomplete active version directly rather than requiring an unrelated version update. Report rejected retry errors and the filename associated with exhausted network retries.
+- Verified cache entries are retained, and no cache clearing, forced activation or automatic reload is introduced. Existing images, hero modules, storage keys and bridge v1 are unchanged. Manager remains 0.8.4. The older 0.53.54 interface may still need a manual refresh during this upgrade.
+- All 22 worker/UI/artwork tests and the recovered gameplay suite pass. Real-browser retry behaviour remains to be tested; the immediate cause of the earlier PC failures has not been established.
+
 ## What changed in 0.53.54
 
-- Externalised all 1,373 original WebP images into `docs/art/<group>/<slot>.webp`. The 47 existing `art-*.js` scripts now contain only relative image URLs (52,550 bytes combined), preserving every artwork lookup, including alternate boards, dice, cards, tokens and special references. No recompression, resizing, hero module or gameplay changes. The original bundle filenames remain as lightweight catalogues, so no manual file deletion is necessary.
-- The complete 1,528-resource verified cache is 176,629,164 bytes (168.45 MiB), down from 234,364,795 bytes (223.50 MiB). Browsers load/decode individual images when requested, not all Base64 strings at startup. All images are still cached for offline use.
-- The service worker can migrate original artwork directly from the exact 0.53.53 verified cache: hold one old bundle at a time, decode each image and check its byte length and SHA-256 before storing it. Missing or changed images fall back to verified sequential network fetches. Old assets remain available until natural activation. Progress broadcasts every ten resources (plus first/last) to reduce overhead. For a complete matching old cache, the 1,373 images can be reused locally and only 49 changed listed resources (359,427 bytes), plus the worker itself and ordinary browser requests, need downloading. A fresh install still downloads all 1,528 resources; the one-time conversion can temporarily require about 389 MiB of cached contents before overhead. Browser eviction and installation time are not controlled by the app.
-- **Deploy:** overlay the complete incremental ZIP onto the 0.53.53 repository root (or generate the identical ZIP with the optional local builder). Publish all files together using Git/GitHub Desktop; there are more than 1,400 changed/new files, which is not suitable for a single browser upload. Keep the existing `docs` folder and never overwrite an old bundle with a small catalogue without also publishing its matching images. The updated `.gitattributes` preserves exact deployed bytes; do not normalise or resave unchanged runtime files.
-- **Upgrade:** finish active gameplay, open the deployed application online, allow the new update to finish preparing, then close all game windows/tabs and reopen. Check both the header and offline-ready indicator say 0.53.54. Test all image categories, offline gameplay and manager integration. Do not clear storage to force activation. 0.53.53 remains available while the new cache stages, subject to browser eviction.
-- Development: retain existing artwork URL paths, update the explicit manifest path list for new images, and run `node tools/build-offline-manifest.cjs` followed by `node tools/build-offline-manifest.cjs --check`. Run `node --test tests/offline-worker.test.cjs tests/offline-ui.test.cjs tests/artwork.test.cjs` and the recovered architecture test. The original hashes in `tools/artwork-migration-source.json` are frozen migration evidence; update relevant tests when intentionally changing artwork. These are source-level and simulated-worker checks, not real-device measurements.
+- Lossless extraction of 1,373 WebP images, lightweight URL catalogues, verified local artwork migration and reduced startup/cache footprint; installed successfully on PC and mobile. See SYSTEM.md for details.
 
 ## What changed in 0.53.53
 

@@ -3,9 +3,10 @@ const offlineProgress = document.getElementById('offline-progress');
 const retryOffline = document.getElementById('offline-retry');
 const installButton = document.getElementById('install-app');
 const pageVersion = offlineStatus.dataset.version;
-let installPrompt, registration, failedUpdate = '', retrying = false;
+let installPrompt, registration, failedUpdate = '', retrying = false, reloadRequired = false;
 const workerInfo = new WeakMap();
 const watched = new WeakSet();
+const watchedRegistrations = new WeakSet();
 const pendingWorkers = new WeakSet();
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault(); installPrompt = event; installButton.hidden = false;
@@ -45,6 +46,7 @@ function renderOffline() {
     }
   } else if (failedUpdate) {
     text = prefix + failedUpdate; retry = true;
+    if (reloadRequired) text += ' Finish any current game, then reload to resume. Verified resources are retained.';
   } else if (current?.phase==='failed') {
     text = 'Offline preparation incomplete: '+(current.error || 'Reconnect and retry.'); retry = true;
   } else if (ready) {
@@ -61,6 +63,7 @@ function renderOffline() {
   if (progress) {offlineProgress.max = progress.total; offlineProgress.value = progress.completed;}
   retryOffline.hidden = !retry;
   retryOffline.disabled = retrying;
+  retryOffline.textContent = reloadRequired && !target ? 'Reload to resume update' : 'Retry offline preparation';
 }
 function watch(worker) {
   if (!worker || watched.has(worker)) return;
@@ -84,6 +87,13 @@ function inspectWorkers() {
   query(navigator.serviceWorker.controller);
   renderOffline();
 }
+function watchRegistration() {
+  if (!registration || watchedRegistrations.has(registration)) return;
+  watchedRegistrations.add(registration);
+  registration.addEventListener('updatefound', () => {
+    failedUpdate = ''; reloadRequired = false; inspectWorkers();
+  });
+}
 async function prepareOffline() {
   if (!('serviceWorker' in navigator)) {
     offlineStatus.textContent = 'Open via HTTPS or localhost to prepare offline play.';
@@ -94,14 +104,14 @@ async function prepareOffline() {
     workerInfo.set(event.source,event.data);
     if (event.source===registration?.installing || event.source===registration?.waiting) {
       if (event.data.phase==='failed') failedUpdate = 'Offline update failed. '+(event.data.error || 'Reconnect and retry.');
-      else if (event.data.phase==='preparing' || event.data.phase==='ready') failedUpdate = '';
+      else if (event.data.phase==='preparing' || event.data.phase==='ready') {failedUpdate = ''; reloadRequired = false;}
     }
     renderOffline();
   });
   navigator.serviceWorker.addEventListener('controllerchange', inspectWorkers);
   try {
     registration = await navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'});
-    registration.addEventListener('updatefound', () => {failedUpdate=''; inspectWorkers();});
+    watchRegistration();
     inspectWorkers();
     // A worker can be terminated and restarted, including whilst waiting. Ask it for status again.
     window.addEventListener('focus', () => {
@@ -114,18 +124,40 @@ async function prepareOffline() {
 }
 retryOffline.addEventListener('click', async () => {
   if (retrying) return;
-  retrying=true; failedUpdate=''; renderOffline();
+  if (reloadRequired && !registration?.installing && !registration?.waiting) {
+    // Explicit, labelled user action. Never unregister, clear caches or reload automatically.
+    window.location.reload();
+    return;
+  }
+  retrying = true; renderOffline();
+  const previousController = navigator.serviceWorker.controller;
+  const previousActive = registration?.active;
   try {
-    if (!registration) {
-      registration = await navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'});
-      registration.addEventListener('updatefound', () => {failedUpdate=''; inspectWorkers();});
-    } else await registration.update();
-    const controller = navigator.serviceWorker.controller;
-    if (!registration.installing && !registration.waiting && workerInfo.get(controller)?.phase==='failed') {
-      controller.postMessage({type:'dt-offline-repair'});
+    if (!registration?.installing && !registration?.waiting &&
+        !failedUpdate && workerInfo.get(previousController)?.phase==='failed') {
+      // Repair the active version in place; a version update is not required.
+      previousController.postMessage({type:'dt-offline-repair'});
+    } else {
+      // A failed first install may leave a redundant registration object.
+      if (!registration?.active && !registration?.installing && !registration?.waiting) {
+        registration = await navigator.serviceWorker.register('./service-worker.js', {updateViaCache:'none'});
+        watchRegistration();
+      } else if (!registration.installing && !registration.waiting) {
+        await registration.update();
+      }
+      // update() can settle successfully without starting a replacement worker.
+      // Keep the failure visible and provide the reload path that resumes preparation.
+      // If updatefound arrives late, watchRegistration clears the fallback.
+      if (!registration.installing && !registration.waiting &&
+          navigator.serviceWorker.controller===previousController && registration.active===previousActive) {
+        failedUpdate = failedUpdate || 'Offline retry did not start.';
+        reloadRequired = true;
+      }
     }
-    inspectWorkers(); query(registration.active); query(registration.waiting); query(registration.installing);
-  } catch { failedUpdate='Offline update failed. Reconnect and retry.'; }
-  finally {retrying=false; renderOffline();}
+    inspectWorkers(); query(registration?.active); query(registration?.waiting); query(registration?.installing);
+  } catch (error) {
+    failedUpdate = 'Offline retry failed. '+String(error?.message || 'Reconnect and retry.').slice(0,200);
+    reloadRequired = true;
+  } finally {retrying = false; renderOffline();}
 });
 prepareOffline();
