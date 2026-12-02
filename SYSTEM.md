@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.72 (Loki display, chosen-player effects and dice sizing). This patch builds on game 0.53.71.
+Current version is Playtest 0.53.73 (status-effect choice groups). This patch builds on game 0.53.72.
+
+## Status-effect choice groups — Playtest 0.53.73
+
+What Status Effects? previews each hero’s removable effects and stack counts above that hero’s removal button, including an empty preview when the hero has no effects. Single-token removal and transfer choices use the same hero headings, with transfers grouped by the token’s current holder. Conjure groups gains by the source leaflet. Mirror matches distinguish identical heroes by player number. Groups stack on narrow screens.
 
 ## Loki display, chosen-player effects and dice sizing — Playtest 0.53.72
 
