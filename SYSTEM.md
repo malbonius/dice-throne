@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.74 (player order and Gunslinger’s Upkeep). This patch builds on game 0.53.73.
+Current version is Playtest 0.53.75 (live incoming damage). This patch builds on game 0.53.74.
+
+## Live incoming damage — Playtest 0.53.75
+
+The sticky damage strip sits below the action heading and also appears in the hand. It previews known damage before targeting under Pending attack and uses the engine’s settlement totals once the hit is ready. Defence, return damage, mitigation, simultaneous Upkeep damage and isolated damage use their existing calculation paths. The strip shows positive amounts only, keeps separate damage sources distinct and groups them in player order.
+
+Attack and Upkeep settlement close their previews while leaving data available for follow-up effects. Earlier saves use their current phase to determine whether damage is still pending. Roll results use the state produced by the roll so any effects resolved by that roll are reflected on screen.
 
 ## Player order and Gunslinger’s Upkeep — Playtest 0.53.74
 
