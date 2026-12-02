@@ -146,6 +146,12 @@ header small {
   justify-content: space-between;
 }
 
+.setup-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
 #reset {
   font-weight: 750;
 }
@@ -430,10 +436,14 @@ body:has(#hero-sheet[open]) {
   margin-bottom: 8px;
 }
 
-.draw-count {
+.draw-count,
+.rejects-count {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.draw-count {
   padding: 0;
   border: 0;
 }
@@ -464,10 +474,18 @@ button.draw-count:hover {
     color: var(--gold);
   }
 }
-.draw-count img {
+.draw-count img,
+.rejects-count img {
   width: 21px;
   height: 33px;
   object-fit: contain;
+}
+
+.illusion-card-back {
+  display: block;
+  width: clamp(56px, 19vw, 90px);
+  height: auto;
+  margin: 0 auto 4px;
 }
 
 #deck-dialog {

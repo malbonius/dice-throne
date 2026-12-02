@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.69
+# Dice Throne Offline — Playtest 0.53.70
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.69
+## Latest update — 0.53.70
 
-Available Effects shows one heading per quantity picker. Premonition’s deck placement buttons sit side by side, and Spellbound marks the affected ability. Time Bomb keeps its dice and token reference on the same screen, including during a dice response. Bag of Tricks and Cosmic Ray each show their roll instructions once. Mjölnir’s discard options only appear when the action is legal, and the badge waits for an actual change to those options. Apply this patch over 0.53.68.
+Tick **Use hero card backs** in **Match setup** to show each hero’s own draw-pile icon. The shared back is the default. Loki’s hidden Illusion cards and Krampus’s Rejects draw counter always use their own artwork. Apply this patch over 0.53.69.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.69 | Refined Available Effects, Premonition, Spellbound, Time Bomb and other hero roll screens. |
 | 0.53.68 | Moved more Attack Modifiers before targeting, restored Sneak Attack and Heart Ace dice responses, and fixed two defence cut-offs. |
 | 0.53.67 | Added ordering choices for simultaneous Upkeep and end-of-turn effects and for post-damage removal rolls. |
 | 0.53.66 | Moved the audited self-effects and Attack Modifiers before targeting, and corrected Elude!, Devise and Sun Marked. |

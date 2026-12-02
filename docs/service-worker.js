@@ -1,14 +1,14 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.69';
+const version = '0.53.70';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","0c575e8977a15e030acc195d8b926a304eaa38d9fcaccc18e32bc7d0dec905e6",18823],
+  ["index.html","3db2d023d654b412c0d0c69135f04abfbb34453fbc2a76b1cbf3df68deaefe44",19029],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
-  ["match-ui.css","004f1690df0363cdc301b0e8dbd261eb41c6edad68a4167af37e9974806a16f2",30206],
+  ["match-ui.css","65ea51538079ef0540f5f5cbe93fe7b4ce692c4b6ca50201991bcdd175438353",30447],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
   ["install.js","688916931141e6542c3c2949081a05e927aa1b924e6a24a90a9cdadcbbc7fc97",8444],
   ["heroes/barbarian.js","0affe57c8f576f8f56ab40384bc67207e679e118a1d5063cd7346f24bc4fbe7a",4977],
@@ -61,7 +61,7 @@ const manifest = /* manifest:start */
   ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
   ["engine.js","55b721feac36a2d4e46f1bb4b5c8d4b4f6f2ae4e7cbbf85e2e9a0191c85c28bc",245515],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","e52563315015cbf623f2b771b779c369f70b23b9724e9a91999b8063217dce98",305384],
+  ["app.js","66eefdc64c3c3624b791a6b8756ffdfe24fb77160f37cbac9686795b76fbfcaa",306475],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],
@@ -1532,7 +1532,55 @@ const manifest = /* manifest:start */
   ["art/shared/043.webp","252b4880c2b5034a1564128d157a69007ac6fc3569d4ceb298d6e4f7f27248b4",2430],
   ["art/shared/044.webp","904e2a10e1ecd89da1613c01c95cd8690f3172021441b57afb5f9d5ab45d3ce3",2748],
   ["art/shared/045.webp","3d66f71e05bb1a809ffdcd3e5b49356d1fc9e874cc378d6a0d6b3ca31828c915",3452],
-  ["art/shared/046.webp","635af2bba388a133fb2d6be92b7a88a21db9d985119049e2e8a33a8e76005d3c",2882]
+  ["art/shared/046.webp","635af2bba388a133fb2d6be92b7a88a21db9d985119049e2e8a33a8e76005d3c",2882],
+  ["art-card-backs.js","6bf00787d6ef16e3132c96fe4cbf918ddb6247db5cdf0f4bba39733e704f1ca7",2511],
+  ["art/card-backs/alchemist.webp","ed1b3e74db69562bec0f4676b38fc18d9032edfc60807c5f5c71cedeef2dccb8",5452],
+  ["art/card-backs/artificer.webp","f8e4ec314d610d6cf7f08bf23b4a4e5de389eb399cb41757297a9950d2475ca6",4090],
+  ["art/card-backs/barbarian.webp","5ad5d1ebb530f6e65548dd3758c622969cef5fe7494d72721f4b343907ef6b76",3908],
+  ["art/card-backs/black-panther.webp","e4b3ac2aa96437e3760ef9fa7b77e9f23285f61eac0afbc0609a62e5dab2f393",3696],
+  ["art/card-backs/black-widow.webp","c4a238328763a610dc21592385178298771797438ae86e32e3ed0350b192ee22",4238],
+  ["art/card-backs/captain-marvel.webp","46b6fbf71d8230439828cfac0795a727141cad7ef1f8ac2b84d402a354163be1",4906],
+  ["art/card-backs/cursed-pirate.webp","d04eda405afcac3869b694320c6043eff2a517ff1cc7ecee422b7cf9f33fd725",4300],
+  ["art/card-backs/cyclops.webp","c532917933df6e7b86af7c3298053d12f3c7f357bfd16e015eae0d7141ffd929",3076],
+  ["art/card-backs/deadpool.webp","9306be258cb8502755d7f7b3b1c226d61e53cdcbf9e39bf58d5eca9deee29da3",3858],
+  ["art/card-backs/doctor-strange.webp","d14eeb8b494fbc506f058d9964ef76874e0a07b766df38aa3cd4f074c3326b0b",4188],
+  ["art/card-backs/druid.webp","dffd819a2399e80cae8a664014d60fdda3e61a26eba3f95bef4c3d8191e94331",5808],
+  ["art/card-backs/duelist.webp","7ad06bad29fe6b4c87ff1e49dce9cf07e11a998078132c96d16e00100bd7c5e7",4212],
+  ["art/card-backs/forgemaster.webp","178e1358921849b00455231c8315de339961654ce56eaee543de9db9e7d55bce",4372],
+  ["art/card-backs/gambit.webp","5222eafa921132852abbfb134d9ae0cf73a463a20122c1fc8ad81b1de62d0b0d",4764],
+  ["art/card-backs/gunslinger.webp","9c88e8ffb52f0000aecf3e5cebe53a178ed557689dcff18c52971dca328da70e",3888],
+  ["art/card-backs/headless-horseman.webp","7c3e410866824f71412641982e59d4b7c98e50a72c65ad258fcd81ad761a368a",4290],
+  ["art/card-backs/huntress.webp","3caba2b3d8fd7c8bd222c34456de00e9ff6731a3d5a6c95d4e88ada87e6b000d",4102],
+  ["art/card-backs/iceman.webp","06766f4fae301a824c3c5b96e209b283fd587fcefbf1b52d867a5b01925c6b0d",4204],
+  ["art/card-backs/jean-grey.webp","11103e91139f181047db334931b257227e880edb8cfad4b22f8065bddcf092a8",4184],
+  ["art/card-backs/krampus-rejects.webp","b5be867a0addbe1c5eb310427a715082dad1784cf32d3dd6360db6ceb8471827",3288],
+  ["art/card-backs/krampus.webp","4be1eccd8a3d8df008f8d3723d03ec419754ed1aff1a4d25dc00094a0c5d3b2e",4574],
+  ["art/card-backs/loki-illusion.webp","e82c170e1b51911341a759bfa34afef54bf8624da1e423c2085af89eb5766003",19184],
+  ["art/card-backs/loki.webp","0934b50f023fd4790705993fa140d53131eb6dbc5cc5469e5748019856bd47b6",4554],
+  ["art/card-backs/monk.webp","3ce8ce2644d4802d049c8b1314eaa0b6fe88003c8952ce3f46e71ead278d69a9",4636],
+  ["art/card-backs/moon-elf.webp","9fd9380f0b9de832e3369c83c16dcca76408e6f93de67c0f2245915899e04942",4070],
+  ["art/card-backs/mystic-brawler.webp","0d4ce48ce355614471fd769c5ad1e32f4b7228dc9faa19434067f245201746ce",3932],
+  ["art/card-backs/necromancer.webp","d8be8bb6cefa32834c32f6ccf68db7bc71f6b2e1c11928f2df8abc160586517d",5430],
+  ["art/card-backs/ninja.webp","dd4341d9c2428d6b5663b13106e520dbafae201e3736e70abcb0428d49c738b0",3132],
+  ["art/card-backs/paladin.webp","5eb62732b5f9bbb105dcbca8a5e89853c4ff7b0c3bf28ea58403a1d1d05a3518",4614],
+  ["art/card-backs/pale-lady.webp","ab34c36959cddcd0c5dadf4cb474cd7c825791bc6dae7c4d069b81622b33aed1",3678],
+  ["art/card-backs/psylocke.webp","c9f598a5a6b2155322752bd1d2504ad33209e7b4a089b63d6cd9621f52c3f4cc",2848],
+  ["art/card-backs/pyromancer.webp","1333ed1370f6a70a8eb3dc84a172c2e6d0b4eaf0860fd8566c5f1f6ff2e6ccea",3958],
+  ["art/card-backs/raveness.webp","79266001c5a847b50499f3ed830123dd6b636fcef2d9e9044482330d23a62aa8",4754],
+  ["art/card-backs/rogue.webp","d9d38b923477864872af9ad5cbc656def47f1352ad060f15b7bdda4bc272600e",3938],
+  ["art/card-backs/samurai.webp","c9efc6146d1a6bd63f5fdda3c8aeb455cd5e933a2a17d98f8d0e108ef9507d76",4074],
+  ["art/card-backs/santa.webp","e35edc9f43d7f5c8aa4ac7c9295560f84cac7d40e55167af60ff5157ebcfb5a7",4288],
+  ["art/card-backs/scarlet-witch.webp","9f8db088810e37b1a169bc85a085ff8e9584698c51084789c7fe61b5714880f9",3598],
+  ["art/card-backs/seraph.webp","429fdc6c468627944412df24def3a37f6c94ef083875fc5dffe97749c139dee3",4682],
+  ["art/card-backs/shadow-thief.webp","02a263aa4bafd66179210979e8ecccdc3b65cab6e8355dbe87ddbd4a86abdd2c",2842],
+  ["art/card-backs/spider-man.webp","480aa031af5f938f04253902d4341fbb57aa9cf1d21553c83b9b0bc9ab454a0b",3346],
+  ["art/card-backs/storm.webp","ca217791b8d6e308ac16ac5bca3081263c3523192bb0c4af19e9972c665b8b9d",4280],
+  ["art/card-backs/sun-elf.webp","e6523102f1ca66c6f804079938a7766268910a1ddd4c7c42bf55a6d937a8d21b",5646],
+  ["art/card-backs/tactician.webp","d486f97c868548c4cae5eaa00a312f6af1b1ad2ccfde93b2b507555f27a72d5a",3308],
+  ["art/card-backs/thor.webp","97e60e695e329bfaedf1c32a42b138ff2d94d6559834495e1cc5c14dde232384",4370],
+  ["art/card-backs/treant.webp","592993497714c976ab0c5f38718ad89d06a6a77c4e1b51686a4a3bba64098a2a",4098],
+  ["art/card-backs/vampire-lord.webp","a353875d54da7ade264012413dd0230209d8003dd783d2a38efce049bbcae9dc",3596],
+  ["art/card-backs/wolverine.webp","8be8bc2398f416721018d03c4dd528ea913e46582c7ad78a960a506dcf3a2b53",4304]
 ]
 /* manifest:end */;
 // Known verified 0.53.53 bundle hashes. Each extracted image is verified separately.

@@ -619,6 +619,7 @@ function checkMatchInterface() {
     player.hand = [9, 18];
   }
   const storage = new Map([['dice-throne-card-pilot-v2', JSON.stringify(fixture)]]);
+  const liveDeckIcon = {dataset:{deckCardBack:'0'},src:'card-back.webp'};
   const desktop = {matches: false};
   let createdCount=0;
   const globals = {
@@ -629,7 +630,8 @@ function checkMatchInterface() {
     history: {state:null,replaceState(){globals.location.hash='';}},
     document: {
       createElement(tag) { return element('created-'+tag+'-'+(++createdCount)); },
-      getElementById(id) { return id === 'card-choice' ? null : element(id); }
+      getElementById(id) { return id === 'card-choice' ? null : element(id); },
+      querySelectorAll(selector) { return selector==='img[data-deck-card-back]'?[liveDeckIcon]:[]; }
     },
     window: {
       diceThroneArt: {
@@ -638,6 +640,10 @@ function checkMatchInterface() {
         werewolfFullBoard: 'werewolf-board.webp',
         leaflets: [['barbarian-front.webp', 'barbarian-back.webp']],
         back: 'card-back.webp',
+        heroCardBacks: {barbarian:'barbarian-deck.webp','moon-elf':'moon-elf-deck.webp'},
+        lokiIllusionBack: 'illusion-back.webp',
+        lokiIllusions: ['illusion-0.webp','illusion-1.webp','illusion-2.webp'],
+        krampusRejectsBack: 'rejects-back.webp',
         timeBomb: 'bomb-02.webp',
         timeBomb1: 'bomb-01.webp',
         burn: 'burn.webp',
@@ -906,7 +912,21 @@ function checkMatchInterface() {
   assert.equal(viewerImage.style.width, '250px');
   element('viewer').close();
   Object.assign(viewerImage, {naturalWidth: 1000, naturalHeight: 800});
-  assert.match(match.innerHTML, /data-action="open-deck" class="draw-count"[^>]*><img src="card-back.webp" alt="">Draw \d+/);
+  assert.match(match.innerHTML, /data-action="open-deck" class="draw-count"[^>]*><img src="card-back\.webp" alt="" data-deck-card-back="0">Draw \d+/);
+  const cardBackToggle = element('hero-card-backs');
+  assert.equal(cardBackToggle.checked,false);
+  const savedBeforeCardBackToggle = savedMatch();
+  cardBackToggle.checked = true;
+  cardBackToggle.activate('change');
+  assert.equal(liveDeckIcon.src,'barbarian-deck.webp');
+  assert.deepEqual(savedMatch(),savedBeforeCardBackToggle);
+  context = mount();
+  assert.equal(cardBackToggle.checked,true);
+  assert.match(match.innerHTML,/src="barbarian-deck\.webp" alt="" data-deck-card-back="0"/);
+  assert.match(match.innerHTML,/src="moon-elf-deck\.webp" alt="" data-deck-card-back="1"/);
+  cardBackToggle.checked = false;
+  cardBackToggle.activate('change');
+  assert.equal(liveDeckIcon.src,'card-back.webp');
   assert.match(match.innerHTML, /Moon Elf’s hand, 1 card, 0 playable/);
   assert.doesNotMatch(match.innerHTML, /Open either hero’s Hand|eligible Instant cards now/);
   match.click('begin');
@@ -1508,6 +1528,9 @@ function checkMatchInterface() {
   krampusMatch.players[0].upgrades.Scavenge = 20;
   context.testMatch = plain(krampusMatch);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assert.match(match.innerHTML,/>Discard 0<\/a>\s+<span class="rejects-count"><img src="rejects-back\.webp" alt="">Rejects draw 5<\/span>/);
+  vm.runInContext('state.players[0].rejects.push(state.players[0].rejectDeck.pop()); render();',context);
+  assert.match(match.innerHTML,/>Rejects draw 4<\/span>/);
   const requirements = [
     ['Scavenge II', '2 × Present'], ['Bad Tidings', '1 × Switch + 1 × Jingle + 1 × Present + 1 × Horns'],
     ['Rotter', '2 × Switch + 2 × Jingle'], ['Rejection', 'Large straight (1–5 or 2–6)'],
@@ -1516,6 +1539,17 @@ function checkMatchInterface() {
   for (const [name, requirement] of requirements) {
     assert.ok(match.innerHTML.includes(`<strong class="ability-name">${name}</strong><small class="ability-requirement">${requirement}</small>`), name);
   }
+
+  const illusion = start(engine, [0, 28]);
+  illusion.stage = 'lokiIllusion';
+  illusion.pending = {attack:true,damage:5,returnDamage:0};
+  illusion.lokiIllusion = {seat:1,kind:'arrange',order:[],resume:'defence'};
+  context.testMatch = plain(illusion);
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  match.click('shuffleIllusion');
+  assert.equal((match.innerHTML.match(/src="illusion-back\.webp"/g)??[]).length,3);
+  match.click('pickIllusion',1);
+  assert.match(match.innerHTML,/src="illusion-[012]\.webp"/);
 
   const widow = start(engine, [25, 0]);
   widow.stage = 'main1';

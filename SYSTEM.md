@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.69 (match interface fixes). This patch builds on game 0.53.68.
+Current version is Playtest 0.53.70 (card backs). This patch builds on game 0.53.69.
+
+## Card backs — Playtest 0.53.70
+
+Match setup has a display preference for the 45 hero draw-pile icons beside the promo checkbox. The app defaults to the shared back and stores the preference separately from the match. The new artwork applies in the desktop hero panel and the mobile Hero details sheet.
+
+All three face-down choices in Loki’s Illusion use the same dedicated back. Krampus’s Rejects back sits beside the standard discard link and shows the remaining cards in the separate Rejects draw pile. The catalogue and all card backs are included in the verified offline manifest.
 
 ## Match interface fixes — Playtest 0.53.69
 

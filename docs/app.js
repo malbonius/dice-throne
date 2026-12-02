@@ -1,6 +1,26 @@
 const art = window.diceThroneArt;
-const portraitSource = id => `./portraits/${HEROES[id].name.toLowerCase().replaceAll(' ', '-')}.webp`;
+const heroSlug = id => HEROES[id].name.toLowerCase().replaceAll(' ', '-');
+const portraitSource = id => `./portraits/${heroSlug(id)}.webp`;
 const heroPortrait = id => `<img class="hero-portrait" src="${portraitSource(id)}" alt="" width="179" height="323" loading="lazy">`;
+const heroCardBackToggle = document.getElementById('hero-card-backs');
+const cardBackPreferenceKey = 'dice-throne-hero-card-backs';
+try {
+  heroCardBackToggle.checked = localStorage.getItem(cardBackPreferenceKey) === 'true';
+} catch {
+  heroCardBackToggle.checked = false;
+}
+const deckCardBack = id => (heroCardBackToggle.checked && art.heroCardBacks[heroSlug(id)]) || art.back;
+
+heroCardBackToggle.addEventListener('change', () => {
+  try {
+    localStorage.setItem(cardBackPreferenceKey, String(heroCardBackToggle.checked));
+  } catch {
+    // The preference still works for the current page if storage is unavailable.
+  }
+  for (const image of document.querySelectorAll('img[data-deck-card-back]')) {
+    image.src = deckCardBack(Number(image.dataset.deckCardBack));
+  }
+});
 
 function cardArtwork(match,seat,cardId) {
   const hero=heroId(match,seat);
@@ -577,8 +597,10 @@ function hero(seat, decisionSeat, responding) {
 
 function heroInformation(seat, statuses, compact = false) {
   const p = state.players[seat];
+  const hero = heroId(state,seat);
   const drawCount = p.deck.length ?? p.deck;
   const discardCount = p.discard?.length ?? 0;
+  const rejectsCount = p.rejectDeck?.length;
   const shootLabel = `Shoot · ${p.shootActive?'Active':'Inactive'}`;
   const spellBook = p.spellBook && `<div class="controls">${p.spellBook.map(id =>
     button('inspect-card',doctorStrange.spells[id],`data-index="${id}" data-seat="${seat}"`)).join('')||'No prepared Spells'}</div>`;
@@ -590,9 +612,10 @@ function heroInformation(seat, statuses, compact = false) {
           : suffix && note ? tokenHelp(`status-${compact?'sheet':'hero'}-${seat}-${suffix}`,label,icon,note)
           : `<span class="token">${icon}${label}</span>`).join('') || 'No tokens'}</div>
         <div class="inventory">
-          ${button('open-deck',`<img src="${art.back}" alt="">Draw ${drawCount}`,`class="draw-count" data-index="${seat}" aria-label="Draw ${drawCount}. View ${names[seat]}’s ${compact?'draw pile':'deck list'}" aria-haspopup="dialog"${compact?' data-location="draw"':''}`)}
+          ${button('open-deck',`<img src="${deckCardBack(hero)}" alt="" data-deck-card-back="${hero}">Draw ${drawCount}`,`class="draw-count" data-index="${seat}" aria-label="Draw ${drawCount}. View ${names[seat]}’s ${compact?'draw pile':'deck list'}" aria-haspopup="dialog"${compact?' data-location="draw"':''}`)}
           <a href="#deck-dialog" class="discard-link" data-action="open-deck" data-index="${seat}" data-location="discard"
             aria-label="Discard ${discardCount}. View ${names[seat]}’s discard pile" aria-haspopup="dialog">Discard ${discardCount}</a>
+          ${hero===krampus.id && rejectsCount!==undefined? `<span class="rejects-count"><img src="${art.krampusRejectsBack}" alt="">Rejects draw ${rejectsCount}</span>`:''}
           ${compact?'':`<span>${p.hand.length ?? p.hand} in hand</span>`}
         </div>
         ${p.undead?`<div class="hero-reference-row">${button('inspect-undead','Undead reference',`class="hero-component-link" data-index="${seat}" aria-haspopup="dialog"`)}</div>`:''}
@@ -2392,7 +2415,7 @@ function arena(seat, responding, decisionSeat) {
       )).join('')+button('shuffleIllusion','Shuffle the three cards');
     } else if(t.kind==='pick'){
       heading=`${activeName} chooses a hidden card`;detail='Choose one card to reveal. Loki may suggest a position.';
-      content=[0,1,2].map(i=>button('pickIllusion',`<img src="${art.back}" alt="Face-down Illusion card" style="width:90px;display:block">Card ${i+1}`,`data-index="${i}"`)).join('');
+      content=[0,1,2].map(i=>button('pickIllusion',`<img src="${art.lokiIllusionBack}" alt="" class="illusion-card-back">Card ${i+1}`,`data-index="${i}"`)).join('');
     } else {
       heading=loki.illusionNames[t.result];detail=`${incomingDamage(state)} attack damage remains. Your Defensive Ability can still resolve.`;
       content=`<img src="${art.lokiIllusions[t.result]}" alt="${loki.illusionNames[t.result]}" style="max-width:230px;width:100%;display:block">`+button('finishIllusion','Continue attack','class="primary"');
@@ -4559,7 +4582,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.69'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.70'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

@@ -13,7 +13,7 @@ const manifest=new Map(JSON.parse(worker.match(/\/\* manifest:start \*\/\s*(\[[\
 function catalogue(){
   const context=vm.createContext({window:{}});
   const scripts=[...read('index.html').toString().matchAll(/<script src="\.\/(art-[^"/]+\.js)"/g)].map(m=>m[1]);
-  assert.equal(scripts.length,47);
+  assert.equal(scripts.length,48);
   for(const name of scripts){const js=read(name).toString();assert.doesNotMatch(js,/data:image\//);vm.runInContext(js,context,{filename:name});}
   return context.window.diceThroneArt;
 }
@@ -35,7 +35,8 @@ test('all 45 hero catalogues retain board, leaflet, die and unique-card arrays',
 });
 const retiredArtwork = 'art/hero-37/029.webp'; // Superseded single Manifest die image; original source inventory remains historical.
 test('every retained original image slot resolves to an offline WebP with the exact source digest',()=>{
-  const refs=flatten(catalogue()).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
+  const {heroCardBacks,lokiIllusionBack,krampusRejectsBack,...original}=catalogue();
+  const refs=flatten(original).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
   assert.equal(refs.length,1372);assert.equal(new Set(refs).size,1372);
   const expected=new Map(source.images.map(([p,h,b])=>[p,{hash:h,bytes:b}]));
   assert.equal(expected.size,1373);
@@ -46,8 +47,23 @@ test('every retained original image slot resolves to an offline WebP with the ex
 test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
   const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
   assert.equal(Object.keys(map).length,47);assert.deepEqual(map,source.sources);
-  assert.equal(manifest.size,1528);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.ok([...manifest.keys()].filter(p=>p.startsWith('art/')).length===1372);
+  assert.equal(manifest.size,1576);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.equal([...manifest.keys()].filter(p=>p.startsWith('art/')).length,1419);
   assert.ok([...manifest].filter(([p])=>/^art-.*\.js$/.test(p)).reduce((sum,[,r])=>sum+r.bytes,0)<60000);
+});
+
+test('all hero deck backs and both special decks have verified offline images',()=>{
+  const {heroCardBacks,lokiIllusionBack,krampusRejectsBack}=catalogue();
+  const roster=fs.readdirSync(path.join(docs,'portraits')).filter(name=>name.endsWith('.webp')).map(name=>name.slice(0,-5));
+  assert.equal(roster.length,45);
+  assert.deepEqual(Object.keys(heroCardBacks).sort(),roster.sort());
+  for(const id of roster) assert.equal(heroCardBacks[id],`./art/card-backs/${id}.webp`);
+  assert.equal(lokiIllusionBack,'./art/card-backs/loki-illusion.webp');
+  assert.equal(krampusRejectsBack,'./art/card-backs/krampus-rejects.webp');
+  for(const url of [...Object.values(heroCardBacks),lokiIllusionBack,krampusRejectsBack]){
+    const p=url.slice(2),bytes=read(p);
+    assert.equal(bytes.subarray(8,12).toString(),'WEBP',p);
+    assert.deepEqual(manifest.get(p),{hash:digest(bytes),bytes:bytes.length},p);
+  }
 });
 
 test('obsolete Manifest sheet retired without changing the six live face images or migration ordinals',()=>{
