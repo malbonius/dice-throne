@@ -400,6 +400,7 @@ body:has(#hero-sheet[open]) {
 }
 
 #hero-sheet .inventory button,
+#hero-sheet .reject-piles button,
 #hero-sheet .discard-link,
 #hero-sheet summary,
 #hero-sheet .token-help button { min-height: 44px; }
@@ -436,16 +437,24 @@ body:has(#hero-sheet[open]) {
   margin-bottom: 8px;
 }
 
-.draw-count,
-.rejects-count {
+.draw-count {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.draw-count {
   padding: 0;
   border: 0;
+}
+
+.reject-piles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 6px;
+}
+
+.reject-piles .draw-count {
+  margin: 0;
 }
 
 .discard-link {
@@ -474,8 +483,7 @@ button.draw-count:hover {
     color: var(--gold);
   }
 }
-.draw-count img,
-.rejects-count img {
+.draw-count img {
   width: 21px;
   height: 33px;
   object-fit: contain;

@@ -1528,9 +1528,42 @@ function checkMatchInterface() {
   krampusMatch.players[0].upgrades.Scavenge = 20;
   context.testMatch = plain(krampusMatch);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
-  assert.match(match.innerHTML,/>Discard 0<\/a>\s+<span class="rejects-count"><img src="rejects-back\.webp" alt="">Rejects draw 5<\/span>/);
+  const rejectDrawMarkup = /<button[^>]*data-action="open-deck"[^>]*data-location="rejects"[^>]*><img src="rejects-back\.webp" alt="">Draw pile: 5<\/button>/;
+  assert.doesNotMatch(match.innerHTML.match(/<div class="inventory">[\s\S]*?<\/div>/)[0],/rejects-back/);
+  assert.match(match.innerHTML,/<details[^>]*data-disclosure="rejects-0"[\s\S]*?<div class="reject-piles">/);
+  assert.match(match.innerHTML,rejectDrawMarkup);
+  assert.match(match.innerHTML,/<span>Discard: 0<\/span>/);
+
+  const beforeRejectView = savedMatch();
+  match.click('open-deck',0,'data-location="rejects"');
+  assert.equal(element('deck-title').textContent,'Krampus’s Reject deck');
+  assert.ok(element('view-all-deck').hidden);
+  const rejectList = element('deck-content');
+  const listedRejects = [...rejectList.innerHTML.matchAll(/aria-label="View (\w+)"/g)].map(([,name])=>name);
+  assert.deepEqual(listedRejects,['Bitey','Dotty','Sargey','Sproingy','Squishy','Wormy']);
+  assert.equal((rejectList.innerHTML.match(/<small>Draw pile<\/small>/g) ?? []).length,5);
+  assert.equal((rejectList.innerHTML.match(/<small>In play<\/small>/g) ?? []).length,1);
+  rejectList.click('inspect-reject',0);
+  assert.equal(element('viewer-title').textContent,'Dotty');
+  assert.equal(element('viewer-image').src,'reject.webp');
+  assert.deepEqual(savedMatch(),beforeRejectView);
+  element('viewer').close();
+  element('deck-dialog').close();
+
+  match.click('open-hero-details',0);
+  assert.match(heroSheetContent.innerHTML,rejectDrawMarkup);
+  heroSheetContent.click('open-deck',0,'data-location="rejects"');
+  assert.equal(element('deck-title').textContent,'Krampus’s Reject deck');
+  element('deck-dialog').close();
+  element('hero-sheet').close();
+
   vm.runInContext('state.players[0].rejects.push(state.players[0].rejectDeck.pop()); render();',context);
-  assert.match(match.innerHTML,/>Rejects draw 4<\/span>/);
+  assert.match(match.innerHTML,/>Draw pile: 4<\/button>/);
+  const discardedReject = vm.runInContext('const discarded = state.players[0].rejects.pop(); state.players[0].rejectDiscard.push(discarded); render(); krampus.names[discarded]',context);
+  assert.ok(match.innerHTML.includes(`<span>Discard: ${discardedReject}</span>`));
+  match.click('open-deck',0,'data-location="rejects"');
+  assert.ok(rejectList.innerHTML.includes(`${discardedReject}<small>In discard</small>`));
+  element('deck-dialog').close();
   const requirements = [
     ['Scavenge II', '2 × Present'], ['Bad Tidings', '1 × Switch + 1 × Jingle + 1 × Present + 1 × Horns'],
     ['Rotter', '2 × Switch + 2 × Jingle'], ['Rejection', 'Large straight (1–5 or 2–6)'],

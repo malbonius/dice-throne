@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.70 (card backs). This patch builds on game 0.53.69.
+Current version is Playtest 0.53.71 (Reject deck viewer). This patch builds on game 0.53.70.
+
+## Krampus’s Reject deck viewer — Playtest 0.53.71
+
+The Rejects section in Hero Details contains the dedicated draw icon and count. The button opens the deck viewer with all six Rejects, their current locations and a View button for each card. The list is alphabetical so it does not reveal the draw order. The discard line shows card names when populated and zero when empty.
 
 ## Card backs — Playtest 0.53.70
 

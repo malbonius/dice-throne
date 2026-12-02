@@ -113,9 +113,12 @@ function revealedCardRows(seat, cards) {
   return cards.map(id=>previewableOption(state,seat,id,`<span>${seatCard(state,seat,id).name}</span>`)).join('')
     || '<p>The opponent’s hand is empty.</p>';
 }
+function previewReject(id) {
+  return button('inspect-reject','View',
+    `class="card-preview" data-index="${id}" aria-label="View ${krampus.names[id]}" aria-haspopup="dialog"`);
+}
 function rejectOption(id, controls) {
-  return cardOptionRow(controls,button('inspect-reject','View',
-    `class="card-preview" data-index="${id}" aria-label="View ${krampus.names[id]}" aria-haspopup="dialog"`));
+  return cardOptionRow(controls,previewReject(id));
 }
 function aceOption(seat, suit, controls) {
   return cardOptionRow(controls,button('inspect-ace','View',
@@ -134,7 +137,20 @@ function boardImage(state,seat,full=false) {
 }
 function heroComponents(seat) {
   return `${heroId(state,seat)===alchemist.id?attachedPotions(seat):''}
-    ${heroId(state,seat)===krampus.id?`<details class="board-upgrades" data-disclosure="rejects-${seat}"><summary>Rejects (${state.players[seat].rejects.length}/3)</summary><div class="controls">${state.players[seat].rejects.map(id=>button('inspect-reject',`<img src="${art.krampusRejects[id]}" alt="${krampus.names[id]}" style="width:100px;max-width:100%"><br>${krampus.names[id]}${state.players[seat].rejectUsed[id]===state.turn?' · used this turn':''}`,`data-index="${id}" data-seat="${seat}"`)).join('')||'No Rejects in play'}</div><p>Draw pile: ${state.players[seat].rejectDeck.length} · Discard: ${state.players[seat].rejectDiscard.map(id=>krampus.names[id]).join(', ')||'empty'}</p></details>`:''}`;
+    ${heroId(state,seat)===krampus.id?rejectDetails(seat):''}`;
+}
+function rejectDetails(seat) {
+  const {rejects, rejectDeck, rejectDiscard, rejectUsed} = state.players[seat];
+  const drawCount = rejectDeck.length;
+  return `<details class="board-upgrades" data-disclosure="rejects-${seat}">
+    <summary>Rejects (${rejects.length}/3)</summary>
+    <div class="controls">${rejects.map(id=>button('inspect-reject',`<img src="${art.krampusRejects[id]}" alt="${krampus.names[id]}" style="width:100px;max-width:100%"><br>${krampus.names[id]}${rejectUsed[id]===state.turn?' · used this turn':''}`,`data-index="${id}" data-seat="${seat}"`)).join('')||'No Rejects in play'}</div>
+    <div class="reject-piles">
+      ${button('open-deck',`<img src="${art.krampusRejectsBack}" alt="">Draw pile: ${drawCount}`,
+        `class="draw-count" data-index="${seat}" data-location="rejects" aria-label="Draw pile: ${drawCount}. View the Reject deck" aria-haspopup="dialog"`)}
+      <span>Discard: ${rejectDiscard.map(id=>krampus.names[id]).join(', ')||'0'}</span>
+    </div>
+  </details>`;
 }
 const statusNotes = {
   donut:'Positive, stack limit 2. When gaining Donut, choose any player to receive it. During your own Upkeep, spend one and roll: heal half the final value, rounded up. Healing uses the existing end-of-Upkeep timing.',
@@ -600,7 +616,6 @@ function heroInformation(seat, statuses, compact = false) {
   const hero = heroId(state,seat);
   const drawCount = p.deck.length ?? p.deck;
   const discardCount = p.discard?.length ?? 0;
-  const rejectsCount = p.rejectDeck?.length;
   const shootLabel = `Shoot · ${p.shootActive?'Active':'Inactive'}`;
   const spellBook = p.spellBook && `<div class="controls">${p.spellBook.map(id =>
     button('inspect-card',doctorStrange.spells[id],`data-index="${id}" data-seat="${seat}"`)).join('')||'No prepared Spells'}</div>`;
@@ -615,7 +630,6 @@ function heroInformation(seat, statuses, compact = false) {
           ${button('open-deck',`<img src="${deckCardBack(hero)}" alt="" data-deck-card-back="${hero}">Draw ${drawCount}`,`class="draw-count" data-index="${seat}" aria-label="Draw ${drawCount}. View ${names[seat]}’s ${compact?'draw pile':'deck list'}" aria-haspopup="dialog"${compact?' data-location="draw"':''}`)}
           <a href="#deck-dialog" class="discard-link" data-action="open-deck" data-index="${seat}" data-location="discard"
             aria-label="Discard ${discardCount}. View ${names[seat]}’s discard pile" aria-haspopup="dialog">Discard ${discardCount}</a>
-          ${hero===krampus.id && rejectsCount!==undefined? `<span class="rejects-count"><img src="${art.krampusRejectsBack}" alt="">Rejects draw ${rejectsCount}</span>`:''}
           ${compact?'':`<span>${p.hand.length ?? p.hand} in hand</span>`}
         </div>
         ${p.undead?`<div class="hero-reference-row">${button('inspect-undead','Undead reference',`class="hero-component-link" data-index="${seat}" aria-haspopup="dialog"`)}</div>`:''}
@@ -3897,6 +3911,23 @@ const deckSections = {
 function renderDeck(seat, location) {
   const hero = heroId(state,seat);
   const player = state.players[seat];
+  if (location === 'rejects') {
+    const locations = [
+      ['Draw pile', player.rejectDeck],
+      ['In play', player.rejects],
+      ['In discard', player.rejectDiscard]
+    ];
+    const rejects = krampus.names.map((name,id)=>({name,id})).sort((a,b)=>a.name.localeCompare(b.name));
+    deckTitle.textContent = `${names[seat]}’s Reject deck`;
+    fullDeckButton.hidden = true;
+    deckContent.innerHTML = `<ul class="deck-card-list" role="list">
+      ${rejects.map(({name,id})=>{
+        const [label] = locations.find(([,cards])=>cards.includes(id)) ?? [];
+        return `<li class="deck-entry"><span>${name}${label ? `<small>${label}</small>` : ''}</span>${previewReject(id)}</li>`;
+      }).join('')}
+    </ul>`;
+    return;
+  }
   const {startingSpell, promoId = 33} = heroRoster[hero];
   const pile = location === 'draw' ? player.deck : location === 'discard' ? player.discard : null;
   const pileLabel = location === 'draw' ? 'Draw pile' : 'Discard pile';
@@ -4582,7 +4613,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.70'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.71'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
