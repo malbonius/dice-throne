@@ -1380,6 +1380,54 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /data-action="protect"/);
   assert.match(match.innerHTML, /Open Paladin’s hand/);
 
+  const damageStripMarkup = () => arenaMarkup().match(/<aside class="damage-strip"[^]*?<\/aside>/)?.[0] ?? '';
+  const liveHit = start(engine, [1, 0], 1);
+  liveHit.stage = 'announce';
+  liveHit.pending = {name:'Smack',damage:7,damageOpen:true,returnDamage:0};
+  liveHit.dice = [1,1,1,1,1];
+  liveHit.players.forEach(player => { player.hand = []; });
+  context.testMatch = liveHit;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assert.match(damageStripMarkup(), /data-player="0"[^]*<b>7<\/b> incoming damage[^]*Pending attack/);
+  match.click('accept');
+  assert.match(damageStripMarkup(), /<b>7<\/b> incoming damage[^]*Pending attack/);
+  match.click('resolveTarget');
+  assert.equal(savedMatch().stage, 'defence');
+  match.click('open-hand', 0);
+  assert.match(hand.innerHTML, /class="damage-strip"[^]*<b>7<\/b> incoming damage/);
+  element('hand-dialog').close();
+  // Two Feet prevent half and two Arrows deal one return damage.
+  vm.runInContext('let defenceFacesForDamageTest = [4,4,1,1,6]; Math.random = () => (defenceFacesForDamageTest.shift() - .5) / 6;', context);
+  match.click('defend');
+  if (savedMatch().uiRollRequest) {
+    assert.match(damageStripMarkup(), /<b>7<\/b> incoming damage/);
+    match.click('roll-request');
+    assert.match(damageStripMarkup(), /<b>7<\/b> incoming damage/);
+    match.click('advance-roll');
+  }
+  match.click('resolveDefence');
+  assert.match(damageStripMarkup(), /data-player="0"[^]*<b>3<\/b> incoming damage[^]*7 − 4 reduced[^]*data-player="1"[^]*<b>1<\/b> incoming damage[^]*Return damage/);
+  const reducedHit = savedMatch();
+  match.click('settle');
+  assert.deepEqual(savedMatch().players.map(player=>player.hp), [47,49]);
+  assert.equal(savedMatch().pending.damageOpen, false);
+  assert.equal(damageStripMarkup(), '');
+  reducedHit.players[0].hand = [10];
+  context.testMatch = reducedHit;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  match.click('open-hand', 0);
+  hand.click('select-card', 10);
+  hand.click('playCard', 10);
+  assert.match(damageStripMarkup(), /<b>3<\/b> incoming damage/);
+  match.click('confirm-card-choice',undefined,'data-choice="0"');
+  assert.equal(savedMatch().pending.damage, 0);
+  assert.doesNotMatch(damageStripMarkup(), /data-player="0"/);
+  assert.match(damageStripMarkup(), /data-player="1"[^]*<b>1<\/b> incoming damage/);
+  reducedHit.pending = {...savedMatch().pending, returnDamage:0};
+  context.testMatch = reducedHit;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assert.equal(damageStripMarkup(), '');
+
   const thorDamage = start(engine, [0, 31]);
   thorDamage.stage = 'damage';
   thorDamage.pending = {name: 'Smack', attack: true, grossDamage: 7, damage: 7, returnDamage: 0};
@@ -1395,7 +1443,8 @@ function checkMatchInterface() {
   match.click('finishCardRoll');
   assert.equal(savedMatch().players[1].hp, 5);
   assert.equal(savedMatch().pending.thorWill, true);
-  assert.match(match.innerHTML, /7 incoming damage\. Indomitable Will! will leave Thor at 1 Health if the final damage is lethal\./);
+  assert.match(damageStripMarkup(), /<b>7<\/b> incoming damage/);
+  assert.match(match.innerHTML, /Indomitable Will! will leave Thor at 1 Health if the final damage is lethal\./);
   assert.doesNotMatch(match.innerHTML, /Indomitable Will! activates/);
   const armedWill = savedMatch();
   match.click('settle');
@@ -1449,6 +1498,7 @@ function checkMatchInterface() {
     vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
     assert.ok(match.innerHTML.includes(resurrectWarning));
     assert.ok(!match.innerHTML.includes(resurrectMessage));
+    if (resolve === 'resolveSideDamage') assert.match(damageStripMarkup(), /<b>3<\/b> incoming damage[^]*Time Bomb/);
     match.click(resolve);
     assert.equal(savedMatch().players[seat].hp,5);
     assert.equal(savedMatch().players[seat].resurrect,false);
@@ -1456,6 +1506,7 @@ function checkMatchInterface() {
     assert.deepEqual(savedMatch().players[seat].discard,[9]);
     assert.ok(savedMatch().log.includes(resurrectMessage));
     assert.ok(match.innerHTML.includes(`<p role="status">${resurrectMessage}</p>`));
+    assert.equal(damageStripMarkup(), '');
   }
   context = mount();
   assert.ok(match.innerHTML.includes(`<p role="status">${resurrectMessage}</p>`));
@@ -3295,7 +3346,8 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /Barbarian’s hand, 2 cards, 1 playable/);
   assert.match(match.innerHTML, /alt="Printed Resist Death effects"/);
   assert.deepEqual(match.abilityScans.map(scan => scan.src), ['hero-17-board.webp']);
-  assert.match(match.innerHTML, /<span class="ability-name">Smack<\/span> brings 7 incoming damage/);
+  assert.match(damageStripMarkup(), /<b>7<\/b> incoming damage/);
+  assert.match(match.innerHTML, /<p><span class="ability-name">Smack<\/span><\/p>/);
   assert.equal((match.innerHTML.match(/class="die empty"/g) ?? []).length, 4);
   match.click('open-hand', 0);
   hand.click('select-card', 17);
@@ -3801,7 +3853,7 @@ function checkMatchInterface() {
   context=mount();
   assert.match(match.innerHTML, /Apply Holy Presence/);
   match.click('resolveUpkeep');
-  assert.match(match.innerHTML,/Moon Elf has 2 incoming Upkeep damage/);
+  assert.match(damageStripMarkup(),/data-player="0"[^]*<b>2<\/b> incoming damage[^]*Upkeep damage[^]*data-player="1"[^]*Moon Elf[^]*<b>2<\/b> incoming damage[^]*Upkeep damage/);
   assert.doesNotMatch(match.innerHTML,/data-action="evadeUpkeep"/);
   match.click('resolveUpkeep');
   assert.match(match.innerHTML,/Moon Elf can respond/);
