@@ -605,8 +605,11 @@ function checkMatchInterface() {
   function element(id) {
     if (!elements.has(id)) {
       const listeners = new Map();
+      let markup = '';
       elements.set(id, {
-        innerHTML: '', open: false, style: {}, clientWidth: 300, complete: true,
+        get innerHTML() { return markup; },
+        set innerHTML(value) { markup = value; this.disclosures = undefined; },
+        open: false, style: {}, clientWidth: 300, complete: true,
         focus() {},
         querySelector(selector) {
           if (selector==='input[name="card-choice"]:checked' && this.innerHTML.includes('name="card-choice"')) {
@@ -618,6 +621,10 @@ function checkMatchInterface() {
         append(child) { this.child = child; },
         scrollTo() {},
         querySelectorAll(selector) {
+          if (selector === 'details[data-disclosure]') {
+            return this.disclosures ??= Array.from(markup.matchAll(/<details[^>]*data-disclosure="([^"]+)"([^>]*)>/g),
+              ([, disclosure, attrs]) => ({dataset:{disclosure},open:/\bopen\b/.test(attrs)}));
+          }
           if (selector !== '[data-ability-scan]') return [];
           this.abilityScans = Array.from(this.innerHTML.matchAll(/data-ability-scan data-seat="(\d)" data-card="(\d*)"/g),
             ([, seat, card]) => ({dataset:{seat, card}}));
@@ -2022,7 +2029,23 @@ function checkMatchInterface() {
     assert.equal(savedMatch().upkeepDonutHeal,undefined);
   }
 
-  const bombMatch = start(engine, [0, 25]);
+  for (const [upgrades,ticks] of [[{},2],[{'Baton Strike':19,Infiltrate:20,'Widow’s Gauntlets':21,Hacked:22,Vengeance:23,Grapple:24},1]]) {
+    const witchBomb = start(engine,[25,29]);
+    witchBomb.stage = 'main1';
+    Object.assign(witchBomb.players[0],{upgrades,hand:[28],cp:5});
+    witchBomb.players[1].hand = [];
+    context.testMatch = witchBomb;
+    vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+    match.click('open-hand',0);
+    hand.click('select-card',28);
+    hand.click('playCard',28);
+    if (savedMatch().mainAction) match.click('finishMainCard');
+    assert.equal(savedMatch().players[1].timeBombTimers[0].ticks,ticks);
+    assert.match(match.innerHTML,new RegExp(`aria-label="Time Bomb · 0:0${ticks}"[^>]*><img[^>]*src="bomb-0${ticks}\\.webp"[^>]*><small class="token-count"[^>]*>${ticks}</small>`));
+    element('hand-dialog').close();
+  }
+
+  const bombMatch = start(engine, [29, 25]);
   bombMatch.stage = 'upkeep';
   Object.assign(bombMatch.players[0], {
     timeBomb: 2,
@@ -2030,8 +2053,9 @@ function checkMatchInterface() {
   });
   context.testMatch = bombMatch;
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
-  assert.match(match.innerHTML, /src="bomb-02.webp" alt="">Time Bomb 1 · 0:02/);
-  assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb 2 · 0:01/);
+  assert.match(match.innerHTML, /src="bomb-02.webp" alt="">Time Bomb · 0:02/);
+  assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb · 0:01/);
+  assert.match(match.innerHTML, /aria-label="Time Bomb · 0:01"[^>]*><img[^>]*src="bomb-01\.webp"[^>]*><small class="token-count"[^>]*>1<\/small>/);
   assert.match(match.innerHTML, /src="bomb-01.webp" alt=""><span>Roll for bomb · 0:01/);
   const removeBombChoice = vm.runInContext(`tokenChoiceLabel(state,
     {target:0, status:'timeBomb', bombId:8, label:'Remove Time Bomb 0:01'}, 1)`, context);
@@ -2051,7 +2075,7 @@ function checkMatchInterface() {
   context = mount();
   assert.match(match.innerHTML, /checks Time Bombs[\s\S]+class="die"><img[^>]+alt="3 /);
   match.click('widowBombResolve');
-  assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb 1 · 0:01/);
+  assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb · 0:01/);
 
   const showUiScenario = (heroes,stage,extra = {}) => {
     const view = Object.assign(start(engine,heroes), {rules:'jan2027',stage},extra);
@@ -2147,16 +2171,18 @@ function checkMatchInterface() {
   uiScenario = showUiScenario([0,31],'defenceResponse', {
     pending:{name:'Smack',attack:true,damage:4,grossDamage:4}, defenceDice:[1,3,5]
   });
-  uiScenario.players[1].hand = [5,9];
+  uiScenario.players[1].hand = [5,9,26];
   redrawUiScenario();
   assert.doesNotMatch(match.innerHTML,/discard a card to throw|data-action="thorPassive"/);
   uiScenario.response = {seat:1,action:{type:'resolveDefence'},january:'defence'};
   redrawUiScenario();
-  assert.equal((match.innerHTML.match(/data-action="thorPassive"/g)??[]).length,2);
+  assert.equal((match.innerHTML.match(/data-action="thorPassive"/g)??[]).length,3);
   assert.match(match.innerHTML,/data-action="thorPassive"[^]*Discard Triple Up![^]*data-action="inspect-card"/);
   assert.match(match.innerHTML,/data-action="thorPassive"[^]*Discard Getting Paid![^]*data-action="inspect-card"/);
+  assert.match(match.innerHTML,/data-action="thorPassive"[^>]*>Discard Bottled Lightning II<\/button><button[^>]*data-action="inspect-card"/);
+  assert.doesNotMatch(match.innerHTML,/src="storm-lightning\.webp"/);
   match.click('thorPassive',1);
-  assert.deepEqual(savedMatch().players[1].hand,[5]);
+  assert.deepEqual(savedMatch().players[1].hand,[5,26]);
   assert.equal(savedMatch().players[1].discard.at(-1),9);
   assert.equal(savedMatch().players[1].mjolnirSeat,0);
 
@@ -2707,7 +2733,15 @@ function checkMatchInterface() {
   context.testMatch = companions;
   vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .37; render();',context);
   assert.match(match.innerHTML, /status-hero-0-nyra" hidden>Active · 5\/7 Health/);
-  assert.match(match.innerHTML, /data-disclosure="hero-0">\s*<summary>Hero details<\/summary>/);
+  assert.match(match.innerHTML, /data-disclosure="hero-0" open>\s*<summary>Hero details<\/summary>/);
+  const heroDisclosure = () => match.querySelectorAll('details[data-disclosure]').find(detail=>detail.dataset.disclosure==='hero-0');
+  heroDisclosure().open = false;
+  vm.runInContext('state.players[0].burn = true; render();',context);
+  assert.match(match.innerHTML, /data-disclosure="hero-0" open>\s*<summary>Hero details<\/summary>/);
+  assert.equal(heroDisclosure().open,false);
+  heroDisclosure().open = true;
+  vm.runInContext('render()',context);
+  assert.equal(heroDisclosure().open,true);
   const tokenCss = fs.readFileSync(path.join(docs,'match-ui.css'),'utf8');
   assert.match(tokenCss, /\.large-token-icon img\s*\{[^}]*width: 100%[^}]*height: 100%/);
   assert.doesNotMatch(tokenCss, /\.large-token-icon img\.companion-art/);
@@ -3119,18 +3153,22 @@ function checkMatchInterface() {
   assertEffectControl('Moon Elf', 'evadeSide');
   assert.doesNotMatch(match.innerHTML, /data-action="evade"/);
 
-  const agility = start(engine,[0,25]);
-  agility.stage = 'damage';
-  agility.pending = plain(evasion.pending);
-  agility.players.forEach(player=>{player.hand = [];});
-  agility.players[1].agility = 1;
-  context.testMatch = agility;
-  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
-  match.click('spendAgility');
-  match.click('roll-request');
-  assert.match(match.innerHTML, /aria-label="Agility token effect"/);
-  assert.match(match.innerHTML, /data-action="resolveAgility"/);
-  assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"/);
+  for (const hero of [25,29]) {
+    const agility = start(engine,[0,hero]);
+    agility.stage = 'damage';
+    agility.pending = plain(evasion.pending);
+    agility.players.forEach(player=>{player.hand = [];});
+    agility.players[1].agility = 1;
+    context.testMatch = agility;
+    vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+    match.click('spendAgility');
+    match.click('roll-request');
+    assert.match(arenaMarkup(), /aria-label="Agility token effect"[^]*on 1–3, prevent half incoming damage/);
+    assert.equal((arenaMarkup().match(/on 1–3, prevent half incoming damage/gi)??[]).length,1);
+    assert.equal(arenaMarkup().includes('you may play Elude!'),hero===25);
+    assert.match(match.innerHTML, /data-action="resolveAgility"/);
+    assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"/);
+  }
 
   const tempest = start(engine, [monkId, 0]);
   tempest.stage = 'effectResponse';

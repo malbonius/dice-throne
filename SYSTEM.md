@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.77 (Delayed Poison icon). This patch builds on game 0.53.76.
+Current version is Playtest 0.53.78 (Time Bomb, Agility, Mjölnir and Hero details). This patch builds on game 0.53.77.
+
+## Time Bomb, Agility, Mjölnir and Hero details — Playtest 0.53.78
+
+Time Bomb displays the current countdown on each mobile token badge and beside each desktop token. Undercover Mission was checked against Scarlet Witch with zero and six Ability Upgrades in play. New bombs start at 0:02 and at 0:01 respectively, following Black Widow’s leaflet. Infiltrate II can advance a bomb immediately after inflicting it.
+
+The Agility roll uses the description next to its icon and includes the Elude! timing for Black Widow. Mjölnir discard controls show plain card names and retain the separate View button. Desktop Hero details use a fixed heading and open by default. Rendering preserves manual disclosure changes.
 
 ## Delayed Poison icon — Playtest 0.53.77
 

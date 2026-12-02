@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.77
+# Dice Throne Offline — Playtest 0.53.78
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.77
+## Latest update — 0.53.78
 
-Delayed Poison uses its own icon in Ninjutsu and end-of-turn choices. Apply this patch over 0.53.76.
+Time Bomb displays each bomb’s countdown. Agility shows its explanation beside the token icon, and Mjölnir’s discard list uses plain card names. Desktop Hero details start open with a fixed heading. Apply this patch over 0.53.77.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.77 | Removed the extra Poison icon from Delayed Poison choices. |
 | 0.53.76 | Confined the incoming damage strip to the match area. |
 | 0.53.75 | Added a live incoming damage strip, including defence and prevention updates and player order for simultaneous damage. |
 | 0.53.74 | Put both players in seat order for rolls and effect choices and restored Gunslinger’s Reload in Upkeep. |

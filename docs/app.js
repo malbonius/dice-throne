@@ -211,7 +211,7 @@ const statusNotes = {
   radiance:'Stack limit 2. Spend one token to change one of your Defensive Roll Attempt dice to 6. You can spend more than one token on different dice. Cannot change subsidiary card or status rolls.',
   covertOps:'Stack limit 3. Once per turn in your Main Phase, spend to put an upgrade from hand into play for free, or inspect the top 3 cards. If none are upgrades, you may reveal them and search for an upgrade; otherwise reorder them. Cannot be removed or transferred.',
   agility:'Stack limit 2. Spend when receiving damage and roll: on 1–3, prevent half incoming damage, rounded up. Two successful uses prevent all damage. Cannot prevent Ultimate damage.',
-  timeBomb:'Stack limit 2. Each bomb has its own countdown. During Upkeep, roll for each: a 6 removes it; otherwise advance it. Advancing 0:01 explodes for 4 isolated undefendable damage. Transfers preserve the countdown.',
+  timeBomb:'Stack limit 2. A new bomb starts at 0:02, or 0:01 if the player inflicting it has at least 6 Ability Upgrades in play. During Upkeep, roll for each bomb: a 6 removes it; otherwise advance it. Advancing 0:01 explodes for 4 isolated undefendable damage. Transfers preserve the countdown.',
   kineticEnergy: 'Every 2 tokens add 1 attack damage. At the stack limit, remove all, gain 2 CP, draw 2 and deal 5 isolated undefendable damage.',
   vibraniumSuit: 'Spend to prevent 3 incoming damage. Can be removed and cannot be transferred.',
   sunDial: 'Dusk gains 1 in upkeep and flips to Dawn at 5. Dawn can add the dial value to an attack, then loses 4 after damage. At 0, flip to Dusk.',
@@ -333,7 +333,7 @@ const undeadArt = {warrior:'skeletalWarrior',mage:'skeletalMage',golem:'boneGole
 const undeadAbilityOwners = {spear:'warrior',withering:'mage',scything:'mage',spur:'golem',spikes:'golem'};
 
 function tokenButtonLabel(action,label,attrs,seat) {
-  const reference = /^(inspect-|select-|open-|test-)/.test(action) && action!=='open-effect-dice';
+  const reference = action==='thorPassive' || /^(inspect-|select-|open-|test-)/.test(action) && action!=='open-effect-dice';
   if (!state || reference || label.includes('<') || action==='pick-card-recipient' || action==='resolveMainChoice') return label;
   const status = tokenButtonStatus.has(action) ? attrs.match(/data-status="([^"]+)"/)?.[1] : undefined;
   const keys = new Set(tokenButtonActions[action]);
@@ -421,8 +421,6 @@ function botIcon(bot,level) {
 function nyraIcon(downed) {
   return `<img class="companion-art nyra-art" src="${art.nyraDials[Number(downed)]}" alt="">`;
 }
-const urgentStatuses = new Set(['timeBomb','phoenixBurn','poison','burn','delayedPoison',
-  'bleed','wound','powderKeg','concussion','knockdown','disarm','blind','blindingLight']);
 const undeadNotes = {
   warrior: 'Bone Spear adds 1 damage to your attack.',
   mage: 'Use one ability per turn. Withering inflicts Decrep-ify. Scything Touch steals 1 Health after you have activated three Skeletal Warriors this turn.',
@@ -438,7 +436,7 @@ function heroStatuses(seat) {
   const p = state.players[seat];
   const status = (key, label, suffix, bombId, count = Number.isInteger(p[key]) ? p[key] : undefined) =>
     ({key, label, suffix, bombId, count, note:statusNotes[key], icon:tokenImage(state,seat,key,bombId)});
-  return [p.nyra && {label:'Nyra',suffix:'nyra',companion:true,icon:nyraIcon(p.nyra.downed),
+  return [p.nyra && {label:'Nyra',suffix:'nyra',icon:nyraIcon(p.nyra.downed),
     note:`${p.nyra.downed?'Downed':'Active'} · ${p.nyra.hp}/7 Health`},
     p.sunDial!==undefined&&status('sunDial',`Sun Dial · ${p.sunDawn?'Dawn':'Dusk'} · ${p.sunDial}/5`),
     p.evasive && status('evasive',`Evasive ×${p.evasive}`),p.entangle && status('entangle','Entangle'),p.blind && status('blind','Blind'),p.targeted && status('targeted','Targeted'),
@@ -471,7 +469,7 @@ function heroStatuses(seat) {
     p.radiance>0&&status('radiance',`Radiance ×${p.radiance}`),
     p.covertOps>0&&status('covertOps',`Covert Ops ×${p.covertOps}`),
     p.agility>0&&status('agility',`Agility ×${p.agility}`),
-    ...(p.timeBombTimers??[]).map((b,i)=>status('timeBomb',`Time Bomb ${i+1} · 0:0${b.ticks}`,`timeBomb-${b.id}`,b.id)),
+    ...(p.timeBombTimers??[]).map(b=>status('timeBomb',`Time Bomb · 0:0${b.ticks}`,`timeBomb-${b.id}`,b.id,b.ticks)),
     p.kineticEnergy>0&&status('kineticEnergy',`Kinetic Energy ${p.kineticEnergy}/${statusCap(p,'kineticEnergy')}`),
     p.vibraniumSuit&&status('vibraniumSuit','Vibranium Suit'),
     p.sunMarked&&status('sunMarked','Sun Marked'),
@@ -488,7 +486,7 @@ function heroStatuses(seat) {
     p.prey>0&&status('prey',`Prey ×${p.prey}`),
     ...Object.entries(p.undead??{}).filter(([,count])=>count).map(([kind,count])=>{
       const {name}=necromancer.undead[kind];
-      return {label:`${name} ×${count}`, suffix:kind, count, companion:true,
+      return {label:`${name} ×${count}`, suffix:kind, count,
         icon:`<img class="companion-art" src="${art[undeadArt[kind]]}" alt="">`, note:undeadNotes[kind]};
     }),
     p.resurrect&&status('resurrect','Resurrect'),
@@ -633,12 +631,6 @@ function heroStateRows(seat, scope) {
 function hero(seat, decisionSeat, responding) {
   const p = state.players[seat];
   const statuses = heroStatuses(seat);
-  const summaryStatuses = statuses.filter(({companion}) => !companion);
-  const summaryLabels = summaryStatuses.filter(({key}) => urgentStatuses.has(key))
-    .concat(summaryStatuses.filter(({key}) => !urgentStatuses.has(key)));
-  const visibleStatuses = summaryLabels.slice(0, 2).map(({label}) => label).join(' · ');
-  const moreStatuses = summaryLabels.length > 2 ? `+${summaryLabels.length - 2}` : '';
-  const statusSummary = visibleStatuses || 'Hero details';
   const ready = seat === decisionSeat && state.stage !== 'finished';
   return `<section class="hero seat-${seat}" aria-label="${names[seat]}" data-deciding="${ready}" style="--hero:${seat ? '#89cbc5' : '#e9a987'}">
     <div class="hero-head">
@@ -662,8 +654,8 @@ function hero(seat, decisionSeat, responding) {
     ${mobileTokens(seat,statuses)}
     ${button('open-hero-details','Hero details',
       `class="hero-sheet-trigger" data-index="${seat}" aria-label="${names[seat]}’s hero details" aria-haspopup="dialog" aria-controls="hero-sheet"`)}
-    <details class="hero-information" data-disclosure="hero-${seat}">
-      <summary>${statusSummary}${moreStatuses?` · ${moreStatuses}`:''}</summary>
+    <details class="hero-information" data-disclosure="hero-${seat}" open>
+      <summary>Hero details</summary>
       ${heroInformation(seat,statuses)}
     </details>
   </section>`;
@@ -1361,12 +1353,14 @@ function tokenRollReference(source, heading) {
   const label = tokenRollLabel(token);
   const note = token==='healbot'?botNotes.healbot:token==='nyra'?'Nyra takes 1 damage to reroll a die.':statusNotes[token];
   const restriction = token==='cosmicRay' && locked ? ' These Ultimate dice cannot be altered.' : '';
+  const elude = token==='agility' && heroId(state,seat)===blackWidow.id
+    ? ' During the Roll Phase, you may play Elude! on a 5 or 6 before resolving the roll.' : '';
   const icon = token==='healbot'?botIcon('healbot',state.players[seat].bots?.healbot??1)
     : token==='nyra'?nyraIcon(state.players[seat].nyra?.downed??false):tokenImage(state,seat,token,bombId) ||
       (token==='timeBomb' && art.timeBomb ? `<img src="${art.timeBomb}" alt="">` : '');
   return `<div class="token-roll-reference" role="group" aria-label="${label} token effect">
     <span class="large-token-icon">${tokenSymbol(label,icon)}</span>
-    <div>${heading===label?'':`<strong>${label}</strong>`}${note?`<p>${note}${restriction}</p>`:''}</div>
+    <div>${heading===label?'':`<strong>${label}</strong>`}${note?`<p>${note}${restriction}${elude}</p>`:''}</div>
   </div>`;
 }
 
@@ -2647,7 +2641,6 @@ function arena(seat, responding, decisionSeat) {
     }
   } else if(!state.response&&state.widowAgility&&!state.cardRoll&&!state.retry){
     phase='Agility';heading=`${actingName} rolls for Agility`;
-    detail='On 1–3, prevent half incoming damage. Elude! may be played on a 5–6 before resolving this roll.';
     content=tray(state.widowAgility.dice,seat,false)+button('resolveAgility','Resolve Agility','class="primary"');
   } else if(allowed.widowBombRoll||state.widowBombRoll&&!state.cardRoll&&!state.retry&&
       (!state.response||state.response.action?.type==='widowBombResolve')){
@@ -3931,7 +3924,7 @@ function render() {
     openEffectPanels.clear();
     effectPanelTurn = state?.turn;
   }
-  const open = new Set(Array.from(match.querySelectorAll('details[data-disclosure][open]'), detail => detail.dataset.disclosure));
+  const disclosures = new Map(Array.from(match.querySelectorAll('details[data-disclosure]'), detail => [detail.dataset.disclosure,detail.open]));
   if (!state || rollRequest?.setup) {
     match.innerHTML = rollRequest ? rollRequestPanel(rollRequest) :
       '<section class="arena"><h2 id="action-title">Set up a match</h2><p>Choose both heroes in Match setup.</p></section>';
@@ -3949,7 +3942,7 @@ function render() {
     image.src = card ? cardArtwork(state,seat,Number(card)) : boardImage(state,seat,true);
   }
   for (const detail of match.querySelectorAll('details[data-disclosure]')) {
-    if (open.has(detail.dataset.disclosure)) detail.open = true;
+    detail.open = disclosures.get(detail.dataset.disclosure) ?? detail.open;
   }
   for (const panel of match.querySelectorAll('details[data-effect-panel][open]')) {
     const saved = openEffectPanels.get(panel.dataset.effectPanel);
@@ -4767,7 +4760,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.77'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.78'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
