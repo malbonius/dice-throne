@@ -305,6 +305,7 @@ function tokenImage(view,seat,key,bombId) {
 
 const tokenButtonNames = Object.entries({
   ...Object.fromEntries(Object.keys(statusNotes).map(key=>[key,statusLabel(key)])),
+  poison:String.raw`(?<!\bDelayed )Poison`,
   crit:'Crit', shapeShift:'Shape Shift', shapeshift:'Shape Shift', strengthOcean:'Strength of the Ocean|Ocean',
   strengthMountain:'Strength of the Mountain|Mountain', strengthSky:'Strength of the Sky|Sky',
   manifestDie:'Manifest', iceShard:'Ice Shards?', moonShard:'Moon Shards?', feather:'Feathers?',
@@ -4048,12 +4049,12 @@ function renderHand() {
     const {id, pile} = testCard;
     const choices = pileCardChoices(seat, pile, id);
     handTitle.textContent = seatCard(state, seat, id).name;
-    handContent.innerHTML = `${damageStrip()}<p>${names[seat]} · ${pile === 'deck' ? 'Draw pile' : 'Discard pile'}</p>
+    handContent.innerHTML = `<p>${names[seat]} · ${pile === 'deck' ? 'Draw pile' : 'Discard pile'}</p>
       ${choices.length ? button('playCard','Play card',`class="primary" data-index="${id}"`) : '<p>Unavailable in this window.</p>'}`;
     return;
   }
   handTitle.textContent=`${names[seat]}’s hand · ${state.players[seat].hand.length}`;
-  handContent.innerHTML=damageStrip()+handPanel();
+  handContent.innerHTML=handPanel();
 }
 
 const deckSections = {
@@ -4766,7 +4767,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.75'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.77'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

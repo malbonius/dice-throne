@@ -681,6 +681,8 @@ function checkMatchInterface() {
         timeBomb: 'bomb-02.webp',
         timeBomb1: 'bomb-01.webp',
         burn: 'burn.webp',
+        poison: 'poison.webp',
+        delayedPoison: 'delayed-poison.webp',
         evasive: 'evasive.webp',
         flight: 'flight.webp',
         holyPresence: 'holy-presence.webp',
@@ -1394,7 +1396,8 @@ function checkMatchInterface() {
   match.click('resolveTarget');
   assert.equal(savedMatch().stage, 'defence');
   match.click('open-hand', 0);
-  assert.match(hand.innerHTML, /class="damage-strip"[^]*<b>7<\/b> incoming damage/);
+  assert.doesNotMatch(hand.innerHTML, /class="damage-strip"/);
+  assert.match(damageStripMarkup(), /<b>7<\/b> incoming damage/);
   element('hand-dialog').close();
   // Two Feet prevent half and two Arrows deal one return damage.
   vm.runInContext('let defenceFacesForDamageTest = [4,4,1,1,6]; Math.random = () => (defenceFacesForDamageTest.shift() - .5) / 6;', context);
@@ -1417,6 +1420,7 @@ function checkMatchInterface() {
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   match.click('open-hand', 0);
   hand.click('select-card', 10);
+  assert.doesNotMatch(hand.innerHTML, /class="damage-strip"/);
   hand.click('playCard', 10);
   assert.match(damageStripMarkup(), /<b>3<\/b> incoming damage/);
   match.click('confirm-card-choice',undefined,'data-choice="0"');
@@ -2610,6 +2614,40 @@ function checkMatchInterface() {
   vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
   assert.equal((match.innerHTML.match(/data-action="chooseEffect"[^>]*><span class="token-choice"><img[^>]*smoke-bomb.webp[^>]*><img[^>]*ninjutsu.webp/g) ?? []).length,2);
 
+  const ninjaAttack = start(engine,[6,0]);
+  Object.assign(ninjaAttack,{stage:'offence',dice:[1,1,1,2,4],attempts:1});
+  Object.assign(ninjaAttack.players[0],{hand:[],ninjutsu:1});
+  Object.assign(ninjaAttack.players[1],{hand:[],cleanse:1});
+  const declaredSlash = step(engine,ninjaAttack,'declare',{ability:'Slash'});
+  context.testMatch = step(engine,step(engine,declaredSlash,'accept'),'resolveTarget');
+  vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .99; render();',context);
+  match.click('ninjutsu');
+  if (savedMatch().uiRollRequest) {
+    match.click('roll-request');
+    if (savedMatch().uiRollRequest) match.click('advance-roll');
+  }
+  assert.equal(savedMatch().effectDie,6);
+  match.click('resolveNinjutsu');
+  const icons = markup => Array.from((markup ?? '').matchAll(/<img[^>]*src="([^"]+)"/g),([,src])=>src);
+  const delayedChoice = arenaMarkup().match(/<button[^>]*data-action="chooseNinjutsu"[^>]*data-status="delayedPoison"[^>]*>[^]*?<\/button>/)?.[0];
+  assert.deepEqual(icons(delayedChoice),['ninjutsu.webp','delayed-poison.webp']);
+  match.click('chooseNinjutsu',undefined,'data-status="delayedPoison"');
+  assert.equal(savedMatch().players[1].delayedPoison,1);
+  assert.match(match.innerHTML,/aria-label="Delayed Poison ×1"[^>]*><img[^>]*src="delayed-poison\.webp"/);
+  match.click('inspect-token',undefined,'aria-label="Delayed Poison ×1"');
+  assert.deepEqual(icons(element('token-info-icon').innerHTML),['delayed-poison.webp']);
+  element('token-info').close();
+  const cleansePoison = arenaMarkup().match(/<button[^>]*data-action="useCleanse"[^>]*data-status="delayedPoison"[^>]*>[^]*?<\/button>/)?.[0];
+  assert.deepEqual(icons(cleansePoison),['delayed-poison.webp']);
+
+  uiScenario = showUiScenario([0,6],'turnEnd');
+  Object.assign(uiScenario.players[0],{delayedPoison:1,hex:true});
+  redrawUiScenario();
+  const endPoison = arenaMarkup().match(/<button[^>]*data-action="chooseTurnEndEffect"[^>]*data-status="delayedPoison"[^>]*>[^]*?<\/button>/)?.[0];
+  assert.deepEqual(icons(endPoison),['delayed-poison.webp']);
+  assert.deepEqual(icons(vm.runInContext(`tokenButtonLabel('example','Delayed Poison and Poison','',0)`,context)).sort(),
+    ['delayed-poison.webp','poison.webp']);
+
   const crowsNest = start(engine,[8,0]);
   crowsNest.stage = 'main1';
   crowsNest.cardRoll = {seat:0,id:24,dice:[6]};
@@ -2703,7 +2741,7 @@ function checkMatchInterface() {
   const tokenMatch = start(engine, [0, 1]);
   tokenMatch.stage = 'main1';
   Object.assign(tokenMatch.players[0], {hand: [7], cp: 3});
-  Object.assign(tokenMatch.players[1], {hand: [], burn: 1, evasive: 1});
+  Object.assign(tokenMatch.players[1], {hand: [], burn: 1, evasive: 1, delayedPoison: 1, poison: 1});
   context.testMatch = plain(tokenMatch);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   match.click('open-hand', 0);
@@ -2715,6 +2753,8 @@ function checkMatchInterface() {
   assert.equal(moonElfChoices[2],'Moon Elf');
   assert.match(moonElfChoices[3], /src="burn.webp"[^>]*><span>Burn/);
   assert.match(moonElfChoices[3], /src="evasive.webp"[^>]*><span>Evasive/);
+  assert.deepEqual(icons(moonElfChoices[3].match(/<button[^>]*aria-label="Moon Elf · Delayed Poison"[^>]*>[^]*?<\/button>/)?.[0]),['delayed-poison.webp']);
+  assert.deepEqual(icons(moonElfChoices[3].match(/<button[^>]*aria-label="Moon Elf · Poison"[^>]*>[^]*?<\/button>/)?.[0]),['poison.webp']);
   const burnChoice = engine.cardChoices(tokenMatch,0,7).findIndex(choice=>choice.status==='burn');
   match.click('cancel-card-choice');
   assert.equal(element('hand-dialog').open,true);

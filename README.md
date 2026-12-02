@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.75
+# Dice Throne Offline — Playtest 0.53.77
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,16 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.75
+## Latest update — 0.53.77
 
-The incoming damage strip shows the current amount under the action heading once damage is pending. It stays visible through defence rolls, card choices and damage prevention. When both heroes have incoming damage, they appear in player order. Apply this patch over 0.53.74.
+Delayed Poison uses its own icon in Ninjutsu and end-of-turn choices. Apply this patch over 0.53.76.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.76 | Confined the incoming damage strip to the match area. |
+| 0.53.75 | Added a live incoming damage strip, including defence and prevention updates and player order for simultaneous damage. |
 | 0.53.74 | Put both players in seat order for rolls and effect choices and restored Gunslinger’s Reload in Upkeep. |
 | 0.53.73 | Grouped status-effect choices by hero and added a removal preview to What Status Effects? |
 | 0.53.72 | Grouped Bag of Tricks into one stack, listed Spellbound abilities in Hero Details, standardised desktop roll sizing and clarified self-targeting. |

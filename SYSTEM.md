@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.75 (live incoming damage). This patch builds on game 0.53.74.
+Current version is Playtest 0.53.77 (Delayed Poison icon). This patch builds on game 0.53.76.
+
+## Delayed Poison icon — Playtest 0.53.77
+
+Button labels treat Delayed Poison as a single status name. The ordinary Poison icon appears when a label refers to Poison separately. The test suite checks Ninjutsu’s six, the end-of-turn choice, attached tokens and removal choices.
+
+## Incoming damage strip placement — Playtest 0.53.76
+
+The strip appears in the match area only. The hand and card viewer show card information and available actions.
 
 ## Live incoming damage — Playtest 0.53.75
 
