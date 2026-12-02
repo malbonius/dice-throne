@@ -398,7 +398,7 @@ function cardChoices(s,seat,id) {
  const flips=writable.flatMap(({i,label,value})=>[1,2,3,4,5,6].filter(v=>v!==value).map(v=>({label:`${label} → ${v}`,i,v})));
  if(id===1)return statuses.filter(x=>!nonTransferableStatuses.has(x.status))
    .filter(x=>!['ionicEnergy','ionicEnergy2'].includes(x.status)||rogue.total(s.players[1-x.target])<rogue.cap(s.players[1-x.target])).filter(x=>!x.status.startsWith('regenerate')||druid.regenTotal(s.players[1-x.target])<2).filter(x=>statusCap(s.players[1-x.target],x.status)===1||!s.players[1-x.target][x.status]||s.players[1-x.target][x.status]<statusCap(s.players[1-x.target],x.status)).map(x=>({...x,label:`${x.label} → ${names[1-x.target]}`}));
- if(id===2)return heroes.filter(x=>statusKeys.some(k=>k!=='covertOps'&&s.players[x.target][k]));
+ if(id===2)return heroes;
  if(id===4||id===7)return statuses.flatMap(choice=>{
    if(choice.status!=='prey'||choice.target===s.active||!s.pending?.preyBonuses?.length)return [choice];
    const bonuses=[...s.pending.preyBonuses,...Array(Math.max(0,s.players[choice.target].prey-s.pending.preyBonuses.length)).fill(0)];
@@ -880,9 +880,10 @@ function applyCard(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   return;
  }
  if(id===2){
+  const player=s.players[choice.target];
+  if(!statusKeys.some(key=>player[key]))return;
   for(const key of statusKeys){
    if(key==='covertOps')continue;
-   const player=s.players[choice.target];
    if(alchemist.types.includes(key)&&player.potions)player.potions=player.potions.filter(t=>t.key!==key);
    if(key==='timeBomb'&&player.timeBombTimers)player.timeBombTimers=[];
    if(key==='spellbound'&&player.boundAbilities)player.boundAbilities=[];if(key==='bagOfTricks'&&player.trickBags)player.trickBags=[];

@@ -198,7 +198,7 @@ const statusNotes = {
   webbed:'Negative, stack limit 1. A newly inflicted token deals 2 isolated undefendable damage. The next normal attack becomes undefendable and consumes it. Ensnare inflicts its new token after damage, so it affects a later attack. Existing Webbed is not consumed by pure, undefendable or Ultimate attacks.',
   probabilityManipulation:'Stack limit 2. Spend as an instant action to change one of your dice showing 2, 4 or 6 by one. Cannot increase a 6 or wrap it to 1. A borrowed Reality Warp die belongs to its current roller.',
   realityWarp:'At the beginning of your next Offensive Roll Phase, remove this token and replace die 5 with a Scarlet Witch die. Its number still counts; its symbol does not count for another hero. Scarlet Witch mirror matches keep its symbols. Lasts for that Offensive Roll Phase.',
-  conjure:'Once per turn in your own Main Phase, spend to inflict Reality Warp or gain one Positive Status Effect from a chosen player’s leaflet. The opponent may block the gain by discarding a card. Unique effects and companions are ineligible.',
+  conjure:'Once per turn in your own Main Phase, spend to inflict Reality Warp on an opponent or gain one Positive Status Effect from either player’s leaflet, including your own. The opponent may block the gain by discarding a card.',
   crackle:'Stack limit 3. After activating an attack, spend for +1 damage per remaining Positive or Negative Status token on your board, maximum +3. Unique effects do not count. At most two Crackle per turn. Cannot modify pure damage.',
   illusion:'Stack limit 2. Spend when attacked to arrange three hidden Illusion cards for the attacker to choose. Success gives the attacker Bag of Tricks; Partial Success prevents half damage; Fail prevents all damage. Cannot be transferred. Defence still resolves.',
   bagOfTricks:'Stack limit 2. Roll each token separately in Upkeep. On 1, lose 1 CP. On 2–5, the Loki who gave you the token chooses whether you heal 2, gain 1 CP or take 2 damage. On 6, gain 2 CP.',
@@ -418,7 +418,7 @@ function heroStatuses(seat) {
     p.conjure&&status('conjure','Conjure'),
     p.crackle>0&&status('crackle',`Crackle ×${p.crackle}`),
     p.illusion>0&&status('illusion',`Illusion ×${p.illusion}`),
-    ...(p.trickBags??[]).map(b=>status('bagOfTricks',`Bag of Tricks · ${names[b.owner]}`,`bag-${b.id}`)),
+    p.bagOfTricks>0&&status('bagOfTricks',`Bag of Tricks ${p.bagOfTricks}/${statusCap(p,'bagOfTricks')}`),
     p.premonition>0&&status('premonition',`Premonition ×${p.premonition}`),
     p.dejaVu&&status('dejaVu','Déjà Vu'),
     p.crimsonBands&&status('crimsonBands','Crimson Bands'),
@@ -549,6 +549,19 @@ function stormChargeSlots(seat, scope) {
     }).join('')}</div></details>`;
 }
 
+function spellboundAbilities(seat) {
+  const bindings = state.players[seat].boundAbilities;
+  if (!bindings?.length) return '';
+  const abilities = abilitiesFor(state,seat,{includeCovered:true});
+  return `<section class="spellbound-abilities" aria-label="Spellbound abilities">
+    <strong>Spellbound abilities</strong>
+    <ul>${bindings.map(({key})=>{
+      const ability = abilities.find(ability=>loki.key(ability)===key);
+      return `<li>${ability?.label ?? key}</li>`;
+    }).join('')}</ul>
+  </section>`;
+}
+
 function heroStateRows(seat, scope) {
   const player = state.players[seat];
   const hero = heroId(state,seat);
@@ -564,6 +577,7 @@ function heroStateRows(seat, scope) {
     player.footwork!==undefined && note('footwork',`Footwork · ${duelist.positions[player.footwork+2]}`),
     player.corpses!==undefined && `<span class="token"><img src="${art.corpseDial}" alt="">Corpses ${player.corpses}/10</span>`,
     player.covered && `Unearth covers ${player.covered}`,
+    spellboundAbilities(seat),
     hero===cyclops.id && `<span role="status">Leadership cards played this turn: <strong>${cyclops.count(state,seat)}</strong></span>`,
     state.realityDie?.seat===seat && note('realityWarp','Reality Warp · Scarlet Witch die 5','active'),
     hero===psylocke.id && note('manifestDie',`Manifest die · ${player.manifestDie||1}${!player.manifestDie?' · not rolled':''}${player.manifestUsedTurn===state.turn?' · used this turn':''}`),
@@ -3623,7 +3637,7 @@ function matchEffects(state, responding, renderButton) {
     {mode:'change',context:{dice:state.defenceDice,seat:responding}});
   if(scarletWitch.canCrackle(state,responding))direct('spendCrackle',
     `Spend Crackle · +${Math.min(3,Math.max(0,scarletWitch.countedStatuses(player)-1))} damage`,'','damage');
-  group('conjure','Conjure · choose a spell',indexed('spendConjure',scarletWitch.conjureChoices(state,responding)),'other','conjure');
+  group('conjure','Conjure · choose an effect',indexed('spendConjure',scarletWitch.conjureChoices(state,responding)),'other','conjure');
   if(!state.response||state.response.seat===state.active){
     if(sunElf.canGem(state,state.active))direct('spendChargedGem','Spend Charged Gem');
     if(sunElf.canDawn(state,state.active))direct('spendSunDawn',`Use Dawn · +${state.players[state.active].sunDial} damage`,'','damage');
@@ -4613,7 +4627,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.71'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.72'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

@@ -569,6 +569,11 @@ button.draw-count:hover {
   object-fit: contain;
 }
 
+.spellbound-abilities ul {
+  margin: 3px 0 0;
+  padding-inline-start: 1.25em;
+}
+
 .storm-charge-slots {
   display: grid;
   gap: 4px;
@@ -672,6 +677,12 @@ button.draw-count:hover {
 
 .decision-actions .dice {
   max-width: 400px;
+}
+
+@media (width > 840px) {
+  .arena .dice {
+    max-width: 400px;
+  }
 }
 
 .manifest-roll {

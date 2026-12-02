@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.71
+# Dice Throne Offline — Playtest 0.53.72
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.71
+## Latest update — 0.53.72
 
-Under **Hero Details → Rejects**, select the Reject card back or **Draw pile** to browse all six Rejects and view their card art. An empty Reject discard pile shows **Discard: 0**. Apply this patch over 0.53.70.
+Bag of Tricks now appears as one stack, and **Hero Details** lists the hero’s Spellbound abilities. Separate desktop roll screens use the standard dice tray width. Conjure’s description makes the choice of your own leaflet explicit, and What Status Effects? lets you choose either player. Apply this patch over 0.53.71.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.71 | Added the Rejects draw button and full Reject deck viewer to Krampus’s Hero Details. |
 | 0.53.70 | Added optional hero card backs in Match setup and dedicated backs for Loki’s Illusions and Krampus’s Rejects. |
 | 0.53.69 | Refined Available Effects, Premonition, Spellbound, Time Bomb and other hero roll screens. |
 | 0.53.68 | Moved more Attack Modifiers before targeting, restored Sneak Attack and Heart Ace dice responses, and fixed two defence cut-offs. |

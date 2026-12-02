@@ -214,8 +214,42 @@ const finishMain = (rules, state) => {
   assert.deepEqual(plain(offered.wolverineGain), {seat: 0, amount: 1});
   assert.equal(step(engine, plain(offered), 'collectRage').players[0].rage, 3);
 
+  for (const active of [0,1]) {
+    const ownLeaflet = stealScenario(engine, 0, active);
+    const options = engine.conjure(ownLeaflet, active);
+    assert.ok(options.some(option=>option.source===active&&option.status==='probabilityManipulation'));
+    assert.ok(options.some(option=>option.source===active&&option.status==='conjure'));
+    assert.ok(!options.some(option=>option.source===active&&option.status==='realityWarp'));
+    assert.equal(options.find(option=>option.kind==='warp').target,1-active);
+    const choice = options.findIndex(option=>option.source===active&&option.status==='crackle');
+    const pending = step(engine, ownLeaflet, 'spendConjure', {choice});
+    assert.equal(pending.stage, 'conjureResponse');
+    assert.equal(pending.conjureTask.choice.source,active);
+    assert.equal(step(engine, pending, 'conjureAllow').players[active].crackle, 1);
+    const blocked = step(engine, pending, 'conjureDiscard', {index:pending.players[1-active].hand[0]});
+    assert.equal(blocked.players[active].crackle, 0);
+    ownLeaflet.players[1-active].hand = [];
+    assert.equal(step(engine, ownLeaflet, 'spendConjure', {choice}).players[active].crackle, 1);
+  }
+
   assert.deepEqual(Array.from(engine.fourthWall(start(engine, [44, 35]), 0), option => option.key),
     ['donut', 'forceField', 'acuity', 'flameBlast']);
+}
+
+{
+  const state = start(engine, [0,1]);
+  Object.assign(state,{stage:'main1',rules:'jan2027',wasConstricted:true});
+  state.players[0].hand = [2];
+  state.players[1].hand = [];
+  state.players[1].evasive = 2;
+  const choices = engine.cardChoices(state,0,2);
+  assert.deepEqual(Array.from(choices, option=>option.target),[0,1]);
+  const own = step(engine,state,'playCard',{seat:0,id:2,choice:0});
+  assert.equal(own.players[0].discard.at(-1),2);
+  assert.equal(own.players[1].evasive,2);
+  assert.equal(own.wasConstricted,true);
+  const opponent = step(engine,state,'playCard',{seat:0,id:2,choice:1});
+  assert.equal(opponent.players[1].evasive,0);
 }
 
 const transferResults = rules => {
@@ -1988,6 +2022,18 @@ function checkMatchInterface() {
   match.click('returnPremonition',8,'data-status="bottom"');
   assert.equal(savedMatch().players[0].deck[0],8);
 
+  uiScenario = showUiScenario([29,1],'main1');
+  uiScenario.players[0].conjure = true;
+  uiScenario.players[1].hand = [9];
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/Gain Crackle from Scarlet Witch’s leaflet/);
+  assert.match(arenaMarkup(),/Gain Evasive from Moon Elf’s leaflet/);
+  const selfConjureChoice = engine.conjure(uiScenario,0).findIndex(option=>option.source===0&&option.status==='crackle');
+  match.click('spendConjure',undefined,`data-choice="${selfConjureChoice}"`);
+  assert.match(arenaMarkup(),/Moon Elf may block Conjure/);
+  match.click('conjureAllow');
+  assert.equal(savedMatch().players[0].crackle,1);
+
   uiScenario = showUiScenario([0,28],'offence');
   uiScenario.players[0].boundAbilities = [{id:1,key:'Smack'}];
   uiScenario.players[0].spellbound = 1;
@@ -1995,6 +2041,31 @@ function checkMatchInterface() {
   assert.match(match.innerHTML,/<span class="spellbound-heading"><strong class="ability-name">Smack<\/strong><span class="spellbound-indicator"[^>]*aria-label="Spellbound"[^>]*><img[^>]*src="spellbound.webp"/);
   assert.equal((match.innerHTML.match(/src="spellbound.webp"/g)??[]).length,1);
   assert.doesNotMatch(match.innerHTML,/Spellbound · Smack/);
+  assert.match(match.innerHTML,/<section class="spellbound-abilities"[^>]*>[^]*<ul><li>Smack<\/li><\/ul>/);
+  uiScenario.players[0].upgrades.Smack = 19;
+  uiScenario.players[0].boundAbilities.push({id:2,key:'Sturdy Blow'});
+  redrawUiScenario();
+  match.click('open-hero-details',0);
+  assert.match(heroSheetContent.innerHTML,/<ul><li>Smack II<\/li><li>Sturdy Blow<\/li><\/ul>/);
+  element('hero-sheet').close();
+  uiScenario.players[0].boundAbilities = [];
+  uiScenario.players[0].spellbound = 0;
+  redrawUiScenario();
+  assert.doesNotMatch(match.innerHTML,/class="spellbound-abilities"|class="spellbound-indicator"/);
+
+  uiScenario = showUiScenario([0,28],'upkeep');
+  Object.assign(uiScenario.players[0],{bagOfTricks:2,trickBags:[{id:1,owner:1},{id:2,owner:1}]});
+  redrawUiScenario();
+  const desktopBags = match.innerHTML.match(/aria-controls="status-hero-0-bagOfTricks"[^>]*>[^]*?<\/button>/g);
+  assert.equal(desktopBags?.length,1);
+  assert.match(desktopBags[0],/Bag of Tricks 2\/2/);
+  assert.equal((match.innerHTML.match(/aria-label="Bag of Tricks 2\/2"/g)??[]).length,1);
+  match.click('open-hero-details',0);
+  assert.match(heroSheetContent.innerHTML,/aria-controls="status-sheet-0-bagOfTricks"[^>]*>[^]*?Bag of Tricks 2\/2/);
+  element('hero-sheet').close();
+  match.click('rollTrickBag',2);
+  assert.deepEqual(savedMatch().players[0].trickBags,[{id:1,owner:1}]);
+  assert.match(match.innerHTML,/aria-label="Bag of Tricks 1\/2"/);
 
   uiScenario = showUiScenario([26,0],'cosmicRayRoll', {
     pending:{name:'Light Torpedo',attack:true,damage:7,type:'undefendable'},

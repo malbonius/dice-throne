@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.71 (Reject deck viewer). This patch builds on game 0.53.70.
+Current version is Playtest 0.53.72 (Loki display, chosen-player effects and dice sizing). This patch builds on game 0.53.71.
+
+## Loki display, chosen-player effects and dice sizing — Playtest 0.53.72
+
+The Bag of Tricks token display shows one stack counter. Individual bags retain their original Loki and are still resolved separately during Upkeep. Hero Details lists the player’s active Spellbound abilities using their current upgrade names. The Offensive Roll Phase still marks each blocked ability.
+
+Conjure can draw a Positive Status Effect from the acting player’s own leaflet or the opponent’s. The opponent can discard a card to block either gain. Reality Warp uses its separate opponent-only option. What Status Effects? offers either player as the recipient, including a player with zero removable effects.
+
+Desktop trays use the same width cap before rolling, when revealing the result and while resolving it. The mobile tray rules retain their existing sizes.
 
 ## Krampus’s Reject deck viewer — Playtest 0.53.71
 
