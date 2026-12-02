@@ -362,6 +362,40 @@ function tokenChoiceLabel(view, choice, seat) {
   return image?`<span class="token-choice">${image}<span>${choice.label}</span></span>`:choice.label;
 }
 
+function heroChoiceGroups(choices, renderChoice, ownerOf = choice=>choice.target) {
+  const groups = names.map(()=>[]);
+  choices.forEach((choice,index)=>{
+    const control = renderChoice(choice,index);
+    if (control) groups[ownerOf(choice)].push(control);
+  });
+  const panels = groups.map((controls,seat)=>controls.length ? `<fieldset class="hero-choice-group" data-player="${seat}">
+    <legend>${names[seat]}</legend><div class="card-choice-list">${controls.join('')}</div></fieldset>` : '').join('');
+  return panels ? `<div class="hero-choice-groups">${panels}</div>` : '';
+}
+
+function statusChoiceButton(action, choice, index) {
+  const owner = names[choice.target];
+  const prefix = `${owner} · `;
+  const label = choice.label.startsWith(prefix) ? choice.label.slice(prefix.length) : choice.label;
+  return button(action,tokenChoiceLabel(state,{...choice,label},choice.target),
+    `data-choice="${index}" aria-label="${owner} · ${label}"`);
+}
+
+function removeAllStatusChoices(choices, action) {
+  return heroChoiceGroups(choices,({target},index)=>{
+    const player = state.players[target];
+    const statuses = statusKeys.filter(key=>player[key]).map(key=>{
+      const count = player[key]>1 ? ` ×${player[key]}` : '';
+      return `<li>${tokenChoiceLabel(state,{key,label:statusLabel(key)+count},target)}</li>`;
+    });
+    const summary = statuses.length
+      ? `<ul class="status-removal-preview" role="list">${statuses.join('')}</ul>`
+      : '<p class="status-removal-preview">No status effects</p>';
+    return summary+button(action,'Remove all status effects',
+      `data-choice="${index}" aria-label="Remove all status effects from ${names[target]}"`);
+  });
+}
+
 function tokenHelp(id,label,icon,note) {
   return `<span class="token-help">${button('status',`<span class="token">${icon}${label}</span>`,
     `aria-expanded="false" aria-controls="${id}" aria-describedby="${id}"`)}<span class="token-note" id="${id}" hidden>${note}</span></span>`;
@@ -700,6 +734,7 @@ function tray(values,seat,editable,held=[],view=state,rerolled=values.rerolled) 
 }
 function recipientPanel(seat,id,choices,fields,task) {
   const action = task === cardChoiceDraft ? 'confirm-card-choice' : 'resolveMainChoice';
+  if (id===2) return removeAllStatusChoices(choices,action);
   if (cardRecipientPicks?.task !== task) cardRecipientPicks = {task,values:{}};
   const picks = cardRecipientPicks.values;
   const simple = fields.length===1;
@@ -741,6 +776,9 @@ function footworkChoices(seat,choices,action) {
 function cardChoiceButtons(seat,choices,action) {
   if (heroId(state,seat)===duelist.id && choices.length && choices.every(({steps})=>Number.isInteger(steps))) {
     return footworkChoices(seat,choices,action);
+  }
+  if (choices.length && choices.every(choice=>Number.isInteger(choice.target)&&choice.status)) {
+    return heroChoiceGroups(choices,(choice,index)=>statusChoiceButton(action,choice,index));
   }
   return `<div class="card-choice-list">${choices.map((choice,index)=>{
     const select = button(action,tokenChoiceLabel(state,choice,seat),`data-choice="${index}"`);
@@ -2254,8 +2292,8 @@ function arena(seat, responding, decisionSeat) {
     const removal=state.santaRemoval;
     phase='Status effect response';heading=removal.choosing?`${names[removal.source]} resolves the removal`:`${names[removal.seat]} may spend tokens first`;
     detail='If the chosen token has gone, select another available token.';
-    content=removal.choosing?`<div class="controls">${santa.removalChoices(state).map((choice,i)=>
-      button('resolveSantaRemoval',tokenChoiceLabel(state,choice,removal.seat),`data-choice="${i}"`)).join('')}</div>`
+    content=removal.choosing?heroChoiceGroups(santa.removalChoices(state),(choice,i)=>
+      statusChoiceButton('resolveSantaRemoval',choice,i))
       :button('santaRemovalReady','Finish token response','class="primary"');
   } else if(state.santaGift){
     const hiding = state.santaGift.stage==='hide';
@@ -2307,7 +2345,8 @@ function arena(seat, responding, decisionSeat) {
     } else {
       heading=h.kind==='remove'?`Remove Potions · up to ${h.left}`:h.kind==='target'?'Tonic! · choose a player':'Transmogrify! · choose a status';
       if(h.kind==='remove')detail='Removing a Potion leaves its effect unused.';
-      content=`<div class="controls">${choices.map((choice,i)=>button('alchemistChoice',
+      if(h.kind==='status')content=heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('alchemistChoice',choice,i));
+      else content=`<div class="controls">${choices.map((choice,i)=>button('alchemistChoice',
         tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`)).join('')}
         ${allowed.alchemistDone?button('alchemistDone','Finish removing Potions'):''}</div>`;
     }
@@ -2482,10 +2521,12 @@ function arena(seat, responding, decisionSeat) {
     const task=state.strangeTask,t=task.queue[0];phase='Spells';heading=t.kind==='prepare'?'Prepare a Spell':t.kind==='cast'?'Cast a Spell':t.kind==='order'?'Order the remaining cards':t.kind==='heal'?'Choose a Hero to heal':t.kind==='dejaTarget'?'Give Déjà Vu to a player':'Remove a status effect';
     if(t.kind==='prepare'||t.kind==='cast')detail=`${t.left} remaining · ${t.zone==='peek'?'among the top five cards':t.zone==='book'?'from the Book of Vishanti':'from your discard pile'}. Resolve this effect completely before choosing another Spell.`;
     if(t.kind==='order')detail='Choose from top to bottom. The remaining cards stay in the order you choose.';
-    content=doctorStrange.options(state).map((choice,i)=>{
+    const choices=doctorStrange.options(state);
+    content=t.kind==='remove' ? heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('strangeChoose',choice,i)) : choices.map((choice,i)=>{
       const select=button('strangeChoose',tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`);
       return choice.card===undefined?select:previewableOption(state,task.seat,choice.card,select);
-    }).join('')+(t.optional?button('strangeSkip','Continue without this effect','class="primary"'):'');
+    }).join('');
+    if(t.optional)content+=button('strangeSkip','Continue without this effect','class="primary"');
   } else if(!state.response&&state.cosmicRayRoll&&!state.cardRoll&&!state.retry){
     phase='Cosmic Ray';heading=`${actingName} chooses the damage bonus`;
     const dice = state.cosmicRayRoll.dice;
@@ -3442,11 +3483,10 @@ function amountEffect({action,title,token,amounts,label,seat,outcome,hideLegend=
   </fieldset>`;
 }
 
-function effectTargets(title, choices) {
-  choices = choices.filter(Boolean);
-  if (!choices.length) return '';
-  if (choices.length===1) return choices[0];
-  return `<details class="effect-targets"><summary>${title}</summary><div class="effect-choices">${choices.join('')}</div></details>`;
+function effectTargets(title, choices, controls, ownerOf) {
+  const groups = heroChoiceGroups(choices,(_,index)=>controls[index],ownerOf);
+  if (controls.filter(Boolean).length<2) return groups;
+  return `<details class="effect-targets"><summary>${title}</summary><div class="effect-choices">${groups}</div></details>`;
 }
 
 function effectRowSignature(row) {
@@ -3526,9 +3566,9 @@ function matchEffects(state, responding, renderButton) {
   };
   const direct = (action, label, attrs = '', category, id = action) =>
     row(id,label,renderButton(action,label,attrs),category);
-  const group = (id, title, controls, category, token) => {
+  const group = (id, title, controls, category, token, expandSingle) => {
     const choices = controls.filter(Boolean);
-    if (choices.length) rows.push(effectChoiceRow(id,title,choices,category,token));
+    if (choices.length) rows.push(effectChoiceRow(id,title,choices,category,token,expandSingle));
   };
   function pickDice(type, title, choices, {mode = 'reroll', context = rollContext(state), byIndex = false} = {}) {
     if (!context) return '';
@@ -3619,7 +3659,10 @@ function matchEffects(state, responding, renderButton) {
   if(!state.iceFreezeChoice&&iceman.canFreezerConvert(state,responding))direct('iceFreezerConvert','Convert 5 stored Ice Shards into stored Glide');
   group('explode-ace','Explode one Ace · Attack Modifier',gambit.canExplode(state,responding).map(suit=>
     renderButton('gambitExplode',`Explode ${statusLabel(suit)}`,`data-status="${suit}"`)),'damage');
-  group('dissolution','Dissolution · spend tokens',indexed('spendDissolution',gambit.dissolveChoices(state,responding)),'other','dissolution');
+  const dissolution = gambit.dissolveChoices(state,responding);
+  const dissolutionButtons = indexed('spendDissolution',dissolution);
+  group('dissolution','Dissolution · spend tokens',[heroChoiceGroups(dissolution,(_,i)=>dissolutionButtons[i])],
+    'other','dissolution',true);
   const support=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.supportChoices(state,responding);
   const battlePlan=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.battleChoices(state,responding);
   group('support','Support', [pickDice('spendSupport','Spend Support · reroll a die',support),
@@ -3637,7 +3680,12 @@ function matchEffects(state, responding, renderButton) {
     {mode:'change',context:{dice:state.defenceDice,seat:responding}});
   if(scarletWitch.canCrackle(state,responding))direct('spendCrackle',
     `Spend Crackle · +${Math.min(3,Math.max(0,scarletWitch.countedStatuses(player)-1))} damage`,'','damage');
-  group('conjure','Conjure · choose an effect',indexed('spendConjure',scarletWitch.conjureChoices(state,responding)),'other','conjure');
+  const conjure = scarletWitch.conjureChoices(state,responding);
+  const conjureButtons = indexed('spendConjure',conjure);
+  group('conjure','Conjure · choose an effect',[
+    heroChoiceGroups(conjure,(choice,i)=>choice.kind==='copy'?conjureButtons[i]:'',choice=>choice.source),
+    ...conjureButtons.filter((_,i)=>conjure[i].kind==='warp')
+  ],'other','conjure',true);
   if(!state.response||state.response.seat===state.active){
     if(sunElf.canGem(state,state.active))direct('spendChargedGem','Spend Charged Gem');
     if(sunElf.canDawn(state,state.active))direct('spendSunDawn',`Use Dawn · +${state.players[state.active].sunDial} damage`,'','damage');
@@ -3688,8 +3736,8 @@ function matchEffects(state, responding, renderButton) {
       ? tokenChoiceLabel(state,{...choice,label},choice.from) : label,`data-choice="${index}"`);
   });
   const tacticalActions = tacticalButtons.filter((_,index)=>!['transfer','reroll'].includes(tactical[index].kind));
-  const transfers = tacticalButtons.filter((_,index)=>tactical[index].kind==='transfer');
-  if(transfers.length) tacticalActions.push(effectTargets('Spend 4 · transfer a status',transfers));
+  const transfers = tacticalButtons.map((control,index)=>tactical[index].kind==='transfer'?control:'');
+  tacticalActions.push(effectTargets('Spend 4 · transfer a status',tactical,transfers,choice=>choice.from));
   tacticalActions.push(pickDice('spendTactical','Spend 1 Tactical Advantage · reroll a die',tactical));
   if(!state.grimOverflow&&state.stage!=='nyraDamage')group('tactical','Tactical Advantage',tacticalActions,
     state.tacticalOverflow||state.tacticalRemoval?'decision':'other','tactical');
@@ -3711,9 +3759,9 @@ function matchEffects(state, responding, renderButton) {
   if(canMesmerize(state,responding))direct('mesmerize','Spend Mesmerize','','dice');
   const bloodPower = bloodPowerChoices(state,responding);
   const bloodActions = bloodPower.map(({cost,label},index)=>renderButton('bloodPower',`${cost} Blood Power · ${label}`,`data-choice="${index}"`));
-  const removal = bloodActions.filter((_,i)=>bloodPower[i].cost===2);
+  const removal = bloodActions.map((control,i)=>bloodPower[i].cost===2?control:'');
   const bloodChoices = bloodActions.filter((_,i)=>bloodPower[i].cost!==2);
-  if(removal.length) bloodChoices.push(effectTargets('Spend 2 · remove a status',removal));
+  bloodChoices.push(effectTargets('Spend 2 · remove a status',bloodPower,removal));
   group('blood-power','Blood Power',bloodChoices,'other','bloodPower');
   if(tokens.flight)direct('flight',tokens.flight==='attack'?'Flight · make the attack undefendable':'Flight · avoid incoming damage','','damage');
   diceAction('seedling','Spend Seedling · reroll a die',dieChoices(tokens.seedling),{byIndex:true});
@@ -4627,7 +4675,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.72'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.73'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

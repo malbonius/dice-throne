@@ -1573,6 +1573,55 @@ button.card-preview:hover:not(:disabled) {
   gap: 6px;
 }
 
+.hero-choice-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  align-items: start;
+  gap: 10px;
+}
+
+.hero-choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.hero-choice-group legend {
+  max-width: 100%;
+  padding-inline: 5px;
+  color: #e9a987;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.hero-choice-group[data-player="1"] legend {
+  color: #89cbc5;
+}
+
+.hero-choice-group button {
+  min-height: 44px;
+  text-align: start;
+}
+
+.hero-choice-group .status-removal-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.status-removal-preview .token-icon {
+  flex-basis: 18px;
+  width: 18px;
+  height: 18px;
+}
+
 .footwork-choices > button {
   display: flex;
   align-items: center;
@@ -1593,6 +1642,8 @@ button.card-preview:hover:not(:disabled) {
 }
 
 .card-choice-list + .controls,
-.card-recipient-list + .controls {
+.card-recipient-list + .controls,
+.hero-choice-groups + .controls,
+.hero-choice-groups + button {
   margin-top: 10px;
 }
