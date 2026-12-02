@@ -807,6 +807,7 @@ function cardChoicePanel(draft) {
   return `<section class="arena" aria-label="Card choices">
     <div class="phase"><span>${names[seat]}’s card</span></div>
     <h2 tabindex="-1" id="action-title">${title}</h2>
+    ${damageStrip()}
     ${cardRollReference({seat,id},title)}
     ${fields.length ? recipientPanel(seat,id,choices,fields,draft) : cardChoiceButtons(seat,choices,'confirm-card-choice')}
     <div class="controls">${button('cancel-card-choice','Cancel')}</div>
@@ -1019,6 +1020,7 @@ function diceEditorPanel(editor) {
   return `<section class="arena dice-editor" aria-label="Choose dice">
     <div class="phase"><span>${names[seat]} · ${picks.size} of ${limit} selected</span></div>
     <h2 tabindex="-1" id="action-title">${title}</h2>
+    ${damageStrip()}
     <p>${instruction}${cost?` ${cost}`:''}</p>
     ${(effect && tokenRollReference(tokenRollForAction(state,editor.options[0]?.action,seat),title)) ||
       cardRollReference(effect ? state.cardRoll : {seat,id},title) || defenceReference()+effectAbilityReference()}
@@ -1662,6 +1664,7 @@ function rollRequestPanel(request) {
   return `<section class="arena" aria-label="${readyToAdvance?'Roll result':'Pending roll'}">
     <div class="phase"><span>${phase}</span></div>
     <h2 tabindex="-1" id="action-title">${heading}</h2>
+    ${setup ? '' : damageStrip(request.next ?? state)}
     ${tied ? '<p>Tied initiative. Roll again to break the tie.</p>' : ''}
     ${setup ? '' : tokenRollReference(token,heading) || cardRollReference(card,heading) ||
       (request.rollType==='gambitHighStakes' ? highStakesReference(state.active,request.count) : '') ||
@@ -2229,16 +2232,69 @@ function attackResurrectWarnings() {
   return resurrectWarning(1-state.active,incomingDamage(state)) + resurrectWarning(state.active,returnDamageFor(state));
 }
 
+// Older saves may retain the resolved hit for post-attack choices, without a damageOpen flag.
+const outsideAttack = new Set([
+  'main', 'main1', 'income', 'incomePremonition', 'upkeep', 'upkeepAfterDamage', 'turnEnd', 'discard',
+  'offence', 'knockdown', 'postHit', 'paladinReward', 'undeadReady', 'spiderAfter', 'spiderCombo',
+  'santaExtraRoll', 'iceGlideOffer', 'iceGlideReady', 'finishRollAfterKeg'
+]);
+
+function damageStrip(view = state) {
+  if (!view || view.stage === 'finished') return '';
+  const rows = [[], []];
+  const add = (seat, amount, source, gross = amount, unpreventable = 0) => {
+    if (amount > 0) rows[seat].push({amount, source, gross, unpreventable});
+  };
+
+  let phase = view.evasionReturnStage ?? view.stage;
+  for (let event = view.sideDamage; event; event = event.parent) {
+    phase = event.resume ?? phase;
+    add(event.seat, sideIncoming(event), event.source, event.amount);
+  }
+  const hit = view.pending;
+  const legacyAttackOpen = !outsideAttack.has(phase) && view.pirateChoice?.after !== 'finishRoll' &&
+    view.iceTask?.resume !== 'iceAfter' && view.undeadResume !== 'rollEnd';
+  if (hit && (hit.damageOpen ?? legacyAttackOpen)) {
+    const committed = hit.grossDamage !== undefined || !view.cards &&
+      ['defence', 'defenceResponse', 'damage', 'locked'].includes(phase);
+    const gross = hit.grossDamage ?? (hit.damage + (committed ? 0 : (hit.chiBoost ?? 0) + (hit.collateral ?? 0)));
+    if (committed) {
+      const source = hit.ultimate ? 'Ultimate damage' : hit.pure ? 'Pure damage' : hit.undefendable ? 'Undefendable damage' :
+        hit.attack === false ? 'Ability damage' : 'Attack damage';
+      add(1 - view.active, incomingDamage(view), source, gross);
+      add(view.active, returnDamageFor(view), 'Return damage', returnDamageFor(view, true));
+    } else {
+      const preview = {...hit, grossDamage:gross};
+      updateDamage(preview);
+      add(1 - view.active, preview.damage, hit.nonAttack ? 'Pending ability damage' : 'Pending attack', gross);
+    }
+  }
+
+  const legacyUpkeep = ['upkeep','ravenNevermoreRoll','ravenDiscard','pirateKegRoll'].includes(phase) ||
+    [view.lokiBag?.resume, view.artRoll?.resume, view.growth?.resume, view.ravenActivation?.resume].includes('upkeep');
+  if (!view.upkeepSettled && (view.upkeepDamageOpen ?? legacyUpkeep)) {
+    for (const seat of [0, 1]) {
+      const unpreventable = upkeepUnpreventable(view, seat);
+      const gross = Object.values(upkeepDamageSources(view, seat)).reduce((sum, amount) => sum + amount, unpreventable);
+      add(seat, upkeepIncoming(view, seat) + unpreventable, 'Upkeep damage', gross, unpreventable);
+    }
+  }
+
+  if (!rows.some(entries => entries.length)) return '';
+  const receivers = rows.map((entries, seat) => entries.length ? `<div class="damage-receiver" data-player="${seat}">
+    <strong>${names[seat]}</strong>
+    ${entries.map(({amount, source, gross, unpreventable}) => `<div class="damage-amount">
+      <span><b>${amount}</b> incoming damage</span>
+      <small>${source}${gross > amount ? ` · ${gross} − ${gross - amount} reduced` : ''}${unpreventable ? ` · ${unpreventable} unpreventable` : ''}</small>
+    </div>`).join('')}
+  </div>` : '').join('');
+  return `<aside class="damage-strip" role="status" aria-label="Incoming damage">${receivers}</aside>`;
+}
+
 function arena(seat, responding, decisionSeat) {
   const allowed=legal(state), p=state.pending;
   const pendingAbility=p?.name ? abilityName(p.name) : '';
   const activeName=names[state.active], actingName=names[seat];
-  const upkeepTotals=()=>names.map((name,owner)=>{
-    const preventable=upkeepIncoming(state,owner), unpreventable=upkeepUnpreventable(state,owner);
-    return {name,owner,damage:preventable+unpreventable,unpreventable};
-  });
-  const upkeepDetail=()=>upkeepTotals().filter(({damage})=>damage>0).map(({name,damage,unpreventable})=>
-    `${name} has ${damage} incoming Upkeep damage${unpreventable?` (${unpreventable} unpreventable)`:''}.`).join(' ');
   const indomitableWill = p?.thorWill
     ? ` Indomitable Will! will leave ${names[1-state.active]} at 1 Health if the final damage is lethal.` : '';
   let heading, phase, detail='', content='', highStakes='', resurrectPending='', preparedToken;
@@ -2673,8 +2729,7 @@ function arena(seat, responding, decisionSeat) {
     heading=`${names[responding]} can respond`;
     const context=rollContext(state);
     detail=state.response.january==='dice'?'You can change this roll or pass.':
-      state.stage==='upkeep'&&state.response.january==='damage'?upkeepDetail():
-      pendingAbility?`${pendingAbility}${state.response.january==='damage'||phase==='Defensive Roll'?` · ${incomingDamage(state)} incoming damage`:''}.`:'Use a playable card or effect, or pass.';
+      pendingAbility||'Use a playable card or effect, or pass.';
     content=(state.response.january==='defence'&&state.stage==='defenceResponse'
       ?rerollTray({dice:state.defenceDice,seat:1-state.active},defenceRerolls())
       :context?rollDisplay(context):'')+
@@ -2717,7 +2772,7 @@ function arena(seat, responding, decisionSeat) {
     const duel=contest.kind==='duel';
     phase=duel?'Defensive Roll':'Ability roll';
     heading=duel?`${names[contest.seat]} defends`:pendingAbility;
-    if(duel)detail=`${pendingAbility} brings ${p.damage} incoming damage.`;
+    if(duel)detail=pendingAbility;
     content=rollDisplay(rollContext(state))+
       `<div class="controls">${allowed.rerollDuel&&januaryEffectAllowed(state,1-state.active,{type:'rerollDuel'})?button('rerollDuel','Reroll the defence die'):''}
       ${button('resolveGunContest','Resolve roll-off','class="primary"')}</div>`;
@@ -3037,8 +3092,8 @@ function arena(seat, responding, decisionSeat) {
       const holyPresence=january2027(state)?selectedJanuaryUpkeepEffect(state)?.key==='holyPresence':
         hero.holyPresence&&!state.holyPresenceChecked;
       if (allowed.resolveUpkeep && !holyPresence) {
-        detail=[detail,upkeepDetail()].filter(Boolean).join(' ');
-        resurrectPending=upkeepTotals().map(({owner,damage})=>{
+        resurrectPending=names.map((_,owner)=>{
+          const damage=upkeepIncoming(state,owner)+upkeepUnpreventable(state,owner);
           const heal=owner===state.active?(state.upkeepBagHeal??0)+(state.upkeepDonutHeal??0)+(state.upkeepOceanHeal??0):0;
           return resurrectWarning(owner,damage,bounded(state.players[owner].hp+heal,60));
         }).join('');
@@ -3152,7 +3207,7 @@ function arena(seat, responding, decisionSeat) {
     case 'sideDamage':
       phase=state.sideDamage.strangeSpell?'Spell damage':state.sideDamage.cosmicFlare?'Upkeep damage':state.sideDamage.endTurn?'End of turn':state.sideDamage.source==='Barbed Vine'?'End of Roll Phase':state.sideDamage.source==='Powder Keg'?'Powder Keg damage':'Main Phase damage';
       heading=state.sideDamage.source;
-      detail=`${actingName} has ${sideIncoming(state.sideDamage)} incoming damage.${state.sideDamage.cosmicFlare?' This applies with the other damage at the end of Upkeep.':''}`;
+      if(state.sideDamage.cosmicFlare)detail='This applies with the other damage at the end of Upkeep.';
       resurrectPending=resurrectWarning(state.sideDamage.seat,sideIncoming(state.sideDamage));
       content=button('resolveSideDamage',state.sideDamage.cosmicFlare?'Confirm Cosmic Flare damage':'Resolve damage','class="primary"'); break;
     case 'paladinReward':
@@ -3226,13 +3281,13 @@ function arena(seat, responding, decisionSeat) {
     case 'locked':
       phase=p.ultimate ? 'Ultimate damage' : 'Stunned defender';
       heading=`${activeName} resolves ${pendingAbility}`;
-      detail=`${p.damage?`${p.damage} incoming damage. `:''}${names[1-state.active]} cannot respond.${vineDamage(state)?` Barbed Vine deals up to ${vineDamage(state)} to ${activeName}.`:''}`;
+      detail=`${names[1-state.active]} cannot respond.`;
       resurrectPending=attackResurrectWarnings();
       content=(allowed.reopenPrey?button('reopenPrey','Use Prey'):'')+button('settle',footworkPending?'Apply Footwork bonus':p.damage?'Resolve damage':'Resolve ability','class="primary"'); break;
     case 'defenceResponse':
     case 'defence':
       phase='Defensive Roll'; heading=`${actingName} defends`;
-      detail=`${pendingAbility} brings ${p.damage} incoming damage.${indomitableWill}`;
+      detail=indomitableWill ? `${pendingAbility}.${indomitableWill}` : pendingAbility;
       resurrectPending=attackResurrectWarnings();
       if(state.stage==='defenceResponse'){
         content=rerollTray({dice:state.defenceDice,seat},defenceRerolls());
@@ -3257,7 +3312,7 @@ function arena(seat, responding, decisionSeat) {
       } break;
     case 'defenceException':
       phase='Defensive Roll'; heading=`${actingName} may activate a defence`;
-      detail=`${pendingAbility} · ${incomingDamage(state)} undefendable damage.`;
+      detail=pendingAbility;
       content=button('skipDefence','Skip defence','class="primary"');
       break;
     case 'nyraDamage': {
@@ -3273,8 +3328,7 @@ function arena(seat, responding, decisionSeat) {
     }
     case 'damage':
       phase='Damage response'; heading=`${actingName} responds`;
-      detail=`${pendingAbility ? `${pendingAbility} · ` : ''}${incomingDamage(state)} incoming damage${shadowAvoids(state)&&p.damage?' after Shadows':p.pure?' (pure)':p.undefendable?' (undefendable)':''}${returnDamageFor(state) ? ` · ${returnDamageFor(state)} return damage` : ''}.${p.recoil && incomingDamage(state) ? ` Barbarian takes ${p.recoil} recoil damage if this attack hits.` : ''}`;
-      detail+=indomitableWill;
+      detail=[pendingAbility ? `${pendingAbility}.` : '', shadowAvoids(state)&&p.damage ? `${names[1-state.active]} avoids the attack with Shadows.` : ''].filter(Boolean).join(' ')+indomitableWill;
       resurrectPending=attackResurrectWarnings();
       content=(state.defenceDice.length ? tray(state.defenceDice,seat,false):'')
         +`<div class="controls">${allowed.reopenPrey?button('reopenPrey','Use Prey'):''}${button('settle',footworkPending?'Apply Footwork bonus':nyraIncoming(state)?'Assign damage':'Resolve damage','class="primary"')}</div>`; break;
@@ -3461,6 +3515,7 @@ function arena(seat, responding, decisionSeat) {
       ${decisionSeat!==state.active?`<span>${activeName}’s turn</span>`:''}
     </div>`:''}
     <h2 tabindex="-1" id="action-title">${heading}</h2>
+    ${damageStrip()}
     ${detail&&!testRoll?.token?`<p>${detail}</p>`:''}
     ${state.stage==='upkeep'&&state.upkeepDonutHeal!==undefined ? `<p role="status">${state.upkeepDonutHeal
       ? `Donut · ${state.upkeepDonutHeal} healing queued for the end of Upkeep.` : 'Donut · no healing from the roll.'}</p>` : ''}
@@ -3993,12 +4048,12 @@ function renderHand() {
     const {id, pile} = testCard;
     const choices = pileCardChoices(seat, pile, id);
     handTitle.textContent = seatCard(state, seat, id).name;
-    handContent.innerHTML = `<p>${names[seat]} · ${pile === 'deck' ? 'Draw pile' : 'Discard pile'}</p>
+    handContent.innerHTML = `${damageStrip()}<p>${names[seat]} · ${pile === 'deck' ? 'Draw pile' : 'Discard pile'}</p>
       ${choices.length ? button('playCard','Play card',`class="primary" data-index="${id}"`) : '<p>Unavailable in this window.</p>'}`;
     return;
   }
   handTitle.textContent=`${names[seat]}’s hand · ${state.players[seat].hand.length}`;
-  handContent.innerHTML=handPanel();
+  handContent.innerHTML=damageStrip()+handPanel();
 }
 
 const deckSections = {
@@ -4711,7 +4766,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.74'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.75'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

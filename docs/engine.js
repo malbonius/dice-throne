@@ -1045,6 +1045,7 @@ function createMatch(roll, options) {
     if(options.rules==='jan2027')state.rules=options.rules;
     state.promo=!!options.promo;
     state.stage=needsTurnStartUpkeep(state, true)?'upkeep':'main1';
+    if(state.stage==='upkeep')state.upkeepDamageOpen=true;
     state.income={skipped:'first-turn'};
     state.players.forEach((p,i)=>{
       if(january2027(state))p.noDeckReshuffle=true;
@@ -2026,8 +2027,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     else startOffensiveRoll(state, roll);
   }
   function finishRollBody(attack, skipCursed) {
-    if(psylocke.pauseEnd(state))return;
     const hit=state.pending;
+    if(hit)hit.damageOpen=false;
+    if(psylocke.pauseEnd(state))return;
     if(!skipCursed)checkCursed(attack);
     if(state.powderExplosions?.length){
       state.kegRollEnd={attack:!!attack};
@@ -3537,7 +3539,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const matching=matchingNumbers(dice);
       const usesPrayer=ability.straight?
         hasStraight(dice,ability.straight,[7-ability.straight]):!!ability.symbols?.Prayer;
-      state.pending = {name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, heal:ability.heal?.(counts) ?? 0,
+      state.pending = {name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, damageOpen:true, heal:ability.heal?.(counts) ?? 0,
         evasive:Number(ability.evasive??0), blind:!!ability.blind, entangle:!!ability.entangle||matching>=ability.matchEntangle,
         cleanse:matching>=ability.cleanseMatch, grantEvasive:ability.grantEvasive, concussion:ability.concussion,
         paladinGain:ability.paladinGain,paladinAfter:ability.paladinAfter,paladinAfterChoice:ability.paladinAfterChoice,
@@ -4047,6 +4049,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(p.draw&&state.cards)drawCards(attacker,p.draw,random);
       }
       const attackerSaved=takeDamage(attacker,returnDamage);
+      p.damageOpen=false;
       if(p.webAfter||p.spiderInvisiblePunch||attacker.combo)p.spiderSettled=true;
       if(p.dawnUsed)sunElf.setDial(attacker,attacker.sunDial-4);
       add(`${names[1-state.active]} takes ${defenderDamage} damage${returnDamage ? ` and ${names[state.active]} takes ${returnDamage}` : ''}.`);

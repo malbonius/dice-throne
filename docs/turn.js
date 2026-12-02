@@ -315,6 +315,7 @@ function advanceTurn(state, roll, random) {
   delete state.upkeepMasteryChecked;
   resetUpkeepDamage(state);
   delete state.upkeepSettled;
+  delete state.upkeepDamageOpen;
   delete state.upkeepWoundChecks;
   delete state.upkeepPhoenixCheck;
   delete state.upkeepBagHeal;
@@ -329,6 +330,7 @@ function advanceTurn(state, roll, random) {
   if (needsTurnStartUpkeep(state)) {
     state.pending = null;
     state.stage = 'upkeep';
+    state.upkeepDamageOpen = true;
   } else resolveIncome(state, roll, random);
 }
 
@@ -362,6 +364,7 @@ function finishUpkeep(state, roll, random) {
     if (saved) add(`${names[seat]} survives through Blessing of Divinity.`);
   }
   resetUpkeepDamage(state);
+  delete state.upkeepDamageOpen;
   if (finishMatchIfDefeated(state)) return;
   state.upkeepSettled = true;
   continueUpkeepAfterDamage(state, roll, random);

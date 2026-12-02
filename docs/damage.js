@@ -55,12 +55,15 @@ function retributionDamage(hit, shadowAvoided) {
   return attackFullyAvoided(hit) || shadowAvoided ? 0 : roundedHalfDamage(damageSubtotal(hit));
 }
 
-function returnIncoming(hit) {
-  const amount = hit.returnDamage + (hit.necroReturn ?? 0) + (hit.disengageDamage ?? 0) +
+function grossReturnDamage(hit) {
+  return (hit.returnDamage ?? 0) + (hit.necroReturn ?? 0) + (hit.disengageDamage ?? 0) +
     (hit.backStrikeDamage ?? 0) + (hit.artSelfDamage ?? 0) + (hit.vineDamage ?? 0) +
     (hit.absolutionReturn ?? 0) + (hit.retribution ? retributionDamage(hit, hit.shadowAvoided) : 0) +
     (hit.damage > 0 ? hit.recoil ?? 0 : 0);
-  return damageAfterPrevention(amount, {
+}
+
+function returnIncoming(hit) {
+  return damageAfterPrevention(grossReturnDamage(hit), {
     flat: hit.returnPrevention ?? 0,
     halves: hit.returnProtect,
     avoided: hit.returnEvaded || hit.returnInvulnerable
@@ -71,13 +74,14 @@ function vineDamage(state) {
   return state.players[state.active].barbed ? state.vineAttempts ?? 0 : 0;
 }
 
-function returnDamageFor(state) {
-  return returnIncoming({
+function returnDamageFor(state, beforePrevention = false) {
+  const hit = {
     ...state.pending,
     damage: incomingDamage(state),
     shadowAvoided: shadowAvoids(state),
     vineDamage: vineDamage(state)
-  });
+  };
+  return beforePrevention ? grossReturnDamage(hit) : returnIncoming(hit);
 }
 
 function upkeepDamage(player, seat) {
