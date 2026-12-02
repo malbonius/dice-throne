@@ -43,6 +43,44 @@ function announce(state, ability, faces) {
   return state;
 }
 
+test('Quick Draw grants Reload from an empty stack in both rules profiles and seats', () => {
+  for (const rules of ['jan2027','classic']) for (const seat of [0,1]) {
+    const heroes=seat===0?[12,0]:[0,12];
+    let state=begin(heroes,rules,seat);
+    assert.equal(state.stage,'upkeep');
+    assert.equal(state.players[seat].reload??0,0);
+    state=step(plain(state),'resolveUpkeep');
+    assert.equal(state.players[seat].reload,1);
+    assert.equal(state.players[1-seat].reload??0,0);
+
+    state.stage='discard';
+    state=step(state,'next');
+    if(state.stage==='upkeep')state=step(state,'resolveUpkeep');
+    state.stage='discard';
+    state=step(state,'next');
+    assert.equal(state.active,seat);
+    assert.equal(state.stage,'upkeep');
+    state=step(state,'resolveUpkeep');
+    assert.equal(state.players[seat].reload,2);
+    const capped=begin(heroes,rules,seat);
+    capped.players[seat].reload=2;
+    assert.equal(step(capped,'resolveUpkeep').players[seat].reload,2);
+  }
+});
+
+test('January Quick Draw can resolve alongside another Upkeep effect without granting Reload twice', () => {
+  let state=begin([0,12],'jan2027',1);
+  state.players[1].burn=true;
+  assert.equal(legal(state).chooseUpkeepEffect,true);
+  state=step(state,'chooseUpkeepEffect',{status:'quickDraw'});
+  assert.equal(state.players[1].reload,1);
+  assert.equal(state.players[1].hp,50);
+  state=step(plain(state),'resolveUpkeep');
+  assert.equal(state.players[1].reload,1);
+  assert.equal(state.players[1].hp,48);
+  assert.equal(state.stage,'main1');
+});
+
 test('ordinary hero draws stop at the empty deck and classic matches still recycle their discard', () => {
   for (const [rules, expected] of [['jan2027', [18]], ['classic', [18, 12, 13]]]) {
     let state = begin([0, 0], rules);

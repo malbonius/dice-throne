@@ -708,6 +708,7 @@ function checkMatchInterface() {
         cleansitude: 'cleansitude.webp',
         toxification: 'toxification.webp',
         deadpoolShoot: ['shoot-active.webp', 'shoot-inactive.webp'],
+        deadpoolRps: ['rock.webp','paper.webp','scissors.webp'],
         donut: 'donut.webp',
         guardBreak: 'guard-break.webp',
         honor: 'honor.webp',
@@ -775,7 +776,7 @@ function checkMatchInterface() {
   const assertEffectControl = (hero, action, attribute = '') => {
     const hasControl = markup => (markup.match(/<button[^>]*>/g) ?? []).some(button =>
       button.includes(`data-action="${action}"`) && button.includes(attribute));
-    const panels = [...match.innerHTML.matchAll(/<details class="match-effects"[^>]*>\s*<summary><span>([^<]+)<\/span>[\s\S]*?<\/summary>([\s\S]*?)<\/div><\/details>(?=\n    )/g)];
+    const panels = [...match.innerHTML.matchAll(/<details class="match-effects"[^>]*>\s*<summary><span>([^<]+)<\/span>[\s\S]*?<\/summary>([\s\S]*?)<\/div><\/details>(?=<details class="match-effects"|<\/div>\n    |\n    )/g)];
     const containingControl = panels.filter(([, , markup]) => hasControl(markup)).map(([, heading]) => heading);
     assert.deepEqual(containingControl, [`Available effects · ${hero}`], action);
     const decisionMarkup = match.innerHTML.split('<div class="decision-actions">')[1].split('<details class="action-log"')[0];
@@ -2991,6 +2992,7 @@ function checkMatchInterface() {
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   assertEffectControl('Barbarian', 'evadeReturn');
   assertEffectControl('Moon Elf', 'evade');
+  assert.match(arenaMarkup(), /<div class="player-pair"><details class="match-effects"[^>]*data-effect-owner="0"[^]*<details class="match-effects"[^>]*data-effect-owner="1"/);
   match.click('evadeReturn');
   match.click('roll-request');
   assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"/);
@@ -3153,6 +3155,30 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /data-action="resolveGunContest"/);
   assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"/);
 
+  const secondShowdown = start(engine, [0,12], 1);
+  secondShowdown.players.forEach(player=>{player.hand=[];});
+  secondShowdown.stage='targeting';
+  secondShowdown.pending=plain(showdown.pending);
+  context.testMatch=secondShowdown;
+  vm.runInContext('state = testMatch; names = heroNames(state); testToggle.checked = true; render();',context);
+  assert.match(arenaMarkup(), /<strong>Barbarian<\/strong><div class="dice"><button[^>]*data-index="1"[^]*<strong>Gunslinger<\/strong><div class="dice"><button[^>]*data-index="0"/);
+  vm.runInContext('testToggle.checked = false; const secondShowdownFaces=[.8,.1]; Math.random = () => secondShowdownFaces.shift() ?? .37; render();',context);
+  assert.match(arenaMarkup(), /<strong>Barbarian<\/strong>.*class="die empty".*<strong>Gunslinger<\/strong>.*class="die empty"/);
+  match.click('resolveTarget');
+  assert.deepEqual(savedMatch().gunContest.dice,[5,1]);
+  assert.equal(savedMatch().gunContest.seat,1);
+  assert.match(arenaMarkup(), /<strong>Barbarian<\/strong>.*alt="1 [^"]+".*<strong>Gunslinger<\/strong>.*alt="5 [^"]+"/);
+  const editableOpposed = vm.runInContext("selectableRoll(rollContext(state),(index,seat)=>seat+':'+index)",context);
+  assert.match(editableOpposed, /<strong>Barbarian<\/strong><div class="dice">0:1<\/div>.*<strong>Gunslinger<\/strong><div class="dice">1:0<\/div>/);
+
+  const secondRps = start(engine,[0,44],1);
+  secondRps.stage='deadpoolRps';
+  secondRps.pending={name:'Finger Guns',attack:true,damage:5,returnDamage:0};
+  secondRps.deadpoolRps={seat:1,attacking:true,resume:'damage',step:'reveal',picks:['Paper','Rock'],winner:1};
+  context.testMatch=secondRps;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  assert.match(arenaMarkup(), /<div class="player-pair"><figure class="rps-result"><figcaption>Barbarian · Rock<\/figcaption>[^]*<figcaption>Deadpool · Paper<\/figcaption>/);
+
   const reload = start(engine,[12,0]);
   reload.stage = 'damage';
   reload.pending = {name:'Pistol Whip',attack:true,damage:5,grossDamage:5,returnDamage:0};
@@ -3206,6 +3232,18 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /Resolve roll-off/);
   assert.deepEqual(savedMatch().gunContest.dice, [5,1]);
   assert.equal(savedMatch().gunContest.seat, 1);
+
+  context.testMatch=plain(duel);
+  vm.runInContext('state = testMatch; names = heroNames(state); testToggle.checked = true; render();',context);
+  assert.match(arenaMarkup(), /<strong>Barbarian<\/strong><div class="dice"><button[^>]*data-index="1"[^]*<strong>Gunslinger<\/strong><div class="dice"><button[^>]*data-index="0"/);
+  match.click('test-die-slot',1);
+  match.click('test-die-face',2);
+  match.click('test-die-slot',0);
+  match.click('test-die-face',6);
+  match.click('defend');
+  assert.deepEqual(savedMatch().gunContest.dice,[6,2]);
+  assert.match(arenaMarkup(), /<strong>Barbarian<\/strong>.*alt="2 [^"]+".*<strong>Gunslinger<\/strong>.*alt="6 [^"]+"/);
+  vm.runInContext('testToggle.checked = false;',context);
 
   const honourAttack = start(engine, [13, 0]);
   honourAttack.players.forEach(player => { player.hand = []; });
