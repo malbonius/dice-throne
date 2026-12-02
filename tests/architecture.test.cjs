@@ -1282,6 +1282,8 @@ function checkMatchInterface() {
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   assert.equal((match.innerHTML.match(/data-effect-row="tactical"/g) ?? []).length,1);
   assert.match(match.innerHTML, /<summary>Spend 4 · transfer a status<\/summary>/);
+  assert.match(match.innerHTML, /<legend>Tactician<\/legend>[^]*Transfer Poison from Tactician to Barbarian/);
+  assert.match(match.innerHTML, /<legend>Barbarian<\/legend>[^]*Transfer Burn from Barbarian to Tactician/);
   const transferPoison = engine.tacticalChoices(transferWindow,0).findIndex(choice=>choice.kind==='transfer' && choice.status==='poison');
   assert.ok(transferPoison>=0);
   match.click('spendTactical',undefined,`data-choice="${transferPoison}"`);
@@ -2463,6 +2465,48 @@ function checkMatchInterface() {
   assert.equal(savedMatch().players[0].flight,2);
   assert.equal(savedMatch().players[1].cleanse,1);
 
+  const statusChoiceGroups = () => [...arenaMarkup().matchAll(/<fieldset class="hero-choice-group" data-player="([01])">\s*<legend>([^<]+)<\/legend>([\s\S]*?)<\/fieldset>/g)];
+  uiScenario = showUiScenario([0,0],'main1');
+  Object.assign(uiScenario.players[0],{hand:[2],cp:5});
+  uiScenario.players[1].evasive = 2;
+  redrawUiScenario();
+  match.click('open-hand',0);
+  hand.click('select-card',2);
+  hand.click('playCard',2);
+  let groups = statusChoiceGroups();
+  assert.deepEqual(groups.map(([,seat,name])=>[seat,name]),[['0','Barbarian (P1)'],['1','Barbarian (P2)']]);
+  assert.match(groups[0][3],/No status effects[\s\S]*Remove all status effects from Barbarian \(P1\)/);
+  assert.match(groups[1][3],/evasive\.webp[\s\S]*Evasive ×2[\s\S]*Remove all status effects from Barbarian \(P2\)/);
+  match.click('confirm-card-choice',undefined,'data-choice="0"');
+  assert.equal(savedMatch().players[1].evasive,2);
+  assert.equal(savedMatch().players[0].discard.at(-1),2);
+
+  uiScenario = showUiScenario([0,1],'main1');
+  Object.assign(uiScenario.players[0],{hand:[4],cp:5,poison:1});
+  uiScenario.players[1].poison = 2;
+  redrawUiScenario();
+  match.click('open-hand',0);
+  hand.click('select-card',4);
+  hand.click('playCard',4);
+  groups = statusChoiceGroups();
+  assert.deepEqual(groups.map(([,seat,name])=>[seat,name]),[['0','Barbarian'],['1','Moon Elf']]);
+  assert.match(groups[0][3],/aria-label="Barbarian · Poison"/);
+  assert.match(groups[1][3],/aria-label="Moon Elf · Poison"/);
+  match.click('confirm-card-choice',undefined,'data-choice="1"');
+  assert.equal(savedMatch().players[0].poison,1);
+  assert.equal(savedMatch().players[1].poison,1);
+
+  uiScenario = showUiScenario([0,1],'main1',{mainChoice:{seat:0,id:1}});
+  uiScenario.players[0].evasive = 1;
+  uiScenario.players[1].poison = 1;
+  redrawUiScenario();
+  groups = statusChoiceGroups();
+  assert.match(groups[0][3],/Evasive → Moon Elf/);
+  assert.match(groups[1][3],/Poison → Barbarian/);
+  match.click('resolveMainChoice',undefined,'data-choice="1"');
+  assert.equal(savedMatch().players[0].poison,1);
+  assert.equal(savedMatch().players[1].poison,0);
+
   const protectCard = start(engine,[14,0]);
   protectCard.stage = 'main1';
   Object.assign(protectCard.players[0],{hand:[28],cp:5});
@@ -2615,8 +2659,10 @@ function checkMatchInterface() {
   assert.doesNotMatch(hand.innerHTML, /name="card-choice"|id="card-choice"/);
   hand.click('playCard',7);
   assert.match(match.innerHTML, /Printed Buh, Bye! effects/);
-  assert.match(match.innerHTML, /src="burn.webp"[^>]*><span>Moon Elf · Burn/);
-  assert.match(match.innerHTML, /src="evasive.webp"[^>]*><span>Moon Elf · Evasive/);
+  const [moonElfChoices] = statusChoiceGroups();
+  assert.equal(moonElfChoices[2],'Moon Elf');
+  assert.match(moonElfChoices[3], /src="burn.webp"[^>]*><span>Burn/);
+  assert.match(moonElfChoices[3], /src="evasive.webp"[^>]*><span>Evasive/);
   const burnChoice = engine.cardChoices(tokenMatch,0,7).findIndex(choice=>choice.status==='burn');
   match.click('cancel-card-choice');
   assert.equal(element('hand-dialog').open,true);
