@@ -36,6 +36,12 @@ const januaryUpkeepStarts=new Set([
   'collectSynth','clearNanites','checkWound','checkRegenerate'
 ]);
 
+function quickDrawPending(state) {
+  const player=state.players[state.active];
+  return heroId(state,state.active)===gunslinger.id && !state.quickDrawChecked &&
+    (player.reload??0)<statusCap(player,'reload');
+}
+
 function januaryUpkeepEffects(state) {
   const seat=state.active, player=state.players[seat], hero=heroId(state,seat);
   const artificerUpkeep=state.artUpkeep?.turn===state.turn?state.artUpkeep:{};
@@ -68,7 +74,7 @@ function januaryUpkeepEffects(state) {
     'fertilize','Fertilize',{resolveUpkeep:true});
   offer(player.sunDial!==undefined&&!player.sunDawn&&!state.sunUpkeep,'sunDial','Sun Dial');
   offer(player.moonShard===3&&!player.werewolf,'twilight','Twilight');
-  offer(hero===gunslinger.id&&!state.quickDrawChecked&&player.reload<statusCap(player,'reload'),'quickDraw','Quick Draw');
+  offer(quickDrawPending(state),'quickDraw','Quick Draw');
   offer(player.nyra?.downed&&!state.upkeepNyraChecked,'nyra','Nyra');
   offer(player.fireMastery&&!state.upkeepMasteryChecked,'fireMastery','Fire Mastery');
   for (const [source, amount] of Object.entries(ongoingUpkeepDamage(state))) {

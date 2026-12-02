@@ -3255,12 +3255,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         attacker.werewolf=true;
         add('Twilight transforms Pale Lady into Werewolf.');
       }
-      if(heroId(state,state.active)===gunslinger.id&&!state.quickDrawChecked){
-        state.quickDrawChecked=true;
-        const before=attacker.reload??0;
-        grantStatus(attacker,'reload');
-        if(attacker.reload>before)add(`${names[state.active]} gains Reload from Quick Draw.`);
-      }
+      if(quickDrawPending(state))applyUpkeepMaintenance(state,'quickDraw');
       if(attacker.bleed&&!state.bleedChecked&&resolveUpkeepTrigger('bleed'))break;
       if(attacker.holyPresence&&!state.holyPresenceChecked&&resolveUpkeepTrigger('holyPresence'))break;
       if(attacker.powderKeg&&!state.pirateKegChecked&&resolveUpkeepTrigger('powderKeg'))break;

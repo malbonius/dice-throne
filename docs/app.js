@@ -362,6 +362,15 @@ function tokenChoiceLabel(view, choice, seat) {
   return image?`<span class="token-choice">${image}<span>${choice.label}</span></span>`:choice.label;
 }
 
+function playerPair(controls) {
+  const visible = controls.filter(Boolean);
+  return visible.length===2 ? `<div class="player-pair">${visible.join('')}</div>` : visible.join('');
+}
+
+function playerTargets(action, label = name=>name) {
+  return playerPair(names.map((name,target)=>button(action,label(name,target),`data-target="${target}"`)));
+}
+
 function heroChoiceGroups(choices, renderChoice, ownerOf = choice=>choice.target) {
   const groups = names.map(()=>[]);
   choices.forEach((choice,index)=>{
@@ -747,15 +756,16 @@ function recipientPanel(seat,id,choices,fields,task) {
     const compatible = choices.filter(choice => fields.every(field=>field.key===key ||
       picks[field.key]===undefined || picks[field.key]===choice[field.key]));
     const values = [...new Set(compatible.map(choice=>choice[key]))];
+    if (key!=='discard') values.sort((a,b)=>a-b);
     const buttons = values.map(value => {
       const label = key==='discard' ? seatCard(state,seat,value).name : names[value];
       if (simple) return button(action,label,`data-choice="${choices.findIndex(choice=>choice[key]===value)}"`);
       const pick = button('pick-card-recipient',label,
         `data-field="${key}" data-index="${value}" aria-pressed="${picks[key]===value}"`);
       return key==='discard' ? previewableOption(state,seat,value,pick) : pick;
-    }).join('');
+    });
     return `<fieldset class="card-recipient-row"><legend>${caption}</legend>
-      <div class="${key==='discard'?'card-choice-list':'controls'}">${buttons}</div></fieldset>`;
+      ${key==='discard'?`<div class="card-choice-list">${buttons.join('')}</div>`:playerPair(buttons)}</fieldset>`;
   }).join('');
   const choice = choices.findIndex(choice=>fields.every(({key})=>picks[key]===choice[key]));
   return `<div class="card-recipient-list">${fixed}${rows}${simple?'':button(action,'Confirm choices',
@@ -780,10 +790,14 @@ function cardChoiceButtons(seat,choices,action) {
   if (choices.length && choices.every(choice=>Number.isInteger(choice.target)&&choice.status)) {
     return heroChoiceGroups(choices,(choice,index)=>statusChoiceButton(action,choice,index));
   }
-  return `<div class="card-choice-list">${choices.map((choice,index)=>{
+  const renderChoice = (choice,index)=>{
     const select = button(action,tokenChoiceLabel(state,choice,seat),`data-choice="${index}"`);
     return Number.isInteger(choice.card) ? previewableOption(state,seat,choice.card,select) : select;
-  }).join('')}</div>`;
+  };
+  if (new Set(choices.map(choice=>choice.target)).size===2 && choices.every(choice=>[0,1].includes(choice.target))) {
+    return heroChoiceGroups(choices,renderChoice);
+  }
+  return `<div class="card-choice-list">${choices.map(renderChoice).join('')}</div>`;
 }
 
 function cardChoicePanel(draft) {
@@ -854,14 +868,10 @@ function incomeSummary(income) {
   }
   return `<div class="income-note" role="status"><strong>Income Phase</strong> · ${message}</div>`;
 }
-function orderedDice(dice, owners, first) {
-  return dice.map((value, index) => ({value, owner: owners[index], index}))
-    .sort((left, right) => Number(right.owner === first) - Number(left.owner === first));
-}
-
-function opposedTray(dice, owners, first, playerNames, renderDie) {
-  return `<div class="opposed-dice" role="group" aria-label="${dice[0] ? 'Opposed dice' : 'Unrolled dice'}">${orderedDice(dice, owners, first)
-    .map(({value, owner, index}) => `<div><strong>${playerNames[owner]}</strong>${renderDie(value, owner, index)}</div>`).join('')}</div>`;
+function opposedTray(dice, owners, playerNames, renderDie) {
+  return `<div class="opposed-dice" role="group" aria-label="${dice.some(Boolean) ? 'Opposed dice' : 'Unrolled dice'}">${playerNames.map((name,seat)=>
+    `<div data-player="${seat}"><strong>${name}</strong>${dice.map((value,index)=>
+      owners[index]===seat ? renderDie(value,seat,index) : '').join('')}</div>`).join('')}</div>`;
 }
 
 function rerolledIndices(context, view) {
@@ -869,10 +879,10 @@ function rerolledIndices(context, view) {
     (context.scalar && view.uiScalarReroll === view.stage ? [0] : []);
 }
 
-function rollDisplay(context, view = state, first = view.active) {
+function rollDisplay(context, view = state) {
   const rerolled = rerolledIndices(context,view);
   if (!context.owners) return tray(context.dice, context.seat, false, context.held, view, rerolled);
-  return opposedTray(context.dice, context.owners, first, names, (value, owner, index) =>
+  return opposedTray(context.dice, context.owners, names, (value, owner, index) =>
     tray([value], owner, false, [], view, rerolled.includes(index) ? [0] : []));
 }
 
@@ -907,7 +917,7 @@ function selectableRoll(context, renderDie) {
   if (!context.owners) {
     return `<div class="dice" role="group" aria-label="${names[context.seat]} dice">${context.dice.map((_,i)=>renderDie(i,context.seat)).join('')}</div>`;
   }
-  return opposedTray(context.dice,context.owners,state.active,names,(_,owner,index)=>
+  return opposedTray(context.dice,context.owners,names,(_,owner,index)=>
     `<div class="dice">${renderDie(index,owner)}</div>`);
 }
 
@@ -1083,8 +1093,8 @@ function handleDiceEditor(type, index, alternate) {
 
 const blankDie = '<span class="die empty" aria-hidden="true">·</span>';
 
-function blankRoll(count, owners, playerNames = names, first = state?.active) {
-  if (owners) return opposedTray(Array(count).fill(null), owners, first, playerNames,
+function blankRoll(count, owners, playerNames = names) {
+  if (owners) return opposedTray(Array(count).fill(null), owners, playerNames,
     () => `<div class="dice">${blankDie}</div>`);
   return `<div class="dice" role="group" aria-label="Unrolled dice">${blankDie.repeat(count)}</div>`;
 }
@@ -1092,9 +1102,9 @@ function blankRoll(count, owners, playerNames = names, first = state?.active) {
 function initiativeTray(request, playerNames) {
   if (!request.initiative) {
     return testToggle.checked ? testDraftTray('initiative', {count: 2, owners: request.owners, setup: request.setup})
-      : blankRoll(2, request.owners, playerNames, 0);
+      : blankRoll(2, request.owners, playerNames);
   }
-  return opposedTray(request.initiative, request.owners, 0, playerNames, (value, seat) =>
+  return opposedTray(request.initiative, request.owners, playerNames, (value, seat) =>
     `<div class="dice"><span class="die${request.tieBreak?' rerolled':''}"><img src="${art.dice[request.setup.heroes[seat]][value - 1]}"
       alt="${playerNames[seat]} ${request.tieBreak?'rerolled':'rolled'} ${value}">${request.tieBreak?rerollBadge:''}</span></div>`);
 }
@@ -1626,7 +1636,7 @@ function rollResultTray(request) {
   return request.reveal.map(batch => {
     const view = request.next;
     const context = batch.primary ? {...batch, dice: view.dice, held: view.held} : batch;
-    return rollDisplay(context, view, state.active);
+    return rollDisplay(context, view);
   }).join('');
 }
 
@@ -2028,8 +2038,8 @@ function testDiceTray(selection) {
   const playerNames = selection.setup ? selection.setup.heroes.map((id,seat) =>
     selection.setup.heroes[0] === selection.setup.heroes[1] ? `${HEROES[id].name} (P${seat+1})` : HEROES[id].name) : names;
   const dice = selection.owners
-    ? opposedTray(slots.map(i => selection.picks[i]), selection.owners, selection.setup ? 0 : state.active,
-      playerNames, (_,owner,i) => `<div class="dice">${renderSlot(i)}</div>`)
+    ? opposedTray(slots.map(i => selection.picks[i]), selection.owners, playerNames,
+      (_,owner,i) => `<div class="dice">${renderSlot(i)}</div>`)
     : `<div class="dice" role="group" aria-label="Test dice">${ordinary.map(renderSlot).join('')}</div>`;
   const manifest = selection.manifestIndex === undefined ? '' : `<div class="manifest-roll">
     ${renderSlot(selection.manifestIndex)}<span>Manifest die</span></div>`;
@@ -2266,15 +2276,25 @@ function arena(seat, responding, decisionSeat) {
           `class="card-preview" data-index="${i}" aria-label="View ${hand}" aria-haspopup="dialog"`)
       )).join('')+(r.step==='second'?button('deadpoolRpsRandom','Draw a random opponent RPS card'):'');
     }
-    if(r.step==='reveal'){heading=r.winner===null?'Tie · play again':`${names[r.winner]} wins the round`;content=r.picks.map((hand,i)=>`<figure><figcaption>${names[i===0?r.seat:1-r.seat]} · ${hand}</figcaption><img src="${art.deadpoolRps[deadpool.hands.indexOf(hand)]}" alt="${hand}" style="max-width:130px;width:100%"></figure>`).join('')+button('deadpoolRpsReveal',r.winner===null?'Play the tied round again':'Continue RPS result','class="primary"');}
+    if(r.step==='reveal'){
+      heading=r.winner===null?'Tie · play again':`${names[r.winner]} wins the round`;
+      content=playerPair(names.map((name,seat)=>{
+        const hand=r.picks[Number(seat!==r.seat)];
+        return `<figure class="rps-result"><figcaption>${name} · ${hand}</figcaption><img src="${art.deadpoolRps[deadpool.hands.indexOf(hand)]}" alt="${hand}"></figure>`;
+      }))+button('deadpoolRpsReveal',r.winner===null?'Play the tied round again':'Continue RPS result','class="primary"');
+    }
     if(r.step==='shoot'){heading=`${names[responding]} may use Shoot`;detail='Flip the active Shoot card to win this round, or accept the result. Once Shoot is used, the other player cannot use a second Shoot.';content=button('deadpoolShoot','Use Shoot · flip to Inactive','data-status="yes"')+button('deadpoolShoot','Keep Shoot Active · accept the result','data-status="no"');}
   } else if(state.deadpoolTask&&state.stage==='deadpoolChoices'){
     const t=state.deadpoolTask,h=t.queue[0];phase='Deadpool';heading=names[t.seat];
-    if(h.kind==='donuts'){heading=`Give Donut · ${h.left} remaining`;detail='Choose any player for each token. The whole batch is allocated before tokens are gained; excess is lost at each player’s limit of 2.';content=names.map((name,target)=>button('deadpoolDonutTarget',`${name} · ${(state.players[target].donut??0)+h.allocation[target]}/2`,`data-target="${target}"`)).join('');}
+    if(h.kind==='donuts'){heading=`Give Donut · ${h.left} remaining`;detail='Choose any player for each token. The whole batch is allocated before tokens are gained; excess is lost at each player’s limit of 2.';content=playerTargets('deadpoolDonutTarget',(name,target)=>`${name} · ${(state.players[target].donut??0)+h.allocation[target]}/2`);}
     if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail='Spend existing eligible tokens before collecting the whole batch if desired. Excess is lost.';content=button('deadpoolCollect','Collect the whole batch','class="primary"');}
     if(h.kind==='speechCP'||h.kind==='speechTaco'){heading=h.kind==='speechCP'?'Finger Guns · spoken bonus':'Taco Truck · spoken bonus';detail=h.kind==='speechCP'?'Say “Pew, Pew” while pointing finger guns to gain 1 CP, or skip the bonus.':'The straight can use a 1 or 6. Shout “Taco Tuesday!” to add 1 damage, or skip the bonus.';content=button('deadpoolSpeech','Claim the spoken bonus','data-status="yes"')+button('deadpoolSpeech','Skip the spoken bonus','data-status="no"');}
-    if(h.kind==='fourth'){heading='Fourth Wall! · choose a Positive status';content=`<div class="controls">${deadpool.fourthChoices(state,t.seat).map((choice,i)=>
-      button('deadpoolFourth',tokenChoiceLabel(state,choice,choice.key==='donut'?t.seat:1-t.seat),`data-choice="${i}"`)).join('')}</div>`;}
+    if(h.kind==='fourth'){
+      heading='Fourth Wall! · choose a Positive status';
+      const ownerOf=choice=>choice.key==='donut'?t.seat:1-t.seat;
+      content=heroChoiceGroups(deadpool.fourthChoices(state,t.seat),(choice,i)=>
+        button('deadpoolFourth',tokenChoiceLabel(state,choice,ownerOf(choice)),`data-choice="${i}"`),ownerOf);
+    }
   } else if(state.deadpoolDonutRoll&&!state.response&&!state.retry){
     const {dice,seat:owner} = state.deadpoolDonutRoll;
     const healing = Math.ceil(dieValue(dice[0],state.players[owner])/2);
@@ -2304,7 +2324,7 @@ function arena(seat, responding, decisionSeat) {
   } else if(state.santaTask&&state.stage==='santaChoices'){
     const t=state.santaTask,h=t.queue[0];phase='Santa';heading=names[responding];
     if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail='Spend existing tokens first if desired, then collect this whole batch. Excess tokens are lost at the stack limit.';content=button('collectSantaTokens','Collect the whole batch','class="primary"');}
-    if(h.kind==='mistletoe'){heading=`Mistletoe · choose ${h.left} recipient${h.left===1?'':'s'}`;detail='The same player may be chosen twice. Both choices finish before gaining Cheer.';content=names.map((name,target)=>button('santaMistletoe',name,`data-target="${target}"`)).join('');}
+    if(h.kind==='mistletoe'){heading=`Mistletoe · choose ${h.left} recipient${h.left===1?'':'s'}`;detail='The same player may be chosen twice. Both choices finish before gaining Cheer.';content=playerTargets('santaMistletoe');}
     if(h.kind==='apology'){heading='Extremely Naughty!';detail='The opponent must choose whether to apologise for being naughty. Declining causes 2 separate undefendable damage.';content=button('santaApology','Apologise','data-status="yes"')+button('santaApology','Decline · receive 2 damage','data-status="no"');}
   } else if(state.santaNogRoll&&!state.response&&!state.retry){
     phase='Egg Nog';heading='Resolve the Egg Nog die';detail='Axe: 2 isolated undefendable damage. Bell: heal 2 and gain 1 CP. Star: heal 2 and draw 1. This die uses Santa’s symbols regardless of its owner’s hero.';content=rollDisplay(rollContext(state))+button('resolveEggNog','Resolve Egg Nog','class="primary"');
@@ -2346,6 +2366,7 @@ function arena(seat, responding, decisionSeat) {
       heading=h.kind==='remove'?`Remove Potions · up to ${h.left}`:h.kind==='target'?'Tonic! · choose a player':'Transmogrify! · choose a status';
       if(h.kind==='remove')detail='Removing a Potion leaves its effect unused.';
       if(h.kind==='status')content=heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('alchemistChoice',choice,i));
+      else if(h.kind==='target')content=playerPair(choices.map((choice,i)=>button('alchemistChoice',choice.label,`data-choice="${i}"`)));
       else content=`<div class="controls">${choices.map((choice,i)=>button('alchemistChoice',
         tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`)).join('')}
         ${allowed.alchemistDone?button('alchemistDone','Finish removing Potions'):''}</div>`;
@@ -2470,7 +2491,8 @@ function arena(seat, responding, decisionSeat) {
   } else if(state.lokiTask){
     const t=state.lokiTask.queue[0];phase='Loki';heading=t.kind==='bind'?`Choose an ability to make Spellbound`:'Distribute Bags of Tricks';
     detail=`${names[state.lokiTask.seat]} chooses · ${t.left} remaining.${t.kind==='bind'?' An Ultimate cannot be covered.':' You may choose the same player more than once; stack limit 2.'}`;
-    content=loki.options(state).map((choice,i)=>button('lokiChoose',t.kind==='bind'?abilityName(choice.label):choice.label,`data-choice="${i}"`)).join('')+(t.optional?button('lokiSkip','Finish distributing','class="primary"'):'');
+    const choices=loki.options(state).map((choice,i)=>button('lokiChoose',t.kind==='bind'?abilityName(choice.label):choice.label,`data-choice="${i}"`));
+    content=(t.kind==='bags'?playerPair(choices):choices.join(''))+(t.optional?button('lokiSkip','Finish distributing','class="primary"'):'');
   } else if(state.lokiIllusion){
     const t=state.lokiIllusion;phase='Illusion';
     if(t.kind==='arrange'){
@@ -2522,10 +2544,12 @@ function arena(seat, responding, decisionSeat) {
     if(t.kind==='prepare'||t.kind==='cast')detail=`${t.left} remaining · ${t.zone==='peek'?'among the top five cards':t.zone==='book'?'from the Book of Vishanti':'from your discard pile'}. Resolve this effect completely before choosing another Spell.`;
     if(t.kind==='order')detail='Choose from top to bottom. The remaining cards stay in the order you choose.';
     const choices=doctorStrange.options(state);
-    content=t.kind==='remove' ? heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('strangeChoose',choice,i)) : choices.map((choice,i)=>{
+    const renderChoice=(choice,i)=>{
       const select=button('strangeChoose',tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`);
       return choice.card===undefined?select:previewableOption(state,task.seat,choice.card,select);
-    }).join('');
+    };
+    content=t.kind==='remove' ? heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('strangeChoose',choice,i))
+      : ['heal','dejaTarget'].includes(t.kind) ? playerPair(choices.map(renderChoice)) : choices.map(renderChoice).join('');
     if(t.optional)content+=button('strangeSkip','Continue without this effect','class="primary"');
   } else if(!state.response&&state.cosmicRayRoll&&!state.cardRoll&&!state.retry){
     phase='Cosmic Ray';heading=`${actingName} chooses the damage bonus`;
@@ -2775,7 +2799,7 @@ function arena(seat, responding, decisionSeat) {
       break;
     case 'seraphTarget':
       phase='Ability choice'; heading=pendingAbility;
-      content=names.map((name,target)=>button('chooseSeraphTarget',name,`data-target="${target}"`)).join('');
+      content=playerTargets('chooseSeraphTarget');
       break;
     case 'purify':
       phase='Ability choice'; heading=pendingAbility;
@@ -2909,7 +2933,7 @@ function arena(seat, responding, decisionSeat) {
     case 'druidRainfall':
       phase='Ability choice';heading='Rainfall';
       detail='Choose a hero to gain 1 CP and 2 Regenerate.';
-      content=names.map((name,i)=>button('druidRainfall',name,`data-target="${i}"`)).join('');
+      content=playerTargets('druidRainfall');
       break;
     case 'woundRoll':
       phase='Upkeep';heading='Wound';
@@ -3001,7 +3025,7 @@ function arena(seat, responding, decisionSeat) {
         content=move+button('horseUpkeep','Skip Headless Mayhem','data-status="skip"');
         break;
       }
-      detail=[hero.sunDial!==undefined&&!hero.sunDawn&&!state.sunUpkeep?'Dusk increases the Sun Dial by 1.':'',hero.moonShard===3&&!hero.werewolf?'Twilight flips Pale Lady to Werewolf.':'',heroId(state,state.active)===gunslinger.id&&hero.reload!==2&&!state.quickDrawChecked?'Quick Draw grants Reload.':'',hero.nyra?.downed?(hero.nyra.hp>=5?'Nyra becomes Active.':'Nyra heals 1 and remains Downed.'):'',hero.bleed&&!state.bleedChecked?`Roll for ${hero.bleed} Bleed.`:'',hero.holyPresence&&!state.holyPresenceChecked?`Holy Presence deals ${hero.holyPresence} damage to ${names[1-state.active]}.`:'',heroId(state,state.active)===7&&!state.fertilized?'Fertilize grows one Spirit.':'',hero.fireMastery?'Lose 1 Fire Mastery.':'',hero.cursed?'Cursed deals 4 unpreventable damage.':'',hero.powderKeg&&!state.pirateKegChecked?'Roll for Powder Keg.':'',cursedPirate.foreignCoins(state,state.active)?'Opponent’s Doubloons deal upkeep damage.':'',hero.burn&&!state.upkeepEvaded?'Burn deals 2 damage.':'',hero.poison&&!state.upkeepEvaded?`Poison deals ${hero.poison} damage.`:'',state.upkeepPrevention?`Chi prevents ${state.upkeepPrevention} damage.`:''].filter(Boolean).join(' ');
+      detail=[hero.sunDial!==undefined&&!hero.sunDawn&&!state.sunUpkeep?'Dusk increases the Sun Dial by 1.':'',hero.moonShard===3&&!hero.werewolf?'Twilight flips Pale Lady to Werewolf.':'',quickDrawPending(state)?'Quick Draw grants Reload.':'',hero.nyra?.downed?(hero.nyra.hp>=5?'Nyra becomes Active.':'Nyra heals 1 and remains Downed.'):'',hero.bleed&&!state.bleedChecked?`Roll for ${hero.bleed} Bleed.`:'',hero.holyPresence&&!state.holyPresenceChecked?`Holy Presence deals ${hero.holyPresence} damage to ${names[1-state.active]}.`:'',heroId(state,state.active)===7&&!state.fertilized?'Fertilize grows one Spirit.':'',hero.fireMastery?'Lose 1 Fire Mastery.':'',hero.cursed?'Cursed deals 4 unpreventable damage.':'',hero.powderKeg&&!state.pirateKegChecked?'Roll for Powder Keg.':'',cursedPirate.foreignCoins(state,state.active)?'Opponent’s Doubloons deal upkeep damage.':'',hero.burn&&!state.upkeepEvaded?'Burn deals 2 damage.':'',hero.poison&&!state.upkeepEvaded?`Poison deals ${hero.poison} damage.`:'',state.upkeepPrevention?`Chi prevents ${state.upkeepPrevention} damage.`:''].filter(Boolean).join(' ');
       preparedToken = allowed.resolveUpkeep ? upcomingTokenRoll(state,'resolveUpkeep') : null;
       if (preparedToken) {
         heading = tokenRollLabel(preparedToken.token);
@@ -3108,11 +3132,12 @@ function arena(seat, responding, decisionSeat) {
     case 'attackWells':
     case 'defenceWells':
       phase='Status choice'; heading='Give Wellspring';
-      content=names.map((name,target)=>button('chooseWells',name,`data-target="${target}"`)).join('');
+      content=playerTargets('chooseWells');
       break;
     case 'harvestWells':
       phase='Main Phase'; heading='Give Wellspring';
-      content=['Neither player',...names,'Both players'].map((name,i)=>button('harvestWells',name,`data-choice="${i}"`)).join('');
+      content=playerPair(names.map((name,seat)=>button('harvestWells',name,`data-choice="${seat+1}"`)))+
+        `<div class="controls">${button('harvestWells','Neither player','data-choice="0"')}${button('harvestWells','Both players','data-choice="3"')}</div>`;
       break;
     case 'ninjaGain':
       phase='Attack modifier'; heading=pendingAbility;
@@ -3183,10 +3208,10 @@ function arena(seat, responding, decisionSeat) {
       break;
     case 'choice':
       phase='Ability choice'; heading=pendingAbility;
-      content=p.ninjaTarget?names.map((name,target)=>button('chooseEffect',tokenChoiceLabel(state,{target,tokens:['smoke','ninjutsu'],
-          label:`Give Smoke Bomb and Ninjutsu to ${name}`},seat),`data-target="${target}"`)).join('')
-        :p.retributionTarget?names.map((name,target)=>button('chooseEffect',tokenChoiceLabel(state,{target,key:'retribution',label:`Give Retribution to ${name}`},seat),`data-target="${target}"`)).join('')
-        :p.grantEvasive?names.map((name,target)=>button('chooseEffect',tokenChoiceLabel(state,{target,key:'evasive',label:`Give Evasive to ${name}`},seat),`data-target="${target}"`)).join('')
+      content=p.ninjaTarget?playerTargets('chooseEffect',(name,target)=>tokenChoiceLabel(state,{target,tokens:['smoke','ninjutsu'],
+          label:`Give Smoke Bomb and Ninjutsu to ${name}`},seat))
+        :p.retributionTarget?playerTargets('chooseEffect',(name,target)=>tokenChoiceLabel(state,{target,key:'retribution',label:`Give Retribution to ${name}`},seat))
+        :p.grantEvasive?playerTargets('chooseEffect',(name,target)=>tokenChoiceLabel(state,{target,key:'evasive',label:`Give Evasive to ${name}`},seat))
         :statusKeys.filter(k=>state.players[state.active][k]).map(k=>button('chooseEffect',
           tokenChoiceLabel(state,{key:k,label:`Remove ${statusLabel(k)}`},state.active),`data-status="${k}"`)).join('')+button('chooseEffect','Keep status effects');
       break;
@@ -3218,7 +3243,7 @@ function arena(seat, responding, decisionSeat) {
         let dice='', options='';
         if(allowed.defend && kind){
           const defender=heroRoster[heroId(state,seat)];
-          dice=defender.id===gunslinger.id ? testBlankRoll('defend',2,seat,[state.active,seat])
+          dice=defender.id===gunslinger.id ? testBlankRoll('defend',2,seat,[seat,state.active])
             : testBlankRoll('defend',defender.defenceDiceCount(state.players[seat],kind),seat);
           options=button('defend',`Roll ${abilityName(defenceName(state,seat,kind))}`,`class="primary" data-defence="${kind}"`);
           if(kinds.length>1)options+=button('change-defence','Change defence');
@@ -3303,7 +3328,10 @@ function arena(seat, responding, decisionSeat) {
             `data-choice="${index}"`,responding));
           potions.set(choice.key,spends);
         }
-        for (const [key,spends] of potions) stageEffects[responding].push(effectChoiceRow(key,statusLabel(key),spends,'decision',key));
+        for (const [key,spends] of potions) {
+          const paired = key==='toxification' && spends.length===2;
+          stageEffects[responding].push(effectChoiceRow(key,statusLabel(key),paired?[playerPair(spends)]:spends,'decision',key,paired));
+        }
       }
       content=button('finishAlchemistPotions','Finish spending Potions','class="primary"');break;
     case 'wolverineAbility':
@@ -3416,6 +3444,9 @@ function arena(seat, responding, decisionSeat) {
   const otherEffects = stageEffects[otherSeat].concat(inlineEffects);
   const otherEffectsTitle = allowed.defend && otherSeat === state.active
     ? `${activeName} · effects before the defence roll` : `Available effects · ${names[otherSeat]}`;
+  const effectPanels = [];
+  effectPanels[responding] = effectPanel(effects, responding, `Available effects · ${names[responding]}`, !content);
+  effectPanels[otherSeat] = effectPanel(otherEffects, otherSeat, otherEffectsTitle);
   const playing = state.stage !== 'finished';
   const decisionName = names[decisionSeat];
   const tokenRoll = testRoll ? testRoll.token : state.stage==='undeadReady'?{token:'undead',seat:state.active}:preparedToken ?? currentTokenRoll(state,allowed);
@@ -3438,8 +3469,7 @@ function arena(seat, responding, decisionSeat) {
     ${state.log[0]?.startsWith('Crow’s Nest! · ') ? `<p role="status">${state.log[0]}</p>` : ''}
     ${state.thorWillNotice ? `<p role="status">${state.thorWillNotice.message}</p>` : ''}
     ${preparedToken&&state.stage==='announce'&&state.dice.length ? tray(state.dice,state.active,false) : ''}
-    ${effectPanel(effects, responding, `Available effects · ${names[responding]}`, !content)}
-    ${effectPanel(otherEffects, otherSeat, otherEffectsTitle)}
+    ${playerPair(effectPanels)}
     ${tokenRollReference(tokenRoll,heading) ||
       cardRollReference(testRoll?.card ?? (testRoll && rollCardSource(testRoll.action)) ?? state.cardRoll,heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
@@ -3654,7 +3684,11 @@ function matchEffects(state, responding, renderButton) {
   group('acuity','Acuity', [pickDice('spendAcuity','Spend 1 Acuity · reroll a die',acuity),
     ...indexed('spendAcuity',acuity).filter((_,i)=>acuity[i].kind!=='reroll')], 'other','acuity');
   group('flame-blast','Flame Blast · add attack damage',indexed('spendFlameBlast',jeanGrey.flameChoices(state,responding)),'damage','flameBlast');
-  group('force-field','Force Field · prevent damage',indexed('spendForceField',jeanGrey.fieldChoices(state,responding)),'damage','forceField');
+  const forceField = jeanGrey.fieldChoices(state,responding);
+  const fieldButtons = indexed('spendForceField',forceField);
+  const fieldTargets = new Set(forceField.map(choice=>choice.target)).size>1;
+  group('force-field','Force Field · prevent damage',
+    fieldTargets?[heroChoiceGroups(forceField,(_,i)=>fieldButtons[i])]:fieldButtons,'damage','forceField',fieldTargets);
   if(!state.iceFreezeChoice&&iceman.canConvert(state,responding))direct('iceConvert','Spend 5 board Ice Shards · gain Glide');
   if(!state.iceFreezeChoice&&iceman.canFreezerConvert(state,responding))direct('iceFreezerConvert','Convert 5 stored Ice Shards into stored Glide');
   group('explode-ace','Explode one Ace · Attack Modifier',gambit.canExplode(state,responding).map(suit=>
@@ -3665,8 +3699,9 @@ function matchEffects(state, responding, renderButton) {
     'other','dissolution',true);
   const support=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.supportChoices(state,responding);
   const battlePlan=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.battleChoices(state,responding);
+  const supportButtons = indexed('spendSupport',support);
   group('support','Support', [pickDice('spendSupport','Spend Support · reroll a die',support),
-    ...indexed('spendSupport',support).filter((_,i)=>support[i].kind!=='reroll')], 'other','support');
+    heroChoiceGroups(support,(choice,i)=>choice.kind==='reroll'?'':supportButtons[i])], 'other','support',true);
   group('battle-plan','Battle Plan',indexed('spendBattlePlan',battlePlan),'other','battlePlan');
   if(cyclops.canRecourse(state,responding))direct('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack','','damage');
   if(thor.canDraw(state,responding)&&!state.thorOverflow)direct('thorDraw','Spend 4 Electrokinesis · draw a card');
@@ -3735,7 +3770,8 @@ function matchEffects(state, responding, renderButton) {
     return renderButton('spendTactical',choice.kind==='transfer'
       ? tokenChoiceLabel(state,{...choice,label},choice.from) : label,`data-choice="${index}"`);
   });
-  const tacticalActions = tacticalButtons.filter((_,index)=>!['transfer','reroll'].includes(tactical[index].kind));
+  const tacticalActions = tacticalButtons.filter((_,index)=>!['transfer','reroll','protect'].includes(tactical[index].kind));
+  tacticalActions.push(playerPair(tacticalButtons.filter((_,i)=>tactical[i].kind==='protect')));
   const transfers = tacticalButtons.map((control,index)=>tactical[index].kind==='transfer'?control:'');
   tacticalActions.push(effectTargets('Spend 4 · transfer a status',tactical,transfers,choice=>choice.from));
   tacticalActions.push(pickDice('spendTactical','Spend 1 Tactical Advantage · reroll a die',tactical));
@@ -4675,7 +4711,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.73'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.74'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
