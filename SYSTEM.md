@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.73 (status-effect choice groups). This patch builds on game 0.53.72.
+Current version is Playtest 0.53.74 (player order and Gunslinger’s Upkeep). This patch builds on game 0.53.73.
+
+## Player order and Gunslinger’s Upkeep — Playtest 0.53.74
+
+Opposed rolls, including blank trays, revealed results and die pickers, display the players in seat order. The roll engine retains the existing die indices and owners. Gunslinger’s Duel test presets use the same die ownership as the actual roll. Two-player effect choices and Rock, Paper, Scissors reveals also use fixed left and right columns.
+
+Quick Draw treats an uninitialised Reload stack as zero. It grants one Reload per Gunslinger Upkeep up to the stack limit of two, including in matches already saved with an empty stack. In January rules, Quick Draw remains an Upkeep choice when other effects are pending.
 
 ## Status-effect choice groups — Playtest 0.53.73
 

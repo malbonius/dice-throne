@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.73
+# Dice Throne Offline — Playtest 0.53.74
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.73
+## Latest update — 0.53.74
 
-Status-effect choices are grouped under the relevant hero name. **What Status Effects?** shows each hero’s removable tokens and stack counts above their **Remove all status effects** button. Apply this patch over 0.53.72.
+Two-player rolls and effect choices show Player 1 on the left and Player 2 on the right. Gunslinger’s Quick Draw grants Reload in Upkeep when the stack starts empty. Apply this patch over 0.53.73.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.73 | Grouped status-effect choices by hero and added a removal preview to What Status Effects? |
 | 0.53.72 | Grouped Bag of Tricks into one stack, listed Spellbound abilities in Hero Details, standardised desktop roll sizing and clarified self-targeting. |
 | 0.53.71 | Added the Rejects draw button and full Reject deck viewer to Krampus’s Hero Details. |
 | 0.53.70 | Added optional hero card backs in Match setup and dedicated backs for Loki’s Illusions and Krampus’s Rejects. |
