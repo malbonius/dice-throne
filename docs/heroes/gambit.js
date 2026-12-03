@@ -23,7 +23,10 @@ const gambit=(()=>{
  const phase=s=>s.gambitTask&&s.stage==='gambitSequence'?phase({...s,gambitTask:s.gambitTask.parent??null,stage:s.gambitTask.resume}):s.stage;
  function begin(s,seat,queue,resume=s.stage,extra={}){const parent=s.gambitTask;s.gambitTask={seat,queue,resume,locked:!!attackLocked(s),...extra};psylocke.tag(s,s.gambitTask);if(parent)s.gambitTask.parent=parent;s.stage='gambitSequence';}
  function accel(n,allowed=suits){return {kind:'accelerate',left:n,allowed,allocation:{}};}
- function available(s,seat,step){const p=s.players[seat];return (step.allowed??suits).filter(k=>p.aces?.[k].up&&p.aces[k].charge+(step.allocation?.[k]??0)<caps[k]);}
+ function available(s,seat,step){
+  const {aces}=s.players[seat],allowed=step.allowed??suits;
+  return suits.filter(k=>allowed.includes(k)&&aces?.[k].up&&aces[k].charge+(step.allocation?.[k]??0)<caps[k]);
+ }
  function regainChoices(s,seat,step={}){return suits.filter(k=>!s.players[seat].aces?.[k].up&&k!==step.exclude);}
  function bump(s,seat,n=1){const p=s.players[seat];if(p.aceTurn!==s.turn){p.aceTurn=s.turn;p.aceExploded=0;p.aceExtra=0;}p.aceExtra=(p.aceExtra??0)+n;}
  function changeDamage(s,n){const h=s.pending;if(h.grossDamage===undefined){h.damage+=n;h.gambitModifiers=(h.gambitModifiers??0)+n;}else {h.grossDamage+=n;updateDamage(h);}}
@@ -48,7 +51,10 @@ const gambit=(()=>{
  }
  function gainDissolution(s,seat,n=1,exclude){begin(s,seat,[{kind:'dissolution',amount:n}],s.stage,{exclude});}
  function rollEffect(s,step,roll){
-  const t=s.gambitTask;s.gambitRoll={seat:t.seat,kind:step.kind,dice:[roll()],resume:'gambitSequence'};s.stage='gambitRoll';
+  const t=s.gambitTask;
+  const dice=rollBatch(roll,1,undefined,{ace:t.exploding,seat:t.seat});
+  s.gambitRoll={seat:t.seat,kind:step.kind,dice,resume:'gambitSequence'};
+  s.stage='gambitRoll';
  }
  function resolveRoll(s,roll,random){
   const r=s.gambitRoll,p=s.players[r.seat],dice=effectiveDice(r.dice,p),counts=tally(dice,heroId(s,r.seat));delete s.gambitRoll;s.stage=r.resume;
