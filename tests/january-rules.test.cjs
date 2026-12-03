@@ -179,6 +179,49 @@ test('isolated damage permits prevention and rejects unrelated CP or status acti
   state = play(state, 1, 10, choice => choice.target === 1);
   state = step(state, 'resolveSideDamage');
   assert.equal(state.players[1].hp, 50);
+  assert.ok(state.log.some(line=>line.startsWith('Powder Keg → ')&&line.endsWith('3 incoming − 3 prevented = 0 damage.')));
+});
+
+test('Dark Phoenix can inflict Phoenix Burn through Paralyze while Mind Attack loses its Acuity gain', () => {
+  for (const rules of ['jan2027','classic']) {
+    let state = begin([35,36],rules);
+    Object.assign(state.players[0],{darkPhoenix:true,paralyze:true});
+    state = step(announce(state,'Mind Attack',[1,1,1,4,5]),'accept');
+    assert.equal(state.stage,'jeanChoices');
+    assert.equal(legal(state).jeanPassive,true);
+    state = step(state,'jeanPassive',{status:'burn'});
+    assert.equal(state.players[0].acuity,0);
+    assert.equal(state.players[1].phoenixBurn??false,false);
+    assert.ok(state.log.includes('Dark Phoenix chooses Phoenix Burn from her form passive.'));
+    assert.ok(state.log.includes('Paralyze blocks the gain of Acuity from Mind Attack.'));
+    state = step(state,'finishJeanAbility');
+    assert.equal(state.stage,'targeting');
+    state = step(plain(state),'resolveTarget');
+    assert.equal(state.stage,'defence');
+    assert.equal(state.players[1].phoenixBurn,true);
+    assert.equal(state.players[1].hp,50);
+    assert.ok(state.log.includes('Dark Phoenix inflicts Phoenix Burn on Psylocke after targeting.'));
+  }
+});
+
+test('the combat log records a token cost, attack additions, reductions and actual prevention', () => {
+  let state = begin([0,5]);
+  Object.assign(state.players[0],{crit:true,wither:1});
+  state.players[1].protect = true;
+  state = step(announce(state,'Smack',[1,1,2,2,5]),'accept');
+  if(state.response)state=step(state,'passResponse');
+  state = step(state,'crit');
+  assert.equal(state.players[0].crit,false);
+  assert.ok(state.log.includes('Barbarian spends 1 Crit to add 4 attack damage.'));
+  state = step(step(state,'resolveTarget'),'skipDefence');
+  state = step(state,'settle');
+  assert.equal(state.response.january,'damage');
+  state = step(state,'protect');
+  state = step(state,'settle');
+  if(state.response)state=step(state,'passResponse');
+  assert.equal(state.players[1].hp,46);
+  assert.ok(state.log.includes('Paladin spends 1 Protect to prevent half the incoming damage.'));
+  assert.ok(state.log.includes('Smack → Paladin: 6 base + 4 added − 1 reduced − 5 prevented = 4 damage.'));
 });
 
 test('Bad Tidings closes the between-effects CP window and honours pre-activation Coal removal', () => {
@@ -411,6 +454,8 @@ test('the non-active player can spend Evasive against queued Upkeep damage after
   state = step(state, 'resolveUpkeep');
   assert.equal(state.winner, 'Moon Elf wins');
   assert.equal(state.players[1].hp, 2);
+  assert.ok(state.log.includes('Moon Elf spends 1 Evasive against Upkeep damage.'));
+  assert.ok(state.log.includes('Upkeep (Holy Presence) → Moon Elf: 2 incoming − 2 prevented = 0 damage.'));
 });
 
 test('an isolated Time Bomb can end the match before ordinary Upkeep damage', () => {

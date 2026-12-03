@@ -1806,6 +1806,17 @@ function checkMatchInterface() {
     assert.doesNotMatch(match.innerHTML,new RegExp(`data-action="${finish}"`));
   }
 
+  const actionHistory = start(engine,[0,1]);
+  actionHistory.log = Array.from({length:53},(_,index)=>`Test action ${53-index}`);
+  context.testMatch = actionHistory;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  assert.match(match.innerHTML,/<li>Test action 53<\/li>/);
+  assert.doesNotMatch(match.innerHTML,/<li>Test action 1<\/li>/);
+  match.click('toggle-action-log');
+  assert.match(match.innerHTML,/<li>Test action 1<\/li>/);
+  match.click('toggle-action-log');
+  assert.doesNotMatch(match.innerHTML,/<li>Test action 1<\/li>/);
+
   const highStakes = start(engine,[0,33],1);
   highStakes.players[0].hand = [];
   context.testMatch = highStakes;
