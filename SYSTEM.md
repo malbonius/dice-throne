@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.80. The cumulative patch includes the 0.53.79 engine changes and can be applied over 0.53.78 or 0.53.79.
+Current version is Playtest 0.53.81. This patch builds on 0.53.80.
+
+## Gambit’s Aces and Iceman’s Glide — Playtest 0.53.81
+
+Gambit lists eligible Aces in Diamond, Heart, Spade, Club order for every charge batch. The allocation counts use the same sized Molecular Acceleration icon in decisions and Hero Details. The roll tray shows the relevant Ace’s printed Explode Effect before the roll, with the result and while the result can still be altered. The reference opens the full Ace card.
+
+January Rule 1 preserves active-player timing except during Rule 3 subsidiary rolls. Iceman’s leaflet allows converting five Ice Shards and makes conversion part of the transfer sequence. The Frostbite clarification places the transfer after damage and allows Glide to be spent at the same conclusion. The January implementation permits board conversion during the after-damage transfer, its continuation and the Glide Path choice. Stored shards can be converted during the transfer and the stored Glide can be taken from The Freezer. The original damage is already settled and Glide is still limited to one spend per turn. [Dice Throne Advanced Rules and Clarifications](https://docs.google.com/document/d/1_GJz22nkGmcEjThXgEUlb8OykrNNigs33xpSywnwTRc/edit)
 
 ## Subversion! and Mjölnir — Playtest 0.53.80
 

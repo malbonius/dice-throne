@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.80
+# Dice Throne Offline — Playtest 0.53.81
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.80
+## Latest update — 0.53.81
 
-Black Widow shows the upgrades played this turn while Subversion! is in hand or has been played that turn. Thor’s Mjölnir keeps its heading in Available Effects with a single card to discard. This cumulative patch updates 0.53.78 or 0.53.79 directly to 0.53.80.
+Gambit’s charge choices follow Hero Details order, with Molecular Acceleration icons on allocation counts and the Ace effects visible throughout Heart and Club rolls. In January matches, Iceman can convert five board shards after Frostbite’s transfer and spend the Glide on the same turn. Apply this patch over 0.53.80.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.80 | Showed Black Widow’s Subversion! upgrade count and retained Thor’s Mjölnir heading for a single discard choice. |
 | 0.53.79 | Closed ordinary card and token actions during the January Roll Phase conclusion and retained specific timings such as Head Bash! and Combo. |
 | 0.53.78 | Showed each Time Bomb countdown, clarified Agility roll text, simplified Mjölnir’s discard list and opened desktop Hero details by default. |
 | 0.53.77 | Removed the extra Poison icon from Delayed Poison choices. |
