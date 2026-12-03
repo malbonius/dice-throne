@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.81. This patch builds on 0.53.80.
+Current version is Playtest 0.53.82. This patch builds on 0.53.81.
+
+## Combat Action log — Playtest 0.53.82
+
+The Dark Phoenix form passive can choose Phoenix Burn on activation while Paralyze blocks status gains printed in the Offensive Ability. The choice and the infliction after targeting have separate log entries. For example, a three-of-a-kind Mind Attack can inflict Phoenix Burn while its Acuity gain is blocked. The status deals damage in the holder’s Upkeep. [Dice Throne Advanced Rules and Clarifications](https://docs.google.com/document/d/1_GJz22nkGmcEjThXgEUlb8OykrNNigs33xpSywnwTRc/edit)
+
+The log records selected token costs and outcomes alongside damage totals. Roll Phase totals use damage before mitigation, the recorded ability base where available, the applied attack reduction and effective prevention, and any damage taken by Nyra. Return, Upkeep and isolated damage also report effective prevention. The log shows the latest 50 entries initially and can display earlier entries from the same match.
 
 ## Gambit’s Aces and Iceman’s Glide — Playtest 0.53.81
 
