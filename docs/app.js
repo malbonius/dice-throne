@@ -125,6 +125,10 @@ function aceOption(seat, suit, controls) {
     `class="card-preview" data-index="${gambit.suits.indexOf(suit)}" data-seat="${seat}"
     aria-label="View ${statusLabel(suit)} Ace" aria-haspopup="dialog"`));
 }
+function aceAllocation(view, seat, suit, allocated = 0) {
+  const count = view.players[seat].aces[suit].charge + allocated;
+  return `<span class="token-choice">${count}/${gambit.caps[suit]} ${tokenImage(view,seat,'molecularAcceleration')} allocated</span>`;
+}
 function boardImage(state,seat,full=false) {
   const id=heroId(state,seat);
   if(id===cursedPirate.id && state.players[seat].cursed)
@@ -705,7 +709,7 @@ function heroInformation(seat, statuses, compact = false) {
       }).join('')}${['mining','crafting'].map(key=>button('inspect-forging',key==='mining'?'Mining rules':'Crafting rules',`data-status="${key}"`)).join('')}</div>
     </details>`:''}
     ${p.freezer?`<details class="token-actions" data-disclosure="freezer-${seat}"><summary>The Freezer · ${p.freezer.shards}/5 Ice Shards · ${p.freezer.glide?'Glide stored':'No Glide'}</summary><div class="controls">${button('inspect-freezer','View The Freezer',`data-index="${seat}"`)}</div><p>Stored tokens are out of play. They cannot be removed, transferred by ordinary status cards or counted for damage. Only an authorised ability or card can transfer them to your board. Five stored shards can be converted into stored Glide.</p></details>`:''}
-    ${p.aces?`<details class="token-actions" data-disclosure="aces-${seat}"><summary>Ace cards · ${p.aceTurn===state.turn?p.aceExploded??0:0}/${1+(p.aceTurn===state.turn?p.aceExtra??0:0)} exploded this turn</summary><div class="controls">${gambit.suits.map((suit,i)=>`<figure style="max-width:150px;margin:6px">${button('inspect-ace',`<img src="${p.aces[suit].up?art.gambitAces[i]:art.back}" alt="${suit} Ace" style="width:100%">`,`data-index="${i}" data-seat="${seat}"`)}<figcaption>${statusLabel(suit)} · ${p.aces[suit].up?`${p.aces[suit].charge}/${gambit.caps[suit]} charged`:'Face down'}</figcaption></figure>`).join('')}</div><p>One Ace explosion per turn in total, plus any additional allowance. Acceleration tokens remain on their own Aces and cannot be transferred or removed.</p></details>`:''}
+    ${p.aces?`<details class="token-actions" data-disclosure="aces-${seat}"><summary>Ace cards · ${p.aceTurn===state.turn?p.aceExploded??0:0}/${1+(p.aceTurn===state.turn?p.aceExtra??0:0)} exploded this turn</summary><div class="controls">${gambit.suits.map((suit,i)=>`<figure style="max-width:150px;margin:6px">${button('inspect-ace',`<img src="${p.aces[suit].up?art.gambitAces[i]:art.back}" alt="${suit} Ace" style="width:100%">`,`data-index="${i}" data-seat="${seat}"`)}<figcaption>${statusLabel(suit)} · ${p.aces[suit].up?aceAllocation(state,seat,suit):'Face down'}</figcaption></figure>`).join('')}</div><p>One Ace explosion per turn in total, plus any additional allowance. Acceleration tokens remain on their own Aces and cannot be transferred or removed.</p></details>`:''}
   </div>`;
 }
 function dieFace(values, seat, index, view, value = values[index], showFace = false) {
@@ -1383,6 +1387,25 @@ function cardRollReference(source, heading) {
   </div></div>`;
 }
 
+function gambitAceForRoll(view) {
+  const roll = view?.gambitRoll;
+  const ace = {heartRoll:'heart',clubRoll:'club'}[roll?.kind];
+  return ace ? {ace, seat:roll.seat} : null;
+}
+
+function aceRollReference(source, heading) {
+  if (!source) return '';
+  const {ace, seat} = source;
+  const index = gambit.suits.indexOf(ace);
+  const name = `${statusLabel(ace)} Ace`;
+  const bounds = ace==='heart' ? [14,71,86,96] : [8,69,92,99];
+  const scan = abilityScan(name,bounds,508/796,`src="${art.gambitAces[index]}"`);
+  return `<div class="ability-reference" role="group" aria-label="${name} effects"><div>
+    <div>${heading?.startsWith(name)?'':abilityName(name,'strong')}<small>1 die</small></div>
+    ${button('inspect-ace',scan,`data-index="${index}" data-seat="${seat}" aria-label="View ${name}" aria-haspopup="dialog"`)}
+  </div></div>`;
+}
+
 function defenceReference() {
   const {stage, gunContest, pending} = state;
   const choosing = stage === 'defence';
@@ -1651,6 +1674,7 @@ function rollRequestPanel(request) {
   const token = setup ? null : testRoll?.token ?? request.token ?? tokenRollForAction(state,request.action);
   const heading = token ? tokenRollLabel(token.token) : request.description;
   const card = setup ? null : request.card ?? rollCardSource(request.action);
+  const ace = setup ? null : request.ace ?? gambitAceForRoll(request.next);
   const playerNames = setup ? setup.heroes.map((id, seat) =>
     setup.heroes[0] === setup.heroes[1] ? `${HEROES[id].name} (P${seat + 1})` : HEROES[id].name) : names;
   const tied = initiative && initiative[0] === initiative[1];
@@ -1670,7 +1694,7 @@ function rollRequestPanel(request) {
     <h2 tabindex="-1" id="action-title">${heading}</h2>
     ${setup ? '' : damageStrip(request.next ?? state)}
     ${tied ? '<p>Tied initiative. Roll again to break the tie.</p>' : ''}
-    ${setup ? '' : tokenRollReference(token,heading) || cardRollReference(card,heading) ||
+    ${setup ? '' : tokenRollReference(token,heading) || cardRollReference(card,heading) || aceRollReference(ace,heading) ||
       (request.rollType==='gambitHighStakes' ? highStakesReference(state.active,request.count) : '') ||
       defenceReference() + (abilityRollActions.has(request.rollType) || rerollActions.has(request.rollType)
         ? effectAbilityReference(heading) : '')}
@@ -1897,11 +1921,12 @@ function applyMatchAction(action, description, inline = false) {
   const randomPrefix = [];
   return beforeDice(action, (count, owners, source) => {
     const token = source?.token ? source : tokenRollForAction(state,action);
-    const card = source?.token ? undefined : source;
+    const ace = source?.ace ? source : undefined;
+    const card = source?.token || ace ? undefined : source;
     const reference = card ?? rollCardSource(action);
     const title = token ? tokenRollLabel(token.token) : Number.isInteger(reference?.id)
       ? seatCard(state,reference.seat,reference.id).name : owners ? state.pending?.name ?? description : description;
-    rollRequest = {action, rollType, description:title, count, owners, randomPrefix, card, token};
+    rollRequest = {action, rollType, description:title, count, owners, randomPrefix, card, token, ace};
   }, () => {
     const value = Math.random();
     randomPrefix.push(value);
@@ -1951,8 +1976,9 @@ function planTestRoll(request) {
     }
     if (faceIndex + count > request.faces.length) {
       const token = source?.token ? source : tokenRollForAction(state,request.action);
-      const card = source?.token ? undefined : source ?? request.card;
-      testRoll = {...request, count, owners, card, token, picks: [], open: undefined, slots: undefined,
+      const ace = source?.ace ? source : undefined;
+      const card = source?.token || ace ? undefined : source ?? request.card;
+      testRoll = {...request, count, owners, card, token, ace, picks: [], open: undefined, slots: undefined,
         manifestIndex: undefined, context};
       throw waiting;
     }
@@ -1982,8 +2008,8 @@ function planTestRoll(request) {
     randomIndex = 0;
     const roller = () => request.faces[faceIndex++];
     if (request.inline) return transitionWithRerolls(request.action, roller, random).next;
-    const {action, rollType, description, card, token, randomPrefix} = request;
-    return revealRoll({action, rollType, description, card, token, randomPrefix}, random, roller);
+    const {action, rollType, description, card, token, ace, randomPrefix} = request;
+    return revealRoll({action, rollType, description, card, token, ace, randomPrefix}, random, roller);
   } catch (error) {
     if (error !== waiting) throw error;
     if (offenceSlots.length && !request.faces.length && !offenceFaces) testRoll.slots = offenceSlots;
@@ -1998,7 +2024,7 @@ function planTestRoll(request) {
 function rollTestSeat(request) {
   const action = request.action?.type === 'passResponse' ? state.response?.action : request.action;
   const source = rollCardSource(action);
-  return request.card?.roller ?? request.card?.seat ?? action?.effectSeat ?? (request.token && !['prey','nevermore'].includes(request.token.token)
+  return request.card?.roller ?? request.card?.seat ?? request.ace?.seat ?? action?.effectSeat ?? (request.token && !['prey','nevermore'].includes(request.token.token)
     ? request.token.seat : undefined) ?? source?.roller ?? source?.seat ??
     (request.rollType === 'defend' ? 1-state.active : rollContext(state)?.seat ?? actor(state));
 }
@@ -2479,7 +2505,7 @@ function arena(seat, responding, decisionSeat) {
     }
   } else if(!state.response&&state.gambitRoll&&!state.cardRoll&&!state.retry){
     const r=state.gambitRoll;phase=r.kind==='high'?'Upkeep · High Stakes':'Ace explosion';heading=r.kind==='high'?`${names[r.seat]} resolves High Stakes`:r.kind==='heartRoll'?'Heart Ace · healing roll':'Club Ace · damage roll';
-    detail=r.kind==='high'?`${r.dice.length} dice. With five dice, any 1 busts the whole ability. Super Charge accelerates any Ace; Spade/Club charges a black Ace; Heart/Diamond charges a red Ace.`:'Half the final numerical value, rounded up.';
+    detail=r.kind==='high'?`${r.dice.length} dice. With five dice, any 1 busts the whole ability. Super Charge accelerates any Ace; Spade/Club charges a black Ace; Heart/Diamond charges a red Ace.`:'';
     if(r.kind==='high')highStakes=highStakesReference(r.seat,r.dice.length);
     const rerolls = r.kind==='high' && r.magicLeft
       ? [{type:'gambitMagicReroll',limit:1,label:`Card Magic · reroll selected die · ${r.magicLeft} left`}] : [];
@@ -2488,7 +2514,7 @@ function arena(seat, responding, decisionSeat) {
     const t=state.gambitTask,h=t.queue[0];phase='Gambit';heading=names[t.seat];
     if(h.kind==='accelerate'){
       heading=`Accelerate · ${h.left} remaining`;detail='Allocate this batch before any tokens are placed. Aces cannot be exploded part-way through the batch. You may stop without using the remaining acceleration.';
-      content=gambit.available(state,t.seat,h).map(suit=>button('gambitCharge',`${statusLabel(suit)} · ${state.players[t.seat].aces[suit].charge+(h.allocation[suit]??0)}/${gambit.caps[suit]} allocated`,`data-status="${suit}"`)).join('')+button('gambitChargeSkip','Finish this acceleration batch','class="primary"');
+      content=gambit.available(state,t.seat,h).map(suit=>button('gambitCharge',`${statusLabel(suit)} · ${aceAllocation(state,t.seat,suit,h.allocation[suit]??0)}`,`data-status="${suit}"`)).join('')+button('gambitChargeSkip','Finish this acceleration batch','class="primary"');
     } else if(h.kind==='regain'){
       heading=h.optional===false?`Regain ${h.left} Ace card(s)`:`Regain up to ${h.left} Ace card(s)`;detail='Regained Aces return face up with no charge tokens.';
       content=gambit.regainChoices(state,t.seat,h).map(suit=>aceOption(t.seat,suit,
@@ -3429,7 +3455,7 @@ function arena(seat, responding, decisionSeat) {
       phase='After damage';heading='Frostbite · conclude the Roll Phase';content=button('finishIcemanAfter','Continue to the end of the Roll Phase','class="primary"');break;
     case 'iceGlideOffer':
       phase='End of Roll Phase';heading=`Glide Path · ${pendingAbility} → ${abilityName(p.iceman.path)}`;
-      detail='Spend Glide to activate the connected primary ability against the same opponent. You may gain or transfer Glide now using an eligible effect. Glide can only be spent once per turn.';
+      detail='Spend Glide to activate the connected primary ability against the same opponent. You can convert five board Ice Shards into Glide before making this choice. Glide can only be spent once per turn.';
       if(allowed.spendGlide)addEffect('spendGlide','Spend Glide · activate the connected ability');
       content=button('skipGlide','Continue to Main Phase 2','class="primary"');break;
     case 'iceGlideReady':
@@ -3530,6 +3556,7 @@ function arena(seat, responding, decisionSeat) {
     ${playerPair(effectPanels)}
     ${tokenRollReference(tokenRoll,heading) ||
       cardRollReference(testRoll?.card ?? (testRoll && rollCardSource(testRoll.action)) ?? state.cardRoll,heading) ||
+      aceRollReference(testRoll?.ace ?? gambitAceForRoll(state),heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
     <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) : content}</div>
@@ -4772,7 +4799,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.80'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.81'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

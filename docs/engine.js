@@ -256,7 +256,12 @@ function januaryEffectAllowed(s,seat,a) {
  if(seat!==s.active&&(attackLocked(s)||!s.response?.january&&!januarySpecialEffect(s,seat,a.type)))return false;
  if(januarySubsidiaryRoll(s))return januaryDiceEffect(s,seat,a);
  if(s.sideDamage)return januaryPreventionEffects.has(a.type);
- return !resolvingRollConclusion(s);
+ if(!resolvingRollConclusion(s))return true;
+ const freezerTransfer=s.stage==='iceChoices'&&s.iceTask?.resume==='iceAfter'&&s.iceTask.queue[0]?.kind==='transfer';
+ // Frostbite's transfer and the Glide Path decision are still in Iceman's Roll Phase.
+ return seat===s.active&&heroId(s,seat)===iceman.id&&
+   (a.type==='iceConvert'&&(freezerTransfer||s.stage==='iceAfter'||s.stage==='iceGlideOffer')||
+    a.type==='iceFreezerConvert'&&freezerTransfer);
 }
 
 // Voluntary actions that share the same eligibility checks as Available effects.
