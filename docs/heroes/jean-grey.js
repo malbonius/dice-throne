@@ -116,20 +116,43 @@ const jeanGrey=(()=>{
    if(a.type==='jeanCollect'&&(h.kind!=='gain'||!h.overflow)||a.type==='jeanPassive'&&(h.kind!=='passive'||!['damage','burn'].includes(a.status)||a.status==='damage'&&previous.pending.pure)||a.type==='jeanEssence'&&(h.kind!=='essence'||!['acuity','flameBlast'].includes(a.status)))return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='spendAcuity'){
-    if(option.kind==='reroll'){p.acuity--;const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[option.index]=rerollDie(roll,ctx.dice,option.index,ctx.scalar);if(ctx.scalar)s.effectDie=ctx.dice[option.index];releaseChangedAnnouncement(s,ctx,before);}
+    if(option.kind==='reroll'){
+     p.acuity--;
+     const ctx=rollContext(s),before=ctx.dice.slice();
+     const face=rerollDie(roll,ctx.dice,option.index,ctx.scalar);
+     ctx.dice[option.index]=face;
+     if(ctx.scalar)s.effectDie=face;
+     releaseChangedAnnouncement(s,ctx,before);
+     logStatusSpend(s,seat,'acuity',1,`to reroll die ${option.index+1} to ${face}`);
+    }
     if(option.kind==='cp'){p.acuity-=2;gainCP(p,1);}
     if(option.kind==='burn'){p.acuity-=4;grantStatus(s.players[1-seat],'phoenixBurn');}
+    if(option.kind==='cp')logStatusSpend(s,seat,'acuity',2,'to gain 1 CP');
+    if(option.kind==='burn')logStatusSpend(s,seat,'acuity',4,`for Phoenix Burn on ${heroNames(s)[1-seat]}`);
    }
-   if(a.type==='spendFlameBlast'){p.flameBlast-=option.cost;changeDamage(s,option.damage);}
+   if(a.type==='spendFlameBlast'){
+    p.flameBlast-=option.cost;changeDamage(s,option.damage);
+    logStatusSpend(s,seat,'flameBlast',option.cost,`to add ${option.damage} attack damage`);
+   }
    if(a.type==='spendForceField'){
     removeStatus(p,'forceField');removeStatus(p,option.key,option.tokenId);
     if(option.kind==='side')s.sideDamage.protect=(s.sideDamage.protect??0)+1;
     else if(option.kind==='upkeep')preventUpkeepDamage(s,option.target,'halves');
     else if(option.kind==='return')s.pending.returnProtect=(s.pending.returnProtect??0)+1;
     else {s.pending.protect=(s.pending.protect??0)+1;updateDamage(s.pending);}
+    logStatusSpend(s,seat,'forceField',1,`and 1 ${statusLabel(option.key)} to halve ${heroNames(s)[option.target]}’s incoming damage`);
    }
    if(a.type==='jeanCollect')s.jeanTask.queue[0].collect=true;
-   if(a.type==='jeanPassive'){if(a.status==='damage')changeDamage(s,2);else {s.pending.phoenixBurn=true;s.pending.phoenixBurnPassive=true;}s.jeanTask.queue.shift();}
+   if(a.type==='jeanPassive'){
+    if(a.status==='damage'){
+     changeDamage(s,2);
+     s.log.unshift('Dark Phoenix adds 2 attack damage from her form passive.');
+    }else{
+     s.pending.phoenixBurn=true;s.pending.phoenixBurnPassive=true;
+     s.log.unshift('Dark Phoenix chooses Phoenix Burn from her form passive.');
+    }
+    s.jeanTask.queue.shift();
+   }
    if(a.type==='jeanEssence')s.jeanTask.queue.splice(0,1,{kind:'gain',key:a.status,amount:a.status==='acuity'?4:2});
    return s;
   }

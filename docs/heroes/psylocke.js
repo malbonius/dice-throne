@@ -40,7 +40,14 @@ const psylocke=(()=>{
   return true;
  }
  function blockDirect(p,key,amount=1){return !!(runtime&&block(runtime.state,p,key,amount));}
- function flush(s){if(!runtime||!s.pending||!runtime.events.length)return;const keys=s.pending.paralyzePrevented??=[];for(const {key} of runtime.events)if(!keys.includes(key))keys.push(key);runtime.events.length=0;}
+ function flush(s){
+  if(!runtime||!s.pending||!runtime.events.length)return;
+  const keys=s.pending.paralyzePrevented??=[];
+  const blocked=[...new Set(runtime.events.map(event=>event.key))];
+  for(const key of blocked)if(!keys.includes(key))keys.push(key);
+  s.log.unshift(`Paralyze blocks the gain of ${blocked.map(statusLabel).join(', ')} from ${s.pending.name ?? 'the Offensive Ability'}.`);
+  runtime.events.length=0;
+ }
  function pendingPositives(){return runtime?.events.length>0;}
  function pauseEnd(s){if(!s.pending||s.pending.paralyzeOfferDone||s.pending.forcedUsed||!(pendingPositives()||s.pending.paralyzePrevented?.length))return false;s.pending.paralyzeOfferDone=true;s.stage='paralyzeAfter';return true;}
  function initialRoll(s,roll){const p=s.players[s.active];if(p.hero!==id)return;p.manifestDie=roll();p.manifestReady=true;}
@@ -107,8 +114,16 @@ const psylocke=(()=>{
     if(s.iceFirstRoll){s.iceFirstRoll.values[a.index]=value;s.iceFirstRoll.selected=[];delete s.iceFreezeChoice;}
     releaseChangedAnnouncement(s,rollContext(s),before);
    }
-   if(a.type==='manifestBoost'){const n=Math.ceil(dieValue(p.manifestDie,p)/2);p.manifestUsedTurn=s.turn;p.manifestReady=false;s.pending.manifestBonus=n;damage(s,n);if(s.pending.manifestHeal)p.hp=bounded(p.hp+n,60);}
-   if(a.type==='spendInfiltration'){p.infiltration--;const c=rollContext(s);c.dice[choice.index]=rerollDie(roll,c.dice,choice.index,c.scalar);}
+   if(a.type==='manifestBoost'){
+    const n=Math.ceil(dieValue(p.manifestDie,p)/2);
+    p.manifestUsedTurn=s.turn;p.manifestReady=false;s.pending.manifestBonus=n;damage(s,n);
+    if(s.pending.manifestHeal)p.hp=bounded(p.hp+n,60);
+    s.log.unshift(`Manifest adds ${n} attack damage for ${heroNames(s)[seat]}.`);
+   }
+   if(a.type==='spendInfiltration'){
+    p.infiltration--;const c=rollContext(s);c.dice[choice.index]=rerollDie(roll,c.dice,choice.index,c.scalar);
+    logStatusSpend(s,seat,'infiltration',1,`to reroll defence die ${choice.index+1} to ${c.dice[choice.index]}`);
+   }
    if(a.type==='psyRevealDone')s.psyReveal=null;
    return s;
   }
