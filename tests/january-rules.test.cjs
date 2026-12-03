@@ -695,6 +695,59 @@ test('Combo can still start a new Offensive Roll Phase after damage', () => {
   assert.equal(cardChoices(state,0,9).length,1);
 });
 
+test('Frostbite can turn five transferred shards into a Glide for the same turn', () => {
+  for (const convertAt of ['iceChoices', 'iceAfter', 'iceGlideOffer']) {
+    let state = begin([0,34], 'jan2027', 1);
+    state.players[1].freezer.shards = 5;
+    state.players[1].hand = [9];
+    state = step(announce(state, 'Frostbite', [1,2,3,4,5]), 'accept');
+    state = step(state, 'resolveTarget');
+    state = step(state, 'skipDefence');
+    state = step(state, 'settle');
+    assert.equal(state.stage, 'iceChoices');
+    assert.equal(state.players[0].hp, 45);
+    assert.equal(cardChoices(state, 1, 9).length, 0);
+    state = step(state, 'iceTransfer', {choice:4});
+    assert.equal(state.players[1].iceShard, 5);
+    if (convertAt==='iceChoices') state = step(state, 'iceConvert');
+    state = step(state, 'iceTransferDone');
+    assert.equal(state.stage, 'iceAfter');
+    if (convertAt==='iceAfter') state = step(state, 'iceConvert');
+    state = step(state, 'finishIcemanAfter');
+    assert.equal(state.stage, 'iceGlideOffer');
+    if (convertAt==='iceGlideOffer') state = step(state, 'iceConvert');
+    assert.equal(state.players[1].iceShard, 0);
+    assert.equal(state.players[1].glide, true);
+    assert.equal(legal(state).spendGlide, true);
+    state = step(step(state, 'spendGlide'), 'activateIcemanGlide');
+    assert.equal(state.pending.name, 'Everybody Chill');
+    assert.equal(state.turn, 1);
+    assert.equal(state.players[1].glide, false);
+    assert.equal(state.players[1].glideTurn, state.turn);
+    assert.equal(state.players[0].hp, 45);
+  }
+});
+
+test('Iceman can convert stored shards during Frostbite but cannot convert outside January response windows', () => {
+  let state = begin([34,34]);
+  state.players[0].freezer.shards = 5;
+  state = step(announce(state, 'Frostbite', [1,2,3,4,5]), 'accept');
+  state = step(step(step(state, 'resolveTarget'), 'skipDefence'), 'settle');
+  assert.equal(state.stage, 'iceChoices');
+  state.players[1].iceShard = 5;
+  assert.equal(step(state, 'iceConvert', {effectSeat:1}), state);
+  state = step(state, 'iceFreezerConvert');
+  assert.equal(state.players[0].freezer.glide, true);
+  state = step(state, 'iceTransfer', {choice:0});
+  assert.equal(state.players[0].glide, true);
+  const die = plain(state);
+  die.iceTask = null;
+  die.stage = 'cardRoll';
+  die.players[0].iceShard = 5;
+  die.cardRoll = {seat:0, id:25, dice:[4], resume:'main'};
+  assert.equal(step(die, 'iceConvert'), die);
+});
+
 test('Retribution respects full Illusion prevention before or after the token is spent', () => {
   for (const rules of ['jan2027', 'classic']) {
     for (const spendFirst of [true, false]) {

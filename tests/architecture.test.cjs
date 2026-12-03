@@ -698,7 +698,8 @@ function checkMatchInterface() {
         ninjutsu: 'ninjutsu.webp',
         protect: 'protect.webp',
         lightning: 'storm-lightning.webp',
-        gambitAces: Array(4).fill('ace.webp'),
+        gambitAces: ['diamond-ace.webp','heart-ace.webp','spade-ace.webp','club-ace.webp'],
+        molecularAcceleration: 'molecular-acceleration.webp',
         skeletalWarrior: 'warrior.webp',
         skeletalMage: 'mage.webp',
         boneGolem: 'golem.webp',
@@ -1824,6 +1825,48 @@ function checkMatchInterface() {
   match.click('gambitResolveRoll');
   assert.doesNotMatch(match.innerHTML,/aria-label="High Stakes ability effects"/);
 
+  for (const [eligible, expected] of [
+    [['club','spade','heart','diamond'], ['diamond','heart','spade','club']],
+    [['heart','diamond'], ['diamond','heart']],
+    [['club','spade'], ['spade','club']]
+  ]) {
+    const gambit = start(engine,[0,33],1);
+    gambit.stage = 'gambitSequence';
+    gambit.gambitTask = {seat:1,resume:'upkeep',queue:[
+      {kind:'accelerate',left:2,allowed:eligible,allocation:{[expected[0]]:1}}
+    ]};
+    context.testMatch = gambit;
+    vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+    assert.deepEqual([...match.innerHTML.matchAll(/data-action="gambitCharge"[^>]*data-status="([^"]+)"/g)]
+      .map(([,suit])=>suit),expected);
+    assert.match(match.innerHTML, /data-action="gambitCharge"[^>]*>[\s\S]*?1\/\d <img class="token-icon" src="molecular-acceleration\.webp" alt=""> allocated/);
+    assert.match(match.innerHTML, /<figcaption>Diamond · <span class="token-choice">0\/3 <img class="token-icon" src="molecular-acceleration\.webp" alt=""> allocated/);
+  }
+
+  for (const [suit, label] of [['heart','Heart'],['club','Club']]) {
+    const gambit = start(engine,[0,33],1);
+    gambit.stage = 'targeting';
+    gambit.pending = {name:'Bo Staff',damage:7,attack:true,gambit:{usesBlack:true}};
+    gambit.players[1].aces[suit].charge = suit==='heart'?4:2;
+    gambit.players.forEach(player => {player.hand = [];});
+    context.testMatch = gambit;
+    vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+    const assertAceEffect = () => {
+      assert.match(match.innerHTML,new RegExp(`aria-label="${label} Ace effects"[\\s\\S]*?src="${suit}-ace\\.webp" alt="Printed ${label} Ace effects"`));
+    };
+    match.click('gambitExplode',undefined,`data-status="${suit}"`);
+    assertAceEffect();
+    match.click('roll-request');
+    assertAceEffect();
+    match.click('advance-roll');
+    assertAceEffect();
+    match.click('inspect-ace',suit==='heart'?1:3,'data-seat="1"');
+    assert.equal(element('viewer-image').src,`${suit}-ace.webp`);
+    element('viewer').close();
+    match.click('gambitResolveRoll');
+    assert.doesNotMatch(match.innerHTML,/aria-label="(?:Heart|Club) Ace effects"/);
+  }
+
   const stormCharge = start(engine,[38,0]);
   stormCharge.stage = 'offence';
   Object.assign(stormCharge.players[0].upgrades,{Thunderstorm:20,Gust:21});
@@ -2322,6 +2365,17 @@ function checkMatchInterface() {
   glide.pending = {name:'Everybody Chill',iceman:{path:'Cold Treat'}};
   glide.players[0].glide = true;
   glide.players.forEach(player => {player.hand = [];});
+  const transferred = plain(glide);
+  transferred.rules = 'jan2027';
+  Object.assign(transferred.players[0],{glide:false,iceShard:5});
+  context.testMatch = transferred;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assertEffectControl('Iceman', 'iceConvert');
+  assert.doesNotMatch(match.innerHTML, /data-action="spendGlide"/);
+  match.click('iceConvert');
+  assertEffectControl('Iceman', 'spendGlide');
+  assert.equal(savedMatch().players[0].iceShard, 0);
+
   context.testMatch = plain(glide);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   assertEffectControl('Iceman', 'spendGlide');
