@@ -53,6 +53,8 @@ let resultId=null, testUsed=false, capturedResult=null, outboxError=false;
 let rollRequest;
 let lastTokenResult;
 let selectedDefence;
+let showEarlierActions = false;
+const recentActionCount = 50;
 let luckyHopeDraft;
 try {
   const raw = localStorage.getItem(storageKey);
@@ -2483,7 +2485,12 @@ function arena(seat, responding, decisionSeat) {
   } else if(!state.response&&state.jeanTask&&state.stage==='jeanChoices'&&!state.cardRoll&&!state.retry){
     const t=state.jeanTask,h=t.queue[0],player=state.players[t.seat];phase='Jean Grey';heading=names[t.seat];
     if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail=`You hold ${player[h.key]??0}/${statusCap(player,h.key)}. Spend existing tokens first if desired, then collect the whole batch; excess is lost.`;content=button('jeanCollect','Collect the whole batch','class="primary"');}
-    if(h.kind==='passive'){heading='Dark Phoenix · matching numbers';detail='The activated ability has three matching numbers. Choose the bonus before resolving its other effects.';content=(!p.pure?button('jeanPassive','Add 2 attack damage','data-status="damage"'):'')+button('jeanPassive','Inflict Phoenix Burn','data-status="burn"');}
+    if(h.kind==='passive'){
+      heading='Dark Phoenix · matching numbers';
+      detail=player.paralyze&&!p.ultimate?'The form passive still applies while Paralyze blocks status effects from the Offensive Ability.':
+        'Three matching numbers activate the form passive. Choose the bonus before resolving the Offensive Ability.';
+      content=(!p.pure?button('jeanPassive','Add 2 attack damage','data-status="damage"'):'')+button('jeanPassive','Inflict Phoenix Burn','data-status="burn"');
+    }
     if(h.kind==='essence'){heading='Essence';content=button('jeanEssence','Gain 2 Flame Blast','data-status="flameBlast"')+button('jeanEssence','Gain 4 Acuity','data-status="acuity"');}
   } else if(!state.response&&state.iceTask&&state.stage==='iceChoices'&&!state.cardRoll&&!state.retry){
     const t=state.iceTask,h=t.queue[0],player=state.players[t.seat];phase='Iceman';heading=names[t.seat];
@@ -3560,7 +3567,10 @@ function arena(seat, responding, decisionSeat) {
       highStakes || defenceReference()+effectAbilityReference(heading)}
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
     <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) : content}</div>
-    <details class="action-log" data-disclosure="action-log"><summary>Action log</summary><ol reversed>${state.log.slice(0,35).map(event=>`<li>${event}</li>`).join('')}</ol></details>
+    <details class="action-log" data-disclosure="action-log"><summary>Action log</summary>
+      <ol reversed start="${state.log.length}">${(showEarlierActions?state.log:state.log.slice(0,recentActionCount)).map(event=>`<li>${event}</li>`).join('')}</ol>
+      ${state.log.length>recentActionCount?button('toggle-action-log',showEarlierActions?'Show recent actions':'Show earlier actions'):''}
+    </details>
     ${matchTools(responding)}
     </section>`;
 }
@@ -4491,6 +4501,12 @@ match.addEventListener('change', event => {
   }
 });
 match.addEventListener('click', event => {
+  if(event.target.closest('button[data-action]')?.dataset.action==='toggle-action-log'){
+    showEarlierActions=!showEarlierActions;
+    render();
+    match.querySelector('button[data-action="toggle-action-log"]')?.focus();
+    return;
+  }
   const summary = event.target.closest('summary');
   const panel = summary?.parentElement;
   if (panel?.matches('details[data-effect-owner]') && !panel.open) {
@@ -4799,7 +4815,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.81'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.82'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

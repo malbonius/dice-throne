@@ -352,12 +352,15 @@ function finishUpkeep(state, roll, random) {
     if (player.fireMastery&&!state.upkeepMasteryChecked) applyUpkeepMaintenance(state,'fireMastery');
   }
   const settlements = state.players.map((_, seat) => {
-    const sources = Object.keys(upkeepDamageSources(state, seat));
+    const damageSources = upkeepDamageSources(state, seat);
+    const sources = Object.keys(damageSources);
     const unpreventable = upkeepUnpreventable(state, seat);
     if (unpreventable) sources.push('Cursed');
-    return {amount: upkeepIncoming(state, seat) + unpreventable, sources};
+    const gross = Object.values(damageSources).reduce((total, amount) => total + amount, unpreventable);
+    return {amount: upkeepIncoming(state, seat) + unpreventable, gross, sources};
   });
-  for (const [seat, {amount, sources}] of settlements.entries()) {
+  for (const [seat, {amount, gross, sources}] of settlements.entries()) {
+    logDamageTotal(state, seat, `Upkeep (${sources.join(', ')})`, gross, amount);
     if (!amount) continue;
     const saved = takeDamage(state.players[seat], amount);
     add(`${names[seat]} takes ${amount} Upkeep damage from ${sources.join(', ')}.`);

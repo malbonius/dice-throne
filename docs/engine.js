@@ -77,6 +77,9 @@ function discardSpirits(player,choice){
  for(const key of spiritTypes)player[key]=(player[key]??0)-choice[key];
  return spiritTotal(choice);
 }
+function logStatusSpend(state, seat, key, amount = 1, detail = '') {
+  state.log.unshift(`${heroNames(state)[seat]} spends ${amount} ${statusLabel(key)}${detail ? ' ' + detail : ''}.`);
+}
 const paladinBuffs=['protect','retribution','crit','accuracy'];
 const statusLabel = s=>s==='rps'?'RPS':s==='donut'?'Donut':s==='onomatopoeia'?'Onomatopoeia':s==='cheer'?'Cheer':s==='eggNog'?'Egg Nog':s==='strengthOcean'?'Strength of the Ocean':s==='strengthMountain'?'Strength of the Mountain':s==='strengthSky'?'Strength of the Sky':s==='windShear'?'Wind Shear':s==='ionicEnergy'?'Ionic Energy (1)':s==='ionicEnergy2'?'Ionic Energy (2)':s==='forceField'?'Force Field':s==='flameBlast'?'Flame Blast':s==='phoenixBurn'?'Phoenix Burn':s==='iceShard'?'Ice Shard':s==='diceCube'?'Dice Cube':s==='battlePlan'?'Battle Plan':s==='focusFire'?'Focus Fire':s==='probabilityManipulation'?'Probability Manipulation':s==='realityWarp'?'Reality Warp':s==='bagOfTricks'?'Bag of Tricks':s==='dejaVu'?'Déjà Vu':s==='crimsonBands'?'Crimson Bands':s==='cosmicRay'?'Cosmic Ray':s==='cosmicFlare'?'Cosmic Flare':s==='covertOps'?'Covert Ops':s==='timeBomb'?'Time Bomb':s==='kineticEnergy'?'Kinetic Energy':s==='vibraniumSuit'?'Vibranium Suit':s==='chargedGem'?'Charged Gem':s==='sunMarked'?'Sun Marked':s==='guardBreak'?'Guard Break':s==='regenerate1'?'Regenerate (1)':s==='regenerate'?'Regenerate (2)':s==='decrepify'?'Decrep-ify':s==='grim'?'Grim Pursuit':s==='nyraBond'?'Nyra’s Bond':s==='tactical'?'Tactical Advantage':s==='backStrike'?'Back Strike':s==='bloodPower'?'Blood Power':s==='mesmerize'?'Mesmerize':s==='blindingLight'?'Blinding Light':s==='holyPresence'?'Holy Presence':s==='powderKeg'?'Powder Keg':s==='doubloon'?'Cursed Doubloon':s==='barbed'?'Barbed Vine':s==='smoke'?'Smoke Bomb':s==='delayedPoison'?'Delayed Poison':s==='blessing'?'Blessing of Divinity':s==='fireMastery'?'Fire Mastery':s==='sneak'?'Sneak Attack':s[0].toUpperCase()+s.slice(1);
 const statusCap=(p,key)=>['donut','onomatopoeia'].includes(key)?2:key==='rps'?1:key==='cheer'?3:key==='eggNog'?5:mysticBrawler.keys.includes(key)?mysticBrawler.caps[key]:key==='coal'?4:key==='gift'?3:alchemist.types.includes(key)?alchemist.limits[key]:key==='rage'?3:key==='tornado'?4:key==='influence'?3:key==='skyward'?2:['ionicEnergy','ionicEnergy2'].includes(key)?rogue.cap(p):key==='infiltration'?2:key==='acuity'?4:key==='flameBlast'?5:key==='iceShard'?5:key==='diceCube'?2:key==='dissolution'?2:key==='battlePlan'?4:key==='support'?3:key==='focusFire'?2:key==='electrokinesis'?4:key==='probabilityManipulation'?2:key==='crackle'?3:key==='spellbound'?3:['illusion','bagOfTricks'].includes(key)?2:key==='premonition'?3:key==='cosmicRay'||key==='radiance'?2:key==='cosmicFlare'?3:key==='covertOps'?3:['agility','timeBomb'].includes(key)?2:key==='kineticEnergy'?(p.upgrades?.['Energy Absorption']?7:8):key==='feather'?(p.featherCap??5):key==='dreadful'?5:key==='synth'?7:key==='tactical'?(p.tacticalCap??5):key==='bloodPower'?5:key==='chi'?(p.chiCap??5):key==='fireMastery'?(p.masteryCap??5):['delayedPoison','wither','holyPresence','bleed','reload','honor','shame','prey','wound','regenerate','regenerate1','guardBreak'].includes(key)?2:['evasive','poison','cleanse','ninjutsu','nanite','flight','grim'].includes(key)?3:1;
@@ -1918,7 +1921,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         else if(seat===s.active)hit.returnProtect=(hit.returnProtect??0)+1;
         else {hit.protect=(hit.protect??0)+1;updateDamage(hit);}
       }
-      s.log.unshift(`${heroNames(s)[seat]} spends ${statusLabel(action.type)}.`);
+      const detail={crit:'to add 4 attack damage',accuracy:'to make the attack undefendable',
+        protect:'to prevent half the incoming damage',retribution:'to return half the incoming damage'}[action.type];
+      logStatusSpend(s,seat,action.type,1,detail);
       return s;
     }
     if(['useCleanse','boostChi','preventChi'].includes(action.type)){
@@ -2161,7 +2166,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       else if(k==='realityWarp'&&p.scarletWarpApplied)continue;
       else if(k==='webbed'){if(!p.webAfter)spiderMan.inflict(state,1-state.active,state.active,!!(p.ultimate||p.stun));}
       else if(k==='timeBomb')blackWidow.inflict(state,1-state.active);
-      else if(k==='phoenixBurn'&&p.phoenixBurnPassive)psylocke.withoutAbility(state,()=>grantStatus(defender,k));
+      else if(k==='phoenixBurn'&&p.phoenixBurnPassive){
+        const alreadyBurning=defender.phoenixBurn;
+        psylocke.withoutAbility(state,()=>grantStatus(defender,k));
+        if(!alreadyBurning&&defender.phoenixBurn)add(`Dark Phoenix inflicts Phoenix Burn on ${names[1-state.active]} after targeting.`);
+      }
       else grantStatus(defender,k,k==='delayedPoison'||k==='nanite'||k==='bleed'||k==='shame'||k==='prey'||k==='wound'||k==='focusFire'||k==='diceCube'||k==='influence'?p[k]:1);
     }
     delete p.cardStatuses;
@@ -2209,7 +2218,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.attack&&!p.pure&&!p.ultimate&&attacker.wither)p.witherReduction=attacker.wither;
     const parlayBlocked=!!attacker.parlay;
     p.damage+=(p.collateral??0);
-    if(parlayBlocked){p.damage=0;p.parlayBlocked=true;}
+    if(parlayBlocked){
+      logDamageTotal(state,1-state.active,`${p.name} (Parlay)`,p.damage,0);
+      p.damage=0;p.parlayBlocked=true;
+    }
     if(state.cards){
       p.grossDamage=p.damage;
       if(p.prevention||p.decrepReduction||p.witherReduction||p.blindingHalf||p.shameReduction)updateDamage(p);
@@ -3289,7 +3301,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const seat=cardActor(previous);
       state.response=null;
       state.evasionSeat=seat;state.evasionReturnStage='upkeep';
-      removeStatus(state.players[seat],'evasive');state.effectDie=roll();state.stage='evasion';break;
+      removeStatus(state.players[seat],'evasive');state.effectDie=roll();state.stage='evasion';
+      logStatusSpend(state,seat,'evasive',1,'against Upkeep damage');
+      break;
     }
     case 'chooseMastery': {
       psylocke.useAbility(state);
@@ -3747,7 +3761,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'finishIcemanResolved': continueOffence(state.pending);break;
     case 'finishIcemanAfter': finishRoll();break;
     case 'skipGlide': state.stage='main';break;
-    case 'spendGlide': {const target=iceman.path(state);removeStatus(attacker,'glide');attacker.glideTurn=state.turn;startOffensiveRoll(state,roll);state.iceGlideTarget=target;if(!attacker.knockdown)state.stage='iceGlideReady';break;}
+    case 'spendGlide': {
+      const target=iceman.path(state);
+      removeStatus(attacker,'glide');attacker.glideTurn=state.turn;startOffensiveRoll(state,roll);
+      state.iceGlideTarget=target;
+      if(!attacker.knockdown)state.stage='iceGlideReady';
+      logStatusSpend(state,state.active,'glide',1,`to follow the path to ${target}`);
+      break;
+    }
     case 'activateIcemanGlide': return transitionCore({...state,stage:'iceGlideDeclare'},{type:'declare',ability:state.iceGlideTarget},roll,random,true);
     case 'finishGambitAbility':
       resolveAbility();break;
@@ -3955,6 +3976,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.players[state.evasionSeat].evasive--;
       state.effectDie = roll();
       state.stage = 'evasion';
+      logStatusSpend(state,state.evasionSeat,'evasive',1,`against ${action.type==='evadeReturn'?'return':'incoming'} damage`);
       break;
     case 'resolveEvade': {
       const token=state.evasionToken??'evasive';
@@ -4057,6 +4079,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(thorSaved)defender.hp=1;
       rogue.drive(state,1-state.active,defenderDamage);
       const returnDamage=returnDamageFor(state);
+      const returnGross=returnDamageFor(state,true);
       const vine=consumeVine();
       if(vine)add(`Barbed Vine adds ${vine} to ${names[state.active]}’s incoming damage.`);
       psylocke.useAbility(state);
@@ -4074,6 +4097,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(p.webAfter||p.spiderInvisiblePunch||attacker.combo)p.spiderSettled=true;
       if(p.dawnUsed)sunElf.setDial(attacker,attacker.sunDial-4);
       add(`${names[1-state.active]} takes ${defenderDamage} damage${returnDamage ? ` and ${names[state.active]} takes ${returnDamage}` : ''}.`);
+      if(p.grossDamage!==undefined){
+        const base=p.abilityDamage===undefined?undefined:p.abilityDamage+(p.collateral??0);
+        logDamageTotal(state,1-state.active,p.name??'Attack',p.grossDamage,defenderDamage,{base,reduction:attackReduction(p),toNyra});
+      }
+      logDamageTotal(state,state.active,'Return damage',returnGross,returnDamage);
       if(thorSaved){
         const message=`Indomitable Will! activates. ${names[1-state.active]} survives at 1 Health.`;
         add(message);
@@ -4114,6 +4142,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'continueHit': finishSettledRoll();break;
     case 'resolveSideDamage': {
       const event=state.sideDamage,receiver=state.players[event.seat],damage=sideIncoming(event);
+      logDamageTotal(state,event.seat,event.source,event.amount,damage);
       if(event.cosmicFlare){
         state.upkeepFlareDamage=damage;state.cosmicFlareChecked=true;
         removeStatus(attacker,'cosmicFlare');

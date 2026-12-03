@@ -155,6 +155,22 @@ function sideIncoming(event) {
   });
 }
 
+function logDamageTotal(state, seat, source, gross, damage, {base, reduction = 0, toNyra = 0} = {}) {
+  if (damage + toNyra + reduction > gross) return;
+  const starting = Math.min(gross, Math.max(0, base ?? gross));
+  const added = gross - starting;
+  const prevented = Math.max(0, gross - reduction - damage - toNyra);
+  if (!added && !reduction && !prevented && !toNyra) return;
+  const parts = [
+    `${starting} ${base===undefined?'incoming':'base'}`,
+    added && `+ ${added} added`,
+    reduction && `− ${reduction} reduced`,
+    prevented && `− ${prevented} prevented`,
+    toNyra && `− ${toNyra} taken by Nyra`
+  ].filter(Boolean);
+  state.log.unshift(`${source} → ${heroNames(state)[seat]}: ${parts.join(' ')} = ${damage} damage.`);
+}
+
 function startSideDamage(state, seat, amount, source, endTurn = false, extra = {}) {
   const parent = state.sideDamage;
   const pantherLocked = !!(extra.pantherLocked || attackLocked(state));
