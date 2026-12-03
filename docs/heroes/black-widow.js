@@ -20,7 +20,12 @@ const blackWidow=(()=>{
     ['Red Room Training II',1,'Red Room Training',{}]
   ];
   const cards=[['Cunning!',2,'main'],['Undercover Mission!',2,'main'],['Elude!',1,'roll'],['Subversion!',1,'roll'],['Recoil!',0,'roll'],['Assemblé!',1,'instant'],['Smoke Screen!',0,'main']];
+  const subversionId=30;
   const count=p=>Object.keys(p.upgrades??{}).length;
+  const upgradesPlayedThisTurn=(s,seat)=>{
+    const p=s.players[seat];
+    return p.widowUpgradeTurn===s.turn ? p.widowUpgradesPlayed??0 : 0;
+  };
   function sync(p){p.timeBomb=(p.timeBombTimers??[]).length;}
   function inflict(s,seat,source=s.active,ticks){if(psylocke.block(s,s.players[seat],'timeBomb'))return;
     const p=s.players[seat];p.timeBombTimers??=[];
@@ -46,7 +51,8 @@ const blackWidow=(()=>{
   function install(s,seat,card,random,deferDraw=false){
     const p=s.players[seat],c=seatCard(s,seat,card),draw=!!p.upgrades['Red Room Training'];
     p.upgrades[c.slot]=card;
-    p.widowUpgradesPlayed=(p.widowUpgradeTurn===s.turn?p.widowUpgradesPlayed??0:0)+1;p.widowUpgradeTurn=s.turn;
+    p.widowUpgradesPlayed=upgradesPlayedThisTurn(s,seat)+1;
+    p.widowUpgradeTurn=s.turn;
     if(card===19)s.widowReveal={seat,target:1-seat,cards:s.players[1-seat].hand.slice(),resume:s.stage};
     if(draw&&!deferDraw)drawCards(p,1,random);
     return draw?1:0;
@@ -73,7 +79,7 @@ const blackWidow=(()=>{
   function task(s,seat,kind,cards,extra={}){s.widowTask={seat,kind,cards,resume:s.stage,...extra};}
   return {
     leafletPositives: {agility: true},
-   id,board,upgrades,cards,promoId:33,count,sync,inflict,removeBomb,advance,advanceAll,upgradeChoices,install,refresh,incoming,half,canCovert,
+   id,board,upgrades,cards,promoId:33,count,sync,inflict,removeBomb,advance,advanceAll,upgradeChoices,install,refresh,incoming,half,canCovert,subversionId,upgradesPlayedThisTurn,
     initialize(s,seat){Object.assign(s.players[seat],{covertOps:3,agility:0});},
     complexity: 4,
     defenceDiceCount(p){return p.upgrades?.defence?4:3;},
@@ -90,7 +96,7 @@ const blackWidow=(()=>{
         const phase=s.sideDamage?{...s,stage:s.sideDamage.resume}:s;
         return s.widowAgility?.seat===seat&&rollPhase(phase)&&[5,6].includes(s.widowAgility.dice[0])?one:[];
       }
-      if(card===30)return canPlayEarlyAttackModifier(s,seat)||seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
+      if(card===subversionId)return canPlayEarlyAttackModifier(s,seat)||seat===s.active&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked&&['defence','defenceResponse','damage','locked'].includes(s.stage)?one:[];
       if(card===31)return incoming(s,seat)&&hit?.attack&&seat!==s.active&&!hit.ultimate?one:[];
       return one;
     },
@@ -103,7 +109,11 @@ const blackWidow=(()=>{
       if(card===29){
         s.widowAgility.eludePlayed=true;return true;
       }
-      if(card===30){addAttackDamage(s.pending,2+(p.widowUpgradeTurn===s.turn?p.widowUpgradesPlayed:0));return true;}
+      if(card===subversionId){
+        p.widowSubversionTurn=s.turn;
+        addAttackDamage(s.pending,2+upgradesPlayedThisTurn(s,seat));
+        return true;
+      }
       if(card===32){grantStatus(p,'agility',2);return true;}
       return false;
     },

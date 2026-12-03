@@ -1723,6 +1723,44 @@ function checkMatchInterface() {
   match.click('widowRevealDone');
   assert.equal(savedMatch().widowReveal, null);
 
+  const subversion = start(engine, [25,31]);
+  Object.assign(subversion.players[0], {hand:[20,21,30], cp:10});
+  context.testMatch = subversion;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assert.match(match.innerHTML, /Upgrades played this turn: <strong>0<\/strong>/);
+  for (const [index, card] of [20,21].entries()) {
+    match.click('open-hand',0);
+    hand.click('select-card',card);
+    hand.click('playCard',card);
+    const counter = new RegExp(`Upgrades played this turn: <strong>${index+1}</strong>`);
+    assert.match(match.innerHTML,counter);
+    assert.match(hand.innerHTML,counter);
+  }
+  vm.runInContext(`state.stage='defence'; state.pending={name:'Baton Strike',attack:true,damage:5,grossDamage:5,returnDamage:0}; render();`,context);
+  match.click('open-hand',0);
+  hand.click('select-card',30);
+  hand.click('playCard',30);
+  assert.ok(savedMatch().players[0].discard.includes(30));
+  assert.equal(savedMatch().pending.grossDamage,9);
+  assert.match(match.innerHTML, /Upgrades played this turn: <strong>2<\/strong>/);
+  element('hand-dialog').close();
+  vm.runInContext('state.turn++; render();',context);
+  assert.doesNotMatch(match.innerHTML, /Upgrades played this turn/);
+  vm.runInContext('state.players[0].hand=[30]; render();',context);
+  assert.match(match.innerHTML, /Upgrades played this turn: <strong>0<\/strong>/);
+
+  const hammer = start(engine,[25,31],1);
+  hammer.rules = 'jan2027';
+  hammer.players[1].hand = [19];
+  context.testMatch = hammer;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  assert.match(match.innerHTML, /data-effect-row="mjolnir"[^>]*>\s*<summary>[^]*?Mjölnir · discard a card to throw[^]*?<\/summary>[^]*?data-action="thorPassive"[^]*?Discard Hammered II[^]*?data-action="inspect-card"/);
+  match.click('thorPassive',0);
+  assert.ok(savedMatch().players[1].discard.includes(19));
+  assert.doesNotMatch(match.innerHTML, /data-effect-row="mjolnir"/);
+  vm.runInContext(`state.stage='main1'; state.sideDamage=null; state.response=null; state.players[1].hand=[32]; render();`,context);
+  assert.match(match.innerHTML, /data-effect-row="mjolnir"[^>]*>\s*<summary>[^]*?Mjölnir · discard a card to retrieve/);
+
   const pirateInspection = start(engine,[8,31]);
   pirateInspection.stage = 'pirateChoice';
   pirateInspection.pirateChoice = {kind:'inspect',seat:0,resume:'main1'};

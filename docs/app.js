@@ -628,6 +628,13 @@ function heroStateRows(seat, scope) {
   return rows.length ? `<div class="hero-states">${rows.map(row=>`<div class="hero-state-row">${row}</div>`).join('')}</div>` : '';
 }
 
+function subversionCounter(seat) {
+  const player = state.players[seat];
+  if (!state.cards || heroId(state,seat)!==blackWidow.id ||
+      (!player.hand.includes(blackWidow.subversionId) && player.widowSubversionTurn!==state.turn)) return '';
+  return `<span role="status">Subversion! · Upgrades played this turn: <strong>${blackWidow.upgradesPlayedThisTurn(state,seat)}</strong></span>`;
+}
+
 function hero(seat, decisionSeat, responding) {
   const p = state.players[seat];
   const statuses = heroStatuses(seat);
@@ -640,6 +647,7 @@ function hero(seat, decisionSeat, responding) {
           <span class="seat-label">Player ${seat + 1}</span>
           <h2>${names[seat]}</h2>
           <div class="vitals"><span><strong>${p.hp}</strong> Health</span><span><strong>${p.cp}</strong> CP</span></div>
+          ${subversionCounter(seat)}
           ${canEditTestVitals() ? button('test-vitals', 'Edit Health / CP',
             `class="test-vitals-button" data-index="${seat}" aria-label="Edit ${names[seat]}’s Health and CP" aria-haspopup="dialog"`) : ''}
         </div>
@@ -830,7 +838,8 @@ function handPanel() {
   if(!state.cards || state.stage==='finished')return '';
   const seat=handSeat, options=handOptions(seat);
   const canSell = !rollRequest && canPlayFromHand(state, seat) && isSelling(state) && seat===state.active;
-  if(!options.length)return '<p>No cards in hand.</p>';
+  const upgradeCount = subversionCounter(seat);
+  if(!options.length)return `${upgradeCount}<p>No cards in hand.</p>`;
   const groups={playable:[],unavailable:[]};
   for(const {id,choices} of options){
     const c=seatCard(state,seat,id);
@@ -843,7 +852,7 @@ function handPanel() {
       ${canSell?button('sell','Sell for 1 CP',`data-index="${id}"`):''}</div>`:''}`;
     groups[choices.length?'playable':'unavailable'].push(entry);
   }
-  return [['Playable now',groups.playable],['Unavailable now',groups.unavailable]]
+  return upgradeCount + [['Playable now',groups.playable],['Unavailable now',groups.unavailable]]
     .filter(([,cards])=>cards.length)
     .map(([heading,cards])=>`<section class="hand-group"><h3>${heading}</h3><div class="hand-grid">${cards.join('')}</div></section>`).join('');
 }
@@ -3755,7 +3764,10 @@ function matchEffects(state, responding, renderButton) {
   if(cyclops.canRecourse(state,responding))direct('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack','','damage');
   if(thor.canDraw(state,responding)&&!state.thorOverflow)direct('thorDraw','Spend 4 Electrokinesis · draw a card');
   if(thor.canMove(state,responding))group('mjolnir',`Mjölnir · discard a card to ${thor.holder(state,responding)===responding?'throw':'retrieve'}`,
-    player.hand.map((id,i)=>previewableOption(state,responding,id,renderButton('thorPassive',`Discard ${seatCard(state,responding,id).name}`,`data-index="${i}"`))),'other','mjolnir');
+    player.hand.map((id,i)=>{
+      const discard = renderButton('thorPassive',`Discard ${seatCard(state,responding,id).name}`,`data-index="${i}"`);
+      return discard && previewableOption(state,responding,id,discard);
+    }),'other','mjolnir',true);
 
   if(state.iceFreezeChoice||gambit.forced(state)||cyclops.choosing(state)||state.thorOverflow||
     state.thorTask&&state.stage==='thorSequence'||state.conjureTask||state.lokiTask||state.lokiIllusion||state.lokiBag?.kind==='choose') return rows;
@@ -4760,7 +4772,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.78'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.80'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.78 (Time Bomb, Agility, Mjölnir and Hero details). This patch builds on game 0.53.77.
+Current version is Playtest 0.53.80. This patch builds on 0.53.79.
+
+## Subversion! and Mjölnir — Playtest 0.53.80
+
+Black Widow’s player panel and hand show the current-turn upgrade count while she holds Subversion! or has played it that turn. The display and the card’s damage use the same counter. Mjölnir retains its throw or retrieve heading in Available Effects with one or more eligible discard choices. Each choice includes its discard action and card preview.
+
+## January Roll Phase conclusion — Playtest 0.53.79
+
+The January rules limit the conclusion of the Roll Phase after damage to effects with timing that applies there. The engine closes ordinary card and token actions during those effects, and the same checks drive the hand and Available Effects. Head Bash! remains playable on a qualifying hit. Combo and Glide still start their additional Roll Phases. Subsidiary dice and separate incoming damage keep their own response windows.
+
+The official Advanced Rules and Clarifications section **List of Damage Dealt Successfully Effects** specifies Defensive Roll Phase Step 7, with Combo and Head Bash! as examples. The playtest already supports Elude! on an open Agility roll and removes Decrep-ify at the end of the Roll Phase. [Dice Throne Advanced Rules and Clarifications](https://docs.google.com/document/d/1_GJz22nkGmcEjThXgEUlb8OykrNNigs33xpSywnwTRc/edit)
 
 ## Time Bomb, Agility, Mjölnir and Hero details — Playtest 0.53.78
 

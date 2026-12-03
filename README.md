@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.78
+# Dice Throne Offline — Playtest 0.53.80
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,16 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.78
+## Latest update — 0.53.80
 
-Time Bomb displays each bomb’s countdown. Agility shows its explanation beside the token icon, and Mjölnir’s discard list uses plain card names. Desktop Hero details start open with a fixed heading. Apply this patch over 0.53.77.
+Black Widow shows the upgrades played this turn while Subversion! is in hand or has been played that turn. Thor’s Mjölnir keeps its heading in Available Effects with a single card to discard. Apply this patch over 0.53.79.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.79 | Closed ordinary card and token actions during the January Roll Phase conclusion and retained specific timings such as Head Bash! and Combo. |
+| 0.53.78 | Showed each Time Bomb countdown, clarified Agility roll text, simplified Mjölnir’s discard list and opened desktop Hero details by default. |
 | 0.53.77 | Removed the extra Poison icon from Delayed Poison choices. |
 | 0.53.76 | Confined the incoming damage strip to the match area. |
 | 0.53.75 | Added a live incoming damage strip, including defence and prevention updates and player order for simultaneous damage. |
