@@ -178,6 +178,18 @@ function discardRandom(p,random){
 const attackLocked=s=>s.pending?.rollLock||s.deadpoolTask?.locked||s.deadpoolFourthResume?.locked||s.santaTask?.locked||s.santaNogRoll?.locked||s.mysticTask?.locked||s.krampusTask?.locked||s.krampusActivation?.locked||s.jeanTask?.locked||s.pending?.ultimate&&['jeanAbility','jeanResolved','psyAbility','paralyzeAfter','rogueAbility','rogueInfluence','rogueSkyward','stormCharge','stormAbility','stormResolved','stormChoices','deadpoolAbility','deadpoolPrepared','deadpoolResolved','santaAbility','santaTarget','santaRoll','santaPrepared','mysticAbility','mysticStrongTarget','mysticContest','mysticPrepared','mysticResolved','krampusAbility','krampusPrepared','krampusResolved','alchemistAbility','alchemistChoices','alchemistPotions','alchemistDefence','wolverineAbility','wolverineResolved','wolverineBarrage','wolverineRemove','wolverineSevere','alphaRoll'].includes(s.stage)||s.iceTask?.locked||s.pending?.ultimate&&['iceAbility','iceResolved'].includes(s.stage)||s.gambitTask?.locked||s.pending?.ultimate&&s.stage==='gambitAbility'||s.cyclopsTask?.locked||s.pending?.ultimate&&s.stage==='cyclopsAbility'||s.thorTask?.locked||s.pending?.ultimate&&s.stage==='thorAbility'||s.lokiBag?.locked||s.pending?.ultimate&&['lokiChoices','lokiAbility'].includes(s.stage)||s.pending?.ultimate&&['strangeSpells','strangeAbility'].includes(s.stage)||s.cosmicRayRoll?.locked||s.pending?.ultimate&&['widowAbility','widowSearch'].includes(s.stage)||s.sideDamage?.pantherLocked||s.pending?.ultimate&&s.stage==='pantherAbility'||(s.pending?.ultimate||s.pending?.stun)&&s.stage==='sunMarked'||s.pending?.ultimate&&['forgeSearch','forgeAbility'].includes(s.stage)||s.pending?.ultimate&&s.stage==='duelMove'||s.ravenActivation?.locked||s.pending?.ultimate&&['ravenAbility','prey','druidReady'].includes(s.stage)||s.undeadRoll?.resume==='locked'||s.stage==='undeadRemove'&&s.undeadResume==='locked'||s.stage==='locked'||s.horseRoll?.resume==='locked'||s.gunReload?.resume==='locked'||s.artRoll?.resume==='locked'||s.seraphRoll?.resume==='locked'||s.stage==='sideDamage'&&s.sideDamage.resume==='locked'||s.ninjutsuReturnStage==='locked'||s.pending?.ultimate&&['sneakOffer','growSpirits','evasion'].includes(s.stage);
 const january2027 = s => s.rules === 'jan2027';
 
+const rollConclusionStages = new Set([
+ 'postHit','paladinReward','undeadReady','iceAfter','iceGlideOffer','spiderAfter',
+ 'spiderCombo','santaExtraRoll','finishRollAfterKeg'
+]);
+
+function resolvingRollConclusion(s) {
+ return rollConclusionStages.has(s.stage) ||
+   s.stage==='undeadRemove'&&s.undeadResume==='rollEnd' ||
+   s.stage==='pirateChoice'&&s.pirateChoice?.after==='finishRoll' ||
+   s.stage==='iceChoices'&&s.iceTask?.resume==='iceAfter';
+}
+
 function januarySubsidiaryRoll(s) {
  const ctx=rollContext(s);
  if(!ctx?.dice.length || ctx.dice===s.dice || ctx.dice===s.defenceDice) return false;
@@ -244,7 +256,7 @@ function januaryEffectAllowed(s,seat,a) {
  if(seat!==s.active&&(attackLocked(s)||!s.response?.january&&!januarySpecialEffect(s,seat,a.type)))return false;
  if(januarySubsidiaryRoll(s))return januaryDiceEffect(s,seat,a);
  if(s.sideDamage)return januaryPreventionEffects.has(a.type);
- return true;
+ return !resolvingRollConclusion(s);
 }
 
 // Voluntary actions that share the same eligibility checks as Available effects.
@@ -344,8 +356,12 @@ function cardChoices(s,seat,id) {
  if(january2027(s)){
   if(s.stage==='defenceException'||s.stage==='turnEnd')return [];
   if(!canPlayFromHand(s,seat)||seat!==s.active&&(!s.response?.january||attackLocked(s)))return [];
-  if(januarySubsidiaryRoll(s)&&!januaryCardChangesDice(s,seat,id))return [];
-  if(s.sideDamage&&!januarySubsidiaryRoll(s)&&!januaryIsolatedCard(s,seat,id))return [];
+  if(januarySubsidiaryRoll(s)){
+    if(!januaryCardChangesDice(s,seat,id))return [];
+  }else if(s.sideDamage){
+    if(!januaryIsolatedCard(s,seat,id))return [];
+  }else if(resolvingRollConclusion(s)&&
+    !(s.stage==='postHit'&&heroId(s,seat)===barbarian.id&&id===barbarian.headBashId))return [];
  }
  if(s.deadpoolRps||s.deadpoolRemoval||s.deadpoolTask&&s.stage==='deadpoolChoices')return [];
  if((s.deadpoolDonutRoll||s.deadpoolLucky)&&![8,9,11,12,13,14,16,18].includes(id))return [];

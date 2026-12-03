@@ -11,7 +11,7 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 
 ## Latest update — 0.53.80
 
-Black Widow shows the upgrades played this turn while Subversion! is in hand or has been played that turn. Thor’s Mjölnir keeps its heading in Available Effects with a single card to discard. Apply this patch over 0.53.79.
+Black Widow shows the upgrades played this turn while Subversion! is in hand or has been played that turn. Thor’s Mjölnir keeps its heading in Available Effects with a single card to discard. This cumulative patch updates 0.53.78 or 0.53.79 directly to 0.53.80.
 
 ## Previous releases
 

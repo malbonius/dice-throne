@@ -1,6 +1,6 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.80. This patch builds on 0.53.79.
+Current version is Playtest 0.53.80. The cumulative patch includes the 0.53.79 engine changes and can be applied over 0.53.78 or 0.53.79.
 
 ## Subversion! and Mjölnir — Playtest 0.53.80
 

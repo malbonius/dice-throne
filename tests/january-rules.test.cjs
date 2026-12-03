@@ -615,8 +615,12 @@ test('Undead removal rolls happen once after damage, and a lethal hit closes the
     assert.equal(state.stage,'undeadReady');
     assert.equal(state.undeadReady,1);
     assert.equal(step(state,'settle'),state);
+    state.players[0].hand=[8,9];
+    assert.equal(cardChoices(state,0,9).length,0);
     state=step(plain(state),'rollUndead',{},[4]);
     assert.deepEqual([...state.undeadRoll.dice],[4]);
+    assert.ok(cardChoices(state,0,8).length>0);
+    assert.equal(cardChoices(state,0,9).length,0);
     state=step(step(state,'resolveUndead'),'removeUndead',{status:'warrior'});
     assert.equal(state.players[0].undead.warrior,0);
     assert.equal(state.players[1].hp,hp-4);
@@ -657,7 +661,7 @@ test('Meteoroid prevents the Cursed passive even though it deals no attack damag
 
 test('the attacker can play Head Bash after a qualifying Stun hit before the extra roll phase starts', () => {
   let state=begin([0,5]);
-  Object.assign(state.players[0],{crit:true,upgrades:{'Crit Bash':24},hand:[30]});
+  Object.assign(state.players[0],{crit:true,upgrades:{'Crit Bash':24},hand:[9,30],cleanse:true,burn:true});
   state=announce(state,'Crit Bash',[6,6,6,6,2]);
   state=step(state,'accept');
   if(state.response)state=step(state,'passResponse');
@@ -665,11 +669,30 @@ test('the attacker can play Head Bash after a qualifying Stun hit before the ext
   state=step(state,'settle');
   assert.equal(state.stage,'postHit');
   assert.equal(state.players[1].hp,39);
+  assert.equal(cardChoices(state,0,9).length,0);
+  assert.equal(step(state,'playCard',{seat:0,id:9,choice:0}),state);
+  assert.equal(step(state,'useCleanse',{status:'burn'}),state);
   state=play(state,0,30);
   assert.equal(state.players[1].concussion,true);
   state=step(state,'continueHit');
   assert.equal(state.stage,'offence');
   assert.equal(state.turn,1);
+  assert.equal(cardChoices(state,0,9).length,1);
+  assert.equal(step(state,'useCleanse',{status:'burn'}).players[0].burn,false);
+});
+
+test('Combo can still start a new Offensive Roll Phase after damage', () => {
+  let state=begin([30,0]);
+  Object.assign(state,{stage:'damage',pending:{name:'Attack',attack:true,grossDamage:4,damage:4,returnDamage:0}});
+  Object.assign(state.players[0],{combo:true,hand:[9]});
+  state=step(state,'settle');
+  assert.equal(state.stage,'spiderCombo');
+  assert.equal(state.players[1].hp,46);
+  assert.equal(cardChoices(state,0,9).length,0);
+  state=step(state,'spendCombo');
+  assert.equal(state.stage,'offence');
+  assert.equal(Boolean(state.players[0].combo),false);
+  assert.equal(cardChoices(state,0,9).length,1);
 });
 
 test('Retribution respects full Illusion prevention before or after the token is spent', () => {
