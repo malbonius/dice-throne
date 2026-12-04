@@ -28,6 +28,14 @@ const rogue=(()=>{
  function ionicChoices(s,seat){const p=s.players[seat];return attack(s,seat)&&usage(s,p)<(expanded(s,p)?4:2)?['ionicEnergy','ionicEnergy2'].filter(k=>p[k]>0).map(key=>({key,label:`Spend Ionic Energy (${key==='ionicEnergy2'?2:1}) · ${usage(s,p)+1}/${expanded(s,p)?4:2} this turn`})):[];}
  function canExpand(s,seat){const p=s.players[seat];return attack(s,seat)&&total(p)>0&&p.cp>0&&!expanded(s,p);}
  function canSkyward(s,seat){const h=s.pending;return !!(s.cards&&seat!==s.active&&s.players[seat].skyward&&!busy(s)&&!s.rogueGain&&h?.attack&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&['defence','defenceResponse','damage'].includes(s.stage));}
+ function canRerollSkyward(s,seat){
+  const roll=s.rogueRoll;
+  if(roll?.kind!=='skyward'||roll.seat!==seat||s.players[seat].cp<1||s.cardRoll||s.retry||attackLocked(s))return false;
+  const response=s.response;
+  return january2027(s)
+    ?response?.january==='dice'&&response.seat===seat&&response.action?.type==='resolveRogueRoll'
+    :!response;
+ }
  function gain(s,seat,ones=0,twos=0){
   const p=s.players[seat];if(ones&&psylocke.block(s,p,'ionicEnergy',ones))ones=0;if(twos&&psylocke.block(s,p,'ionicEnergy2',twos))twos=0;
   const free=cap(p)-total(p);if(!ones&&!twos)return;
@@ -45,7 +53,7 @@ const rogue=(()=>{
  function boostLeach(s,seat){return seat===s.active&&s.stage==='effectResponse'&&s.pending?.effect==='rogueLeach'&&!s.cardRoll&&!s.retry&&!s.response&&s.players[seat].cp>0&&s.pending.effectDice[0]<6;}
  return {
   leafletPositives: {ionicEnergy: true, ionicEnergy2: true, skyward: true},
-  id,board,upgrades,cards,promoId:33,total,cap,rawGain,gain,collectChoices,usage,expanded,ionicChoices,canExpand,canSkyward,start,ability,leach,cloudy,sugah,boostLeach,
+  id,board,upgrades,cards,promoId:33,total,cap,rawGain,gain,collectChoices,usage,expanded,ionicChoices,canExpand,canSkyward,canRerollSkyward,start,ability,leach,cloudy,sugah,boostLeach,
   initialize(s,seat){Object.assign(s.players[seat],{ionicEnergy:0,ionicEnergy2:0,skyward:0,influence:0});},
   complexity: 3,
   defenceDiceCount:p=>p.upgrades?.defence?5:4,
@@ -72,8 +80,8 @@ const rogue=(()=>{
    if(!['spendIonic','expandIonic','spendSkyward','rerollSkyward','resolveRogueRoll','rogueCollect','rogueLeachBoost'].includes(a.type))return undefined;
    const seat=cardActor(previous),r=previous.rogueRoll;
    if(a.type==='spendIonic'&&!ionicChoices(previous,seat).some(c=>c.key===a.status)||a.type==='expandIonic'&&!canExpand(previous,seat)||a.type==='spendSkyward'&&!canSkyward(previous,seat)||a.type==='rogueLeachBoost'&&!boostLeach(previous,seat))return previous;
-   if(['resolveRogueRoll','rerollSkyward'].includes(a.type)&&(!r||previous.cardRoll||previous.retry||previous.response))return previous;
-   if(a.type==='rerollSkyward'&&(r.kind!=='skyward'||seat!==r.seat||previous.players[seat].cp<1))return previous;
+   if(a.type==='resolveRogueRoll'&&(!r||previous.cardRoll||previous.retry||previous.response))return previous;
+   if(a.type==='rerollSkyward'&&!canRerollSkyward(previous,seat))return previous;
    if(a.type==='resolveRogueRoll'&&!bypassResponse&&hasResponse(previous,1-r.seat))return {...previous,response:{seat:1-r.seat,action:a}};
    const c=a.type==='rogueCollect'?collectChoices(previous)[a.choice]:null;if(a.type==='rogueCollect'&&(!c||seat!==previous.rogueGain.seat||previous.response))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
