@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.86
+# Dice Throne Offline — Playtest 0.53.87
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,18 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.86
+## Latest update — 0.53.87
 
-- Battle Plan keeps its icon and header with a single available spend. Each option shows its token cost.
-- Cyclops’s abilities and Leadership cards resolve without a separate “then” window in January 2027 matches.
-- Storm’s Lightning decision shows the exact Charged Effect before you spend or keep Lightning.
+- Phoenix Burn uses its dedicated icon on buttons and token references. Ordinary Burn keeps its own icon when both statuses are present.
 
-Apply this patch over 0.53.85.
+Apply this patch over 0.53.86.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.86 | Added Battle Plan costs, updated Cyclops’s January timing and showed Storm’s Charged Effect on the Lightning decision. |
 | 0.53.85 | Restored Skyward’s paid reroll in the January 2027 dice response window. |
 | 0.53.84 | Added active form portraits for Jean Grey, Pale Lady, Cursed Pirate and Druid. Moved Iceman’s mobile Freezer to the left. |
 | 0.53.83 | Added the Freezer to Iceman’s mobile token drawer and showed the printed card effects on Wolverine’s Recovery rolls. |

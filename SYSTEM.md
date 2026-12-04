@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.86. This patch builds on 0.53.85.
+Current version is Playtest 0.53.87. This patch builds on 0.53.86.
+
+## Phoenix Burn icon — Playtest 0.53.87
+
+Button labels recognise Phoenix Burn as its own status. Dark Phoenix’s passive, Acuity, Upkeep and removal choices use the dedicated Phoenix Burn icon. Ordinary Burn retains its own icon when the two statuses appear together.
 
 ## Cyclops timing and Storm’s Charged Effect — Playtest 0.53.86
 
