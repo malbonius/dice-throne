@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.84
+# Dice Throne Offline — Playtest 0.53.85
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.84
+## Latest update — 0.53.85
 
-- Iceman’s Freezer sits on the left of the mobile token drawer.
-- Match portraits show close-ups of Dark Phoenix, Werewolf, the Cursed Pirate’s cursed form, and the Druid’s Bear and Cat Forms while each form is active.
+- Skyward’s paid reroll works in January 2027 matches. The active player has the first chance to change the dice. When priority passes, the Skyward holder can pay 1 CP to reroll their own die, then priority returns to the active player.
 
-Apply this patch over 0.53.83.
+Apply this patch over 0.53.84.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.84 | Added active form portraits for Jean Grey, Pale Lady, Cursed Pirate and Druid. Moved Iceman’s mobile Freezer to the left. |
 | 0.53.83 | Added the Freezer to Iceman’s mobile token drawer and showed the printed card effects on Wolverine’s Recovery rolls. |
 | 0.53.82 | Expanded Action log coverage for token spends, damage totals and Dark Phoenix. Added **Show earlier actions** to read the whole match log. |
 | 0.53.81 | Matched Gambit’s charge choices to Hero Details order, showed his Ace effects on rolls and allowed Iceman to convert Frostbite’s transferred shards before spending Glide. |

@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.84. This patch builds on 0.53.83.
+Current version is Playtest 0.53.85. This patch builds on 0.53.84.
+
+## Skyward reroll priority — Playtest 0.53.85
+
+Skyward follows New Rule 3 from the supplied Dice Throne Inc. rules announcement of 2 October 2026. The active player can change the dice first. During the dice response, the Skyward holder can pay 1 CP to reroll only their die. Each reroll returns priority to the active player. When the holder passes or has no eligible response, the final result resolves once. The existing dice-only card and effect checks continue to apply during the roll.
 
 ## Hero form portraits and Freezer placement — Playtest 0.53.84
 
