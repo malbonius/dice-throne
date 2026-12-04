@@ -145,6 +145,73 @@ test('a subsidiary roll accepts die changes and blocks other actions from both s
   assert.ok(!state.response);
 });
 
+test('Skyward grants one paid reroll per January dice response and returns priority to the attacker', () => {
+  for (const active of [0,1]) {
+    const defender = 1-active;
+    const heroes = active===0?[0,37]:[37,0];
+    let state = announce(begin(heroes,'jan2027',active), 'Smack', [1,1,1,2,4]);
+    state = step(step(step(state,'accept'),'resolveTarget'),'skipDefence');
+    assert.equal(state.stage,'damage');
+    state.players[defender].skyward=1;
+    state.players[defender].cp=2;
+    state = step(state,'settle');
+    assert.equal(state.response.january,'damage');
+    state = step(state,'spendSkyward',{},[1,4]);
+    assert.equal(state.rogueRoll.seat,defender);
+    assert.equal(state.players[defender].skyward,0);
+    assert.equal(cardActor(state),active);
+    assert.equal(step(state,'rerollSkyward',{},[6]),state);
+    assert.ok(!legal(state).rerollSkyward);
+
+    state = step(state,'resolveRogueRoll');
+    assert.equal(state.response.january,'dice');
+    assert.equal(state.response.seat,defender);
+    assert.equal(legal(state).rerollSkyward,true);
+    state = step(plain(state),'rerollSkyward',{},[5]);
+    assert.deepEqual(plain(state.rogueRoll.dice),[5,4]);
+    assert.equal(state.players[defender].cp,1);
+    assert.equal(state.players[active].cp,5);
+    assert.equal(cardActor(state),active);
+    assert.equal(step(state,'rerollSkyward',{},[6]),state);
+    assert.equal(state.pending.returnDamage,0);
+
+    state.players[active].hand=[8,9];
+    assert.equal(cardChoices(state,active,9).length,0);
+    state = play(state,active,8,c=>c.i===1&&c.v===5);
+    assert.deepEqual(plain(state.rogueRoll.dice),[5,5]);
+    state = step(state,'resolveRogueRoll');
+    assert.equal(state.response.seat,defender);
+    const passed = step(state,'passResponse');
+    assert.equal(passed.players[defender].cp,1);
+    assert.equal(passed.pending.prevention,4);
+    assert.equal(passed.rogueRoll,undefined);
+
+    state = step(state,'rerollSkyward',{},[6]);
+    assert.deepEqual(plain(state.rogueRoll.dice),[6,5]);
+    assert.equal(state.players[defender].cp,0);
+    state = step(state,'resolveRogueRoll');
+    assert.equal(state.stage,'damage');
+    assert.ok(!state.response);
+    assert.equal(state.rogueRoll,undefined);
+    assert.equal(state.pending.returnDamage,3);
+    assert.equal(step(state,'rerollSkyward'),state);
+  }
+});
+
+test('a transferred Skyward uses the holder’s CP in Classic', () => {
+  let state = announce(begin([0,1],'classic'), 'Smack', [1,1,1,2,4]);
+  state = step(step(step(state,'accept'),'resolveTarget'),'skipDefence');
+  state.players[1].skyward=1;
+  state = step(state,'spendSkyward',{},[1,4]);
+  assert.equal(legal(state).rerollSkyward,true);
+  state = step(state,'rerollSkyward',{},[6]);
+  assert.deepEqual(plain(state.rogueRoll.dice),[6,4]);
+  assert.equal(state.players[1].cp,4);
+  assert.equal(state.players[0].cp,5);
+  state = step(state,'resolveRogueRoll');
+  assert.equal(state.pending.returnDamage,3);
+});
+
 test('defensive dice and final damage use separate response windows with active-player priority', () => {
   let state = announce(begin(), 'Smack', [1, 1, 1, 2, 4]);
   state = step(step(state, 'accept'), 'resolveTarget');

@@ -1329,6 +1329,53 @@ function checkMatchInterface() {
   }
   vm.runInContext('Math.random = () => 0.37',context);
 
+  for (const [holder, testMode] of [[1,false],[0,true]]) {
+    const active = 1-holder;
+    const skyward = start(engine, holder===1?[0,37]:[37,0], active);
+    skyward.rules = 'jan2027';
+    skyward.stage = 'damage';
+    skyward.pending = {name:'Smack',attack:true,damage:6,grossDamage:6,returnDamage:0};
+    skyward.players.forEach(player=>{player.hand=[];});
+    skyward.players[holder].skyward=1;
+    skyward.players[holder].cp=2;
+    context.testMatch = plain(skyward);
+    vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .37; render();',context);
+    match.click('settle');
+    match.click('spendSkyward');
+    match.click('roll-request');
+    assert.deepEqual(savedMatch().rogueRoll.dice,[3,3]);
+    assert.match(arenaMarkup(),new RegExp(`class="decision-owner" data-player="${active}"`));
+    assert.doesNotMatch(arenaMarkup(), /data-action="rerollSkyward"/);
+    match.click('resolveRogueRoll');
+    assert.match(arenaMarkup(),new RegExp(`class="decision-owner" data-player="${holder}"`));
+    assert.match(arenaMarkup(), /data-action="passResponse"[^>]*>Pass and resolve/);
+
+    const mode=element('test-mode');
+    mode.checked=testMode;
+    mode.activate('change');
+    vm.runInContext('Math.random = () => .99;',context);
+    match.click('rerollSkyward');
+    if(testMode) {
+      assert.equal(savedMatch().players[holder].cp,2);
+      match.click('test-die-slot',0);
+      match.click('test-die-face',6);
+      match.click('test-dice-confirm');
+      mode.checked=false;
+      mode.activate('change');
+    }
+    assert.equal(savedMatch().players[holder].cp,1);
+    assert.equal(savedMatch().players[active].cp,2);
+    assert.deepEqual(savedMatch().rogueRoll.dice,[6,3]);
+    assert.equal((arenaMarkup().match(/class="reroll-badge"/g)??[]).length,1);
+    assert.match(arenaMarkup(),new RegExp(`class="decision-owner" data-player="${active}"`));
+    assert.doesNotMatch(arenaMarkup(), /data-action="rerollSkyward"|data-action="advance-roll"/);
+    match.click('resolveRogueRoll');
+    match.click('passResponse');
+    assert.equal(savedMatch().pending.returnDamage,3);
+    assert.equal(savedMatch().rogueRoll,undefined);
+  }
+  vm.runInContext('Math.random = () => .37;',context);
+
   const tactics = start(engine, [0, 14]);
   tactics.stage = 'main1';
   tactics.players.forEach(player => { player.hand = []; });
