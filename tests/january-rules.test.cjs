@@ -212,6 +212,72 @@ test('a transferred Skyward uses the holder’s CP in Classic', () => {
   assert.equal(state.pending.returnDamage,3);
 });
 
+test('Cyclops resolves printed gains and Leadership bonuses without a January “then” window', () => {
+  for (const {ability,faces,upgrade,damage,battle,support,focus} of [
+    {ability:'Teamwork',faces:[1,4,4,5,6],damage:7,support:2},
+    {ability:'Regroup',faces:[1,2,3,4,6],damage:6,battle:2,support:1},
+    {ability:'Target Acquired',faces:[1,1,1,2,6],upgrade:19,damage:5,focus:2},
+    {ability:'Strafe',faces:[6,6,6,6,1],damage:5,battle:3,focus:1},
+    {ability:'Optic Blast!',faces:[6,6,6,6,6],damage:11,battle:3,support:1,focus:2}
+  ]) {
+    let state=begin([32,0]);
+    Object.assign(state.players[0],{leadershipPlayed:1,leadershipTurn:state.turn});
+    if(upgrade)state.players[0].upgrades[ability]=upgrade;
+    state=announce(state,ability,faces);
+    state=step(state,'accept');
+    assert.equal(state.stage,'cyclopsAbility',ability);
+    assert.equal(state.cyclopsTask,null,ability);
+    assert.equal(state.players[0].battlePlan,battle??0,ability);
+    assert.equal(state.players[0].support,support??0,ability);
+    assert.equal(state.pending.damage,damage,ability);
+    assert.equal(state.pending.focusFire,focus,ability);
+    assert.ok(!state.players[1].focusFire,ability);
+    assert.equal(step(state,'cyclopsContinue'),state,ability);
+    state=step(state,'finishCyclopsAbility');
+    if(state.stage==='targeting')state=step(state,'resolveTarget');
+    assert.equal(state.players[1].focusFire??0,focus??0,ability);
+    assert.equal(state.pending.damage,damage+(focus??0),ability);
+  }
+});
+
+test('No Matter What! and Hold! finish within a January card play and retain the Classic break', () => {
+  for (const rules of ['jan2027','classic']) {
+    let state=begin([32,0],rules);
+    Object.assign(state.players[0],{hand:[25,33],deck:[1,2,3,4,5],leadershipPlayed:1,leadershipTurn:state.turn});
+    state=announce(state,'Hand to Hand',[1,2,3,4,6]);
+    state=step(state,'accept');
+    state=play(state,0,25);
+    if(rules==='classic') {
+      assert.equal(state.pending.damage,6);
+      assert.equal(state.cyclopsTask.queue[0].kind,'then');
+      state=step(state,'cyclopsContinue');
+    }
+    assert.equal(state.pending.damage,8);
+    assert.equal(state.stage,'targeting');
+    state=play(state,0,33);
+    if(rules==='classic') {
+      assert.equal(state.players[0].deck.length,4);
+      assert.equal(state.cyclopsTask.queue[0].kind,'then');
+      state=step(state,'cyclopsContinue');
+    }
+    assert.equal(state.players[0].deck.length,2);
+    assert.deepEqual(plain(state.players[0].hand),[5,4,3]);
+    assert.equal(state.stage,'targeting');
+    assert.equal(state.players[0].leadershipPlayed,3);
+    assert.ok(!state.response);
+  }
+
+  let state=begin([0,32]);
+  Object.assign(state.players[1],{hand:[33],deck:[1,2],leadershipPlayed:1,leadershipTurn:state.turn});
+  state=announce(state,'Smack',[1,1,1,2,4]);
+  state=step(state,'accept');
+  assert.equal(state.response.january,'offence');
+  state=play(state,1,33);
+  assert.deepEqual(plain(state.players[1].hand),[2,1]);
+  assert.equal(state.stage,'announce');
+  assert.equal(cardActor(state),0);
+});
+
 test('defensive dice and final damage use separate response windows with active-player priority', () => {
   let state = announce(begin(), 'Smack', [1, 1, 1, 2, 4]);
   state = step(step(state, 'accept'), 'resolveTarget');

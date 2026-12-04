@@ -703,6 +703,7 @@ function checkMatchInterface() {
         ninjutsu: 'ninjutsu.webp',
         protect: 'protect.webp',
         lightning: 'storm-lightning.webp',
+        battlePlan: 'battle-plan.webp',
         gambitAces: ['diamond-ace.webp','heart-ace.webp','spade-ace.webp','club-ace.webp'],
         molecularAcceleration: 'molecular-acceleration.webp',
         skeletalWarrior: 'warrior.webp',
@@ -1908,7 +1909,9 @@ function checkMatchInterface() {
       hand.click('select-card',card);
       hand.click('playCard',card);
     } else {
+      assert.match(match.innerHTML, /data-effect-row="battle-plan"[^>]*>\s*<summary><span class="token-choice"><img[^>]+src="battle-plan.webp"[^>]*><span>Battle Plan<\/span><\/span><\/summary>[^]*?Spend 1 token · Examine Thor’s hand/);
       match.click('spendBattlePlan',undefined,'data-choice="0"');
+      assert.equal(savedMatch().players[0].battlePlan,0);
     }
     assert.equal(element('hand-dialog').open,false);
     const decision = match.innerHTML.split('<div class="decision-actions">')[1].split('<details class="action-log"')[0];
@@ -1922,6 +1925,29 @@ function checkMatchInterface() {
     assert.deepEqual(savedMatch().players[1].hand,[19,32]);
     assert.doesNotMatch(match.innerHTML,new RegExp(`data-action="${finish}"`));
   }
+
+  const battlePlan = start(engine,[32,31]);
+  battlePlan.rules='jan2027';
+  battlePlan.stage='main1';
+  battlePlan.players[0].battlePlan=3;
+  context.testMatch = battlePlan;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  assert.match(match.innerHTML,/Spend 3 tokens · Look at your top 3 cards/);
+  assert.match(match.innerHTML,/Spend 3 tokens · Inflict Focus Fire on Thor/);
+  match.click('spendBattlePlan',undefined,'data-choice="2"');
+  assert.equal(savedMatch().players[0].battlePlan,0);
+  assert.equal(savedMatch().players[1].focusFire,1);
+
+  const pendingHold = start(engine,[32,31]);
+  pendingHold.rules='jan2027';
+  pendingHold.stage='cyclopsSequence';
+  pendingHold.cyclopsTask={seat:0,queue:[{kind:'then'},{kind:'holdBonus'}],resume:'main1',exclude:33};
+  Object.assign(pendingHold.players[0],{leadershipPlayed:2,leadershipTurn:pendingHold.turn,hand:[5],deck:[1,2,3],discard:[33]});
+  storage.set('dice-throne-card-pilot-v2',JSON.stringify(pendingHold));
+  context = mount();
+  assert.equal(savedMatch().stage,'main1');
+  assert.deepEqual(savedMatch().players[0].hand,[5,3]);
+  assert.doesNotMatch(match.innerHTML,/data-action="cyclopsContinue"/);
 
   const actionHistory = start(engine,[0,1]);
   actionHistory.log = Array.from({length:53},(_,index)=>`Test action ${53-index}`);
@@ -2018,6 +2044,20 @@ function checkMatchInterface() {
   desktop.matches = previousPointer;
   assert.equal(mobileChargeNote.hidden,false);
   element('hero-sheet').close();
+
+  for (const [name,key,charge,tornado] of [
+    ['Thunderstorm II','Thunderstorm','thunderUp',3],
+    ['Gust II','Gust','gust',1],
+    ['Gust II (large straight)','Gust','gustLarge',2]
+  ]) {
+    context.testMatch = {...plain(stormCharge),stage:'stormCharge',
+      pending:{name,damage:7,attack:true,storm:{key,charge,eligible:true}}};
+    vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+    assert.ok(arenaMarkup().includes(`Remove Lightning to use this Charged Effect. <strong>Gain ${tornado===1?'':tornado+' '}Tornado.</strong>`));
+    match.click('stormUseCharge');
+    assert.equal(savedMatch().players[0].tornado,tornado);
+    assert.equal(savedMatch().players[0].lightningCharges[key],false);
+  }
 
   const undead = start(engine,[17,0]);
   undead.players.forEach(player=>{player.hand=[];});
