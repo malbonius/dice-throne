@@ -325,7 +325,7 @@ function januaryCanRespond(s,seat,kind) {
     jeanGrey.fieldChoices(s,seat).length||blackPanther.incoming(s,seat)&&player.vibraniumSuit||
     blackWidow.incoming(s,seat)&&player.agility;
  }
- if(kind==='dice')return !!(tokenChoices(s,seat).seedling.some(Boolean)||titheChoices(s,seat).dice?.some(Boolean)||
+ if(kind==='dice')return !!(rogue.canRerollSkyward(s,seat)||tokenChoices(s,seat).seedling.some(Boolean)||titheChoices(s,seat).dice?.some(Boolean)||
    nyraRerolls(s,seat).some(Boolean)||canMesmerize(s,seat)||deadpool.onomChoices(s,seat).length||
    santa.cheerChoices(s,seat).some(option=>option.kind==='current')||
    jeanGrey.acuityChoices(s,seat).some(option=>option.kind==='reroll')||
@@ -1117,6 +1117,7 @@ function legal(state) {
    const {seat}=state.response;
    const actions=legal({...state,response:null});
    if(state.stage==='upkeep')actions.evadeUpkeep=canEvadeUpkeep(state,seat);
+   if(rogue.canRerollSkyward(state,seat))actions.rerollSkyward=true;
    return {...Object.fromEntries(Object.entries(actions).filter(([type])=>voluntaryEffects.has(type)&&januaryEffectAllowed(state,seat,{type}))),passResponse:true};
  }
  if(state.deadpoolRps){const r=state.deadpoolRps;return {deadpoolRpsPick:['first','second'].includes(r.step),deadpoolRpsRandom:r.step==='second',deadpoolRpsReveal:r.step==='reveal',deadpoolShoot:r.step==='shoot'};}
@@ -1169,7 +1170,7 @@ function legal(state) {
   if(state.santaRoll&&!state.cardRoll&&!state.retry)return {resolveSantaRoll:true};
   if(state.alchemistRoll&&!state.cardRoll&&!state.retry)return {resolveAlchemistLab:true};
   if(state.mysticContest&&!state.cardRoll&&!state.retry)return {resolveMysticContest:true};
-  if(state.rogueRoll&&!state.cardRoll&&!state.retry)return {resolveRogueRoll:true,rerollSkyward:state.rogueRoll.kind==='skyward'&&state.players[state.rogueRoll.seat].cp>0};
+  if(state.rogueRoll&&!state.cardRoll&&!state.retry)return {resolveRogueRoll:true,rerollSkyward:rogue.canRerollSkyward(state,cardActor(state))};
   if(state.wolverineRageRoll&&!state.cardRoll&&!state.retry)return {resolveRageRecovery:true};
   if(state.alphaRoll&&!state.cardRoll&&!state.retry)return {resolveAlpha:true};
   if(state.scarletJinx&&!state.cardRoll&&!state.retry)return {resolveScarletJinx:true};

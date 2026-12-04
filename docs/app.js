@@ -2507,8 +2507,16 @@ function arena(seat, responding, decisionSeat) {
     const t=state.stormTask,h=t.queue[0];phase='Lightning';heading=`${names[t.seat]} places Lightning`;detail=`${h.left} remaining. A second Lightning on an ability removes both and immediately deals 2 isolated damage.`;content=storm.places(state).map(key=>button('stormPlace',`${abilityName(key)}${state.players[t.seat].lightningCharges?.[key]?' · overload for 2 damage':' · Charge'}`,`data-status="${key}"`)).join('')+(allowed.stormPlaceDone?button('stormPlaceDone','Finish placing Lightning','class="primary"'):'');
   } else if(!state.response&&state.rogueGain){
     const t=state.rogueGain;phase='Ionic Energy';heading=`${names[t.seat]} collects Ionic Energy`;detail=`${t.ones} Ionic (1) and ${t.twos} Ionic (2) are waiting. The two values share one stack limit. Spend existing tokens first if eligible, then choose what fits; excess is lost.`;content=rogue.collectChoices(state).map((c,i)=>button('rogueCollect',c.label,`data-choice="${i}"`)).join('');
-  } else if(!state.response&&state.rogueRoll&&!state.cardRoll&&!state.retry){
-    const t=state.rogueRoll;phase=t.kind==='influence'?'Influence · start of Roll Phase':'Skyward';heading=names[t.seat];detail=t.kind==='influence'?'Each 1–3 removes one Roll Attempt, then all Influence is removed. These dice may be modified before resolution.':'Greater returns 3 damage; equal prevents 4. You may pay 1 CP for each reroll of your own die before resolving once.';content=rollDisplay(rollContext(state))+(allowed.rerollSkyward?button('rerollSkyward','Pay 1 CP · reroll own Skyward die'):'')+button('resolveRogueRoll','Resolve the roll','class="primary"');
+  } else if(state.rogueRoll&&!state.cardRoll&&!state.retry&&
+      (!state.response||state.rogueRoll.kind==='skyward'&&state.response.january==='dice'&&state.response.action?.type==='resolveRogueRoll')){
+    const t=state.rogueRoll;
+    phase=t.kind==='influence'?'Influence · start of Roll Phase':'Skyward';
+    heading=names[t.seat];
+    if(t.kind==='influence')detail='Each 1–3 removes one Roll Attempt, then all Influence is removed. These dice may be modified before resolution.';
+    content=rollDisplay(rollContext(state))+
+      (allowed.rerollSkyward?button('rerollSkyward','Pay 1 CP · reroll own Skyward die'):'')+
+      (state.response ? button('passResponse','Pass and resolve','class="primary"') :
+        button('resolveRogueRoll','Resolve the roll','class="primary"'));
   } else if(state.psyReveal){
     const t=state.psyReveal;phase='Deft Maneuver';heading=`${names[t.seat]} examines ${names[1-t.seat]}’s hand`;
     content=revealedCardRows(1-t.seat,t.cards)+button('psyRevealDone','Finish examining','class="primary"');
@@ -4010,7 +4018,8 @@ function render() {
   } else {
     const seat = actor(state);
     const responding = cardActor(state);
-    const decisionSeat = cardChoiceDraft?.seat ?? diceEdit?.seat ?? (state.response ? responding : seat);
+    const skywardPriority = january2027(state) && state.rogueRoll?.kind==='skyward' && !state.cardRoll && !state.retry;
+    const decisionSeat = cardChoiceDraft?.seat ?? diceEdit?.seat ?? (state.response || skywardPriority ? responding : seat);
     match.innerHTML = hero(0, decisionSeat, responding) + hero(1, decisionSeat, responding) +
       (rollRequest ? rollRequestPanel(rollRequest) :
         diceEdit ? diceEditorPanel(diceEdit) : cardChoiceDraft ? cardChoicePanel(cardChoiceDraft)
@@ -4845,7 +4854,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.84'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.85'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
