@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.85
+# Dice Throne Offline — Playtest 0.53.86
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,19 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.85
+## Latest update — 0.53.86
 
-- Skyward’s paid reroll works in January 2027 matches. The active player has the first chance to change the dice. When priority passes, the Skyward holder can pay 1 CP to reroll their own die, then priority returns to the active player.
+- Battle Plan keeps its icon and header with a single available spend. Each option shows its token cost.
+- Cyclops’s abilities and Leadership cards resolve without a separate “then” window in January 2027 matches.
+- Storm’s Lightning decision shows the exact Charged Effect before you spend or keep Lightning.
 
-Apply this patch over 0.53.84.
+Apply this patch over 0.53.85.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.85 | Restored Skyward’s paid reroll in the January 2027 dice response window. |
 | 0.53.84 | Added active form portraits for Jean Grey, Pale Lady, Cursed Pirate and Druid. Moved Iceman’s mobile Freezer to the left. |
 | 0.53.83 | Added the Freezer to Iceman’s mobile token drawer and showed the printed card effects on Wolverine’s Recovery rolls. |
 | 0.53.82 | Expanded Action log coverage for token spends, damage totals and Dark Phoenix. Added **Show earlier actions** to read the whole match log. |

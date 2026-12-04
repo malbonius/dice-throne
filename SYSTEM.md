@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.85. This patch builds on 0.53.84.
+Current version is Playtest 0.53.86. This patch builds on 0.53.85.
+
+## Cyclops timing and Storm’s Charged Effect — Playtest 0.53.86
+
+The January 2027 rules remove the “then” action window. Cyclops resolves ability gains and Leadership bonuses at their normal steps, including Focus Fire during targeting and damage at settlement. No Matter What! and Hold! resolve both parts of their effects as a single card play. Classic keeps its original “then” timing. A January save paused at a former “then” prompt resumes the pending effect on load.
+
+Available Effects shows the Battle Plan header and icon even for a single option. Each spend displays its cost. Storm’s Lightning decision describes the Charged Effect of the selected ability, including its equipped upgrade and straight variant.
+
+- [Official January 2027 rules update](https://shop.dicethrone.com/blogs/news/2026-rules-updates)
 
 ## Skyward reroll priority — Playtest 0.53.85
 
