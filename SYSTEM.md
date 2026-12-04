@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.83. This patch builds on 0.53.82.
+Current version is Playtest 0.53.84. This patch builds on 0.53.83.
+
+## Hero form portraits and Freezer placement — Playtest 0.53.84
+
+The match header crops the face from the active alternate board scan for Dark Phoenix, Werewolf, Cursed Pirate, Bear Form and Cat Form. Each player’s portrait follows their own form and returns to the standard image on reverting. Match setup uses the standard portraits. Iceman’s Freezer appears first in the mobile token drawer.
 
 ## Freezer and Recovery displays — Playtest 0.53.83
 

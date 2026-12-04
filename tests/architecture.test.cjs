@@ -679,6 +679,11 @@ function checkMatchInterface() {
         fullBoards: ['barbarian-board.webp', 'moon-elf-board.webp',
           ...Array.from({length: 43}, (_, index) => `hero-${index + 2}-board.webp`)],
         werewolfFullBoard: 'werewolf-board.webp',
+        werewolfBoard: 'werewolf-scan.webp',
+        cursedPirateBoard: 'cursed-pirate-scan.webp',
+        jeanDarkBoard: 'dark-phoenix-scan.webp',
+        bearDruidBoard: 'druid-bear-scan.webp',
+        catDruidBoard: 'druid-cat-scan.webp',
         leaflets: [['barbarian-front.webp', 'barbarian-back.webp']],
         back: 'card-back.webp',
         heroCardBacks: {barbarian:'barbarian-deck.webp','moon-elf':'moon-elf-deck.webp'},
@@ -1271,11 +1276,31 @@ function checkMatchInterface() {
   assert.match(freezerMarkup(), /aria-label="The Freezer · 5 of 5 Ice Shards · No Glide"/);
   assert.match(freezerMarkup(), /ice-shard\.webp[\s\S]*?>5<\/small>[\s\S]*?glide\.webp[\s\S]*?>0<\/small>/);
   assert.doesNotMatch(freezerMarkup(), /data-action="inspect-token"/);
+  vm.runInContext('state.players[0].iceShard = 1; render();', context);
+  assert.match(freezerMarkup(), /class="freezer-summary"[\s\S]*data-action="inspect-token"/);
   match.click('inspect-freezer',0,'class="freezer-summary"');
   assert.equal(element('viewer-image').src, 'iceman-freezer.webp');
   element('viewer').close();
   match.click('iceFreezerConvert',undefined);
   assert.match(freezerMarkup(), /aria-label="The Freezer · 0 of 5 Ice Shards · Glide stored"/);
+
+  for (const [id, base, property, active, reset, label, artwork] of [
+    [35, 'jean-grey', 'darkPhoenix', true, false, 'Dark Phoenix', 'dark-phoenix'],
+    [18, 'pale-lady', 'werewolf', true, false, 'Werewolf', 'werewolf'],
+    [8, 'cursed-pirate', 'cursed', true, false, 'Cursed form', 'cursed-pirate'],
+    [20, 'druid', 'druidForm', 'bear', 'druid', 'Bear Form', 'druid-bear'],
+    [20, 'druid', 'druidForm', 'cat', 'druid', 'Cat Form', 'druid-cat']
+  ]) {
+    const formMatch = start(engine, [id, id]);
+    formMatch.players[1][property] = active;
+    context.testMatch = plain(formMatch);
+    vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+    const portraits = () => [...match.innerHTML.matchAll(/class="hero-identity">\s*(?:<span[^>]*>)?<img[^>]*src="([^"]*)" alt="([^"]*)"/g)]
+      .map(([, src, alt]) => [src, alt]);
+    assert.deepEqual(portraits(), [[`./portraits/${base}.webp`, ''], [`${artwork}-scan.webp`, label]]);
+    vm.runInContext(`state.players[1][${JSON.stringify(property)}] = ${JSON.stringify(reset)}; render();`, context);
+    assert.deepEqual(portraits(), Array(2).fill([`./portraits/${base}.webp`, '']));
+  }
 
   for (const [id,label,face] of [[27,'Recovery',6],[28,'Recovery',6],[29,'Astonishing Recovery',1]]) {
     const recovery = start(engine,[39,0]);

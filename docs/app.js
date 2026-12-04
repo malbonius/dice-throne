@@ -1,7 +1,16 @@
 const art = window.diceThroneArt;
 const heroSlug = id => HEROES[id].name.toLowerCase().replaceAll(' ', '-');
 const portraitSource = id => `./portraits/${heroSlug(id)}.webp`;
-const heroPortrait = id => `<img class="hero-portrait" src="${portraitSource(id)}" alt="" width="179" height="323" loading="lazy">`;
+function heroPortrait(id, form) {
+  const source = form && art[`${form.artKey}Board`];
+  if (!source) return `<img class="hero-portrait" src="${portraitSource(id)}" alt="" width="179" height="323" loading="lazy">`;
+
+  // The alternate board scans are 1100 pixels wide. Clip them to the normal portrait ratio.
+  const [left, top, width] = form.crop;
+  const height = width * 323 / 179;
+  return `<span class="hero-portrait hero-form-portrait"><img src="${source}" alt="${form.name}"
+    style="width:${100 * 1100 / width}%;left:${-100 * left / width}%;top:${-100 * top / height}%"></span>`;
+}
 const heroCardBackToggle = document.getElementById('hero-card-backs');
 const cardBackPreferenceKey = 'dice-throne-hero-card-backs';
 try {
@@ -131,15 +140,20 @@ function aceAllocation(view, seat, suit, allocated = 0) {
   const count = view.players[seat].aces[suit].charge + allocated;
   return `<span class="token-choice">${count}/${gambit.caps[suit]} ${tokenImage(view,seat,'molecularAcceleration')} allocated</span>`;
 }
-function boardImage(state,seat,full=false) {
-  const id=heroId(state,seat);
-  if(id===cursedPirate.id && state.players[seat].cursed)
-    return full?art.cursedPirateFullBoard:art.cursedPirateBoard;
-  if(id===paleLady.id&&state.players[seat].werewolf)return full?art.werewolfFullBoard:art.werewolfBoard;
-  if(id===jeanGrey.id&&state.players[seat].darkPhoenix)return full?art.jeanDarkFullBoard:art.jeanDarkBoard;
-  const form=state.players[seat].druidForm;
-  if(id===druid.id&&form!=='druid')return art[form+(full?'DruidFullBoard':'DruidBoard')];
-  return (full?art.fullBoards:art.boards)[id];
+function alternateHeroForm(view, seat) {
+  const id = heroId(view, seat);
+  const player = view.players[seat];
+  if (id===jeanGrey.id && player.darkPhoenix) return {name:'Dark Phoenix',artKey:'jeanDark',crop:[456,23,148]};
+  if (id===paleLady.id && player.werewolf) return {name:'Werewolf',artKey:'werewolf',crop:[424,95,215]};
+  if (id===cursedPirate.id && player.cursed) return {name:'Cursed form',artKey:'cursedPirate',crop:[461,98,154]};
+  if (id===druid.id && player.druidForm==='bear') return {name:'Bear Form',artKey:'bearDruid',crop:[518,48,162]};
+  if (id===druid.id && player.druidForm==='cat') return {name:'Cat Form',artKey:'catDruid',crop:[473,65,161]};
+  return null;
+}
+
+function boardImage(view, seat, full = false) {
+  const form = alternateHeroForm(view, seat);
+  return form ? art[form.artKey+(full?'FullBoard':'Board')] : (full?art.fullBoards:art.boards)[heroId(view,seat)];
 }
 function heroComponents(seat) {
   return `${heroId(state,seat)===alchemist.id?attachedPotions(seat):''}
@@ -565,6 +579,7 @@ function mobileTokens(seat, statuses) {
   const freezer = state.players[seat].freezer;
   if (!statuses.length && !freezer) return '';
   return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${freezer?'token drawer':'attached tokens'}">
+    ${freezer ? mobileFreezer(seat,freezer) : ''}
     ${statuses.map(({key, icon, label, count, note},index)=>{
       const symbol = tokenSymbol(label,icon);
       const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
@@ -572,7 +587,6 @@ function mobileTokens(seat, statuses) {
       return button('inspect-token',symbol+badge,
         `class="hero-token-button" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
     }).join('')}
-    ${freezer ? mobileFreezer(seat,freezer) : ''}
   </div>`;
 }
 
@@ -659,7 +673,7 @@ function hero(seat, decisionSeat, responding) {
   return `<section class="hero seat-${seat}" aria-label="${names[seat]}" data-deciding="${ready}" style="--hero:${seat ? '#89cbc5' : '#e9a987'}">
     <div class="hero-head">
       <div class="hero-identity">
-        ${heroPortrait(heroId(state,seat))}
+        ${heroPortrait(heroId(state,seat),alternateHeroForm(state,seat))}
         <div>
           <span class="seat-label">Player ${seat + 1}</span>
           <h2>${names[seat]}</h2>
@@ -4831,7 +4845,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.83'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.84'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
