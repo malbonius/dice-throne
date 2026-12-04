@@ -1346,6 +1346,46 @@ button.card-preview:hover:not(:disabled) {
     text-align: center;
   }
 
+  .freezer-summary {
+    display: grid;
+    justify-items: center;
+    gap: 1px;
+    margin-inline-start: auto;
+    padding: 2px 6px 3px;
+    border-color: #53738b;
+    background: #1b2b38;
+    color: #b6d9ed;
+    font-size: .64rem;
+    line-height: 1.15;
+  }
+
+  .freezer-tokens {
+    display: flex;
+    gap: 4px;
+  }
+
+  .freezer-token {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 23px;
+  }
+
+  .freezer-token img {
+    width: 21px;
+    height: 21px;
+    object-fit: contain;
+    filter: saturate(.55);
+  }
+
+  .freezer-token[data-empty="true"] img { opacity: .48; }
+
+  .freezer-token .token-count {
+    background: #b6d9ed;
+    color: #172936;
+  }
+
   .hero-sheet-trigger::after {
     content: "";
     width: 5px;

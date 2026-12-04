@@ -87,7 +87,11 @@ const wolverine=(()=>{
     if(choice.kind==='draw'){p.rage-=3;drawCards(p,1,random,s.wolverineGain?.exclude);}
     else {p.rage--;p.hand.splice(p.hand.indexOf(choice.card),1);p.discard.push(choice.card);damage(s,heroId(s,seat)===id&&choice.card===32?4:3);
      if(heroId(s,seat)===id&&[30,31,32].includes(choice.card))psylocke.withoutAbility(s,()=>gain(s,seat));
-     if(heroId(s,seat)===id&&[27,28,29].includes(choice.card)){s.wolverineRageRoll={seat,id:choice.card,dice:rollBatch(roll,2),locked:!!attackLocked(s)};if(s.wolverineRageRoll.locked)resolveRecovery(s,random);}
+     if(heroId(s,seat)===id&&[27,28,29].includes(choice.card)){
+      const source={seat,id:choice.card};
+      s.wolverineRageRoll={...source,dice:rollBatch(roll,2,undefined,source),locked:!!attackLocked(s)};
+      if(s.wolverineRageRoll.locked)resolveRecovery(s,random);
+     }
     }
    }
    if(a.type==='collectRage'){grantStatus(p,'rage',s.wolverineGain.amount);delete s.wolverineGain;}

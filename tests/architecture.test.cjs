@@ -731,6 +731,8 @@ function checkMatchInterface() {
         dialSun: 'dawn.webp',
         dialDusk: 'dusk.webp',
         icemanFreezer: 'iceman-freezer.webp',
+        iceShard: 'ice-shard.webp',
+        glide: 'glide.webp',
         curmudgeonCoin: 'curmudgeon-coin.webp',
         nyraDials: ['nyra-active.webp', 'nyra-downed.webp'],
         artificerBots: {healbot:['basic-heal.webp','advanced-heal.webp']},
@@ -783,6 +785,7 @@ function checkMatchInterface() {
   const match = element('match');
   const arenaMarkup = () => match.innerHTML.slice(match.innerHTML.indexOf('<section class="arena"'));
   const savedMatch = () => JSON.parse(storage.get('dice-throne-card-pilot-v2'));
+
   const assertEffectControl = (hero, action, attribute = '') => {
     const hasControl = markup => (markup.match(/<button[^>]*>/g) ?? []).some(button =>
       button.includes(`data-action="${action}"`) && button.includes(attribute));
@@ -1258,6 +1261,48 @@ function checkMatchInterface() {
   assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"|data-action="roll-request"/);
   match.click('resolveBleed');
   assert.equal(savedMatch().players[0].bleed,1);
+
+  const iceStorage = start(engine, [34, 0]);
+  iceStorage.stage = 'main1';
+  Object.assign(iceStorage.players[0], {iceShard:0, glide:false, freezer:{shards:5, glide:false}});
+  context.testMatch = plain(iceStorage);
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  const freezerMarkup = () => match.innerHTML.match(/class="hero-token-strip"[^>]*>([\s\S]*?)<\/div>/)[1];
+  assert.match(freezerMarkup(), /aria-label="The Freezer · 5 of 5 Ice Shards · No Glide"/);
+  assert.match(freezerMarkup(), /ice-shard\.webp[\s\S]*?>5<\/small>[\s\S]*?glide\.webp[\s\S]*?>0<\/small>/);
+  assert.doesNotMatch(freezerMarkup(), /data-action="inspect-token"/);
+  match.click('inspect-freezer',0,'class="freezer-summary"');
+  assert.equal(element('viewer-image').src, 'iceman-freezer.webp');
+  element('viewer').close();
+  match.click('iceFreezerConvert',undefined);
+  assert.match(freezerMarkup(), /aria-label="The Freezer · 0 of 5 Ice Shards · Glide stored"/);
+
+  for (const [id,label,face] of [[27,'Recovery',6],[28,'Recovery',6],[29,'Astonishing Recovery',1]]) {
+    const recovery = start(engine,[39,0]);
+    recovery.stage = 'wolverineResolved';
+    recovery.pending = {name:'Hunter',attack:true,damage:6,returnDamage:0,wolverine:{ready:true}};
+    Object.assign(recovery.players[0],{rage:1,hand:[id],hp:40});
+    recovery.players[1].hand = [];
+    context.testMatch = plain(recovery);
+    vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+    match.click('spendRage',undefined);
+    assert.match(arenaMarkup(),new RegExp(`id="action-title">${label}<`));
+    assert.match(arenaMarkup(),/aria-label="Card roll effects"/);
+    assert.ok(match.abilityScans.some(image=>image.src===`hero-39-card-${id}.webp`));
+    match.click('inspect-card',id);
+    assert.equal(element('viewer-image').src,`hero-39-card-${id}.webp`);
+    element('viewer').close();
+    vm.runInContext(`Math.random = () => ${(face-.5)/6}`,context);
+    match.click('roll-request');
+    assert.match(arenaMarkup(),/aria-label="Card roll effects"/);
+    assert.match(arenaMarkup(),/data-action="resolveRageRecovery"/);
+    assert.ok(match.abilityScans.some(image=>image.src===`hero-39-card-${id}.webp`));
+    assert.deepEqual(savedMatch().wolverineRageRoll.dice,[face,face]);
+    match.click('resolveRageRecovery');
+    assert.equal(savedMatch().players[0].hp,id===29?42:40);
+    assert.equal(savedMatch().players[0].hand.includes(id),face===6);
+  }
+  vm.runInContext('Math.random = () => 0.37',context);
 
   const tactics = start(engine, [0, 14]);
   tactics.stage = 'main1';

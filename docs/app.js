@@ -562,8 +562,9 @@ function tokenSymbol(label, icon) {
 }
 
 function mobileTokens(seat, statuses) {
-  if (!statuses.length) return '';
-  return `<div class="hero-token-strip" aria-label="${names[seat]}’s attached tokens">
+  const freezer = state.players[seat].freezer;
+  if (!statuses.length && !freezer) return '';
+  return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${freezer?'token drawer':'attached tokens'}">
     ${statuses.map(({key, icon, label, count, note},index)=>{
       const symbol = tokenSymbol(label,icon);
       const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
@@ -571,7 +572,17 @@ function mobileTokens(seat, statuses) {
       return button('inspect-token',symbol+badge,
         `class="hero-token-button" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
     }).join('')}
+    ${freezer ? mobileFreezer(seat,freezer) : ''}
   </div>`;
+}
+
+function mobileFreezer(seat, {shards, glide}) {
+  const stored = (key,count) => `<span class="freezer-token" data-empty="${!count}">
+    ${tokenImage(state,seat,key)}<small class="token-count">${count}</small>
+  </span>`;
+  return button('inspect-freezer',`<span aria-hidden="true">Freezer</span>
+    <span class="freezer-tokens" aria-hidden="true">${stored('iceShard',shards)}${stored('glide',Number(glide))}</span>`,
+    `class="freezer-summary" data-index="${seat}" aria-label="The Freezer · ${shards} of 5 Ice Shards · ${glide?'Glide stored':'No Glide'}" aria-haspopup="dialog"`);
 }
 
 function lightningIndicator(charged) {
@@ -1383,9 +1394,11 @@ function cardRollReference(source, heading) {
   if (!Number.isInteger(source?.id)) return '';
   const {seat,id} = source;
   const {name} = seatCard(state,seat,id);
+  const bounds = heroId(state,seat)===wolverine.id && [27,28,29].includes(id)
+    ? [6,74,96,98] : cardEffectBounds;
   return `<div class="ability-reference" role="group" aria-label="Card roll effects"><div>
     ${heading===name?'':`<div><strong>${name}</strong></div>`}
-    ${printedAbility(seat,name,cardEffectBounds,id)}
+    ${printedAbility(seat,name,bounds,id)}
   </div></div>`;
 }
 
@@ -1701,7 +1714,7 @@ function rollRequestPanel(request) {
       defenceReference() + (abilityRollActions.has(request.rollType) || rerollActions.has(request.rollType)
         ? effectAbilityReference(heading) : '')}
     ${testRoll ? testRollControls(testRoll) : dice + button(readyToAdvance ? 'advance-roll' : 'roll-request',label,'class="primary"')}
-    ${!testRoll && Number.isInteger(card?.id) ? backToCardHand(card.seat) : ''}
+    ${!testRoll && request.rollType!=='spendRage' && Number.isInteger(card?.id) ? backToCardHand(card.seat) : ''}
     ${setup ? '' : matchTools(cardActor(state))}
   </section>`;
 }
@@ -1837,7 +1850,7 @@ function rollCardSource(action) {
       if (choice?.kind==='yoHo' && action.choice===1) return {seat:1-choice.seat,id:19,roller:choice.seat};
       return state.cardRoll;
     }
-    default: return state.cardRoll;
+    default: return state.cardRoll ?? state.wolverineRageRoll;
   }
 }
 
@@ -1888,7 +1901,7 @@ function revealRoll(request, random = Math.random, roller = roll) {
   const {next, context, rerolled} = transitionWithRerolls(action,record,random);
   const token = batches.find(batch=>batch.token)?.token ?? request.token ?? tokenRollForAction(state,action);
   if (!batches.length || next === state ||
-      batches.length===1 && next.cardRoll?.dice===batches[0].dice ||
+      batches.length===1 && (next.cardRoll ?? next.wolverineRageRoll)?.dice===batches[0].dice ||
       hasRollOnResolutionScreen(state,request,next,token)) {
     rollRequest = null;
     return next;
@@ -2466,7 +2479,10 @@ function arena(seat, responding, decisionSeat) {
     content=chooseDiceTray({dice:state.dice,seat:f.seat},'iceChooseFrozen','Confirm freeze',
       {canPick:(_,i)=>f.candidates.includes(i)});
   } else if(!state.response&&state.wolverineRageRoll&&!state.cardRoll&&!state.retry){
-    const t=state.wolverineRageRoll;phase='Rage discard · Recovery';heading=seatCard(state,t.seat,t.id).name;detail='Any Mask returns this discarded card to hand. Astonishing Recovery heals 2 instead if no Mask is rolled.';content=tray(t.dice,t.seat,false)+button('resolveRageRecovery','Resolve Recovery roll','class="primary"');
+    const t=state.wolverineRageRoll;
+    phase='Rage discard · Recovery';
+    heading=seatCard(state,t.seat,t.id).name;
+    content=tray(t.dice,t.seat,false)+button('resolveRageRecovery','Resolve Recovery roll','class="primary"');
   } else if(!state.response&&state.alphaRoll&&!state.cardRoll&&!state.retry){
     const t=state.alphaRoll;phase='Alpha';heading=`${names[t.seat]} challenges ${names[t.target]}`;detail='If the attacker’s result is lower, remove Alpha. A tie retains it. Each die uses its owner’s Hex and manipulation rules.';content=rollDisplay(rollContext(state))+button('resolveAlpha','Resolve Alpha','class="primary"');
   } else if(state.wolverineIntimidate){
@@ -3562,7 +3578,7 @@ function arena(seat, responding, decisionSeat) {
     ${preparedToken&&state.stage==='announce'&&state.dice.length ? tray(state.dice,state.active,false) : ''}
     ${playerPair(effectPanels)}
     ${tokenRollReference(tokenRoll,heading) ||
-      cardRollReference(testRoll?.card ?? (testRoll && rollCardSource(testRoll.action)) ?? state.cardRoll,heading) ||
+      cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action),heading) ||
       aceRollReference(testRoll?.ace ?? gambitAceForRoll(state),heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
@@ -4815,7 +4831,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.82'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.83'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

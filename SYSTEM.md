@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.82. This patch builds on 0.53.81.
+Current version is Playtest 0.53.83. This patch builds on 0.53.82.
+
+## Freezer and Recovery displays — Playtest 0.53.83
+
+Iceman’s mobile token drawer shows both stored quantities, including zero, with muted icons and pale blue counters. The Freezer display opens the existing reference. Wolverine’s Rage-triggered Recovery rolls carry their card reference into the pending roll and result. The printed ability opens the complete card.
 
 ## Combat Action log — Playtest 0.53.82
 

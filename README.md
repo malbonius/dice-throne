@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.82
+# Dice Throne Offline — Playtest 0.53.83
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,18 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.82
+## Latest update — 0.53.83
 
-The Action log includes more token spends and damage totals that show additions, reductions and actual prevention. Dark Phoenix’s choice and Phoenix Burn’s application are logged separately from gains blocked by Paralyze. Open **Show earlier actions** to read the whole match log. Apply this patch over 0.53.81.
+- Iceman’s mobile token drawer shows The Freezer’s stored Ice Shards and Glide. Tap it to open the Freezer reference.
+- Wolverine’s Recovery and Astonishing Recovery rolls show the relevant printed card effect before rolling and with the result.
+
+Apply this patch over 0.53.82.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.82 | Expanded Action log coverage for token spends, damage totals and Dark Phoenix. Added **Show earlier actions** to read the whole match log. |
 | 0.53.81 | Matched Gambit’s charge choices to Hero Details order, showed his Ace effects on rolls and allowed Iceman to convert Frostbite’s transferred shards before spending Glide. |
 | 0.53.80 | Showed Black Widow’s Subversion! upgrade count and retained Thor’s Mjölnir heading for a single discard choice. |
 | 0.53.79 | Closed ordinary card and token actions during the January Roll Phase conclusion and retained specific timings such as Head Bash! and Combo. |
