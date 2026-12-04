@@ -693,6 +693,7 @@ function checkMatchInterface() {
         timeBomb: 'bomb-02.webp',
         timeBomb1: 'bomb-01.webp',
         burn: 'burn.webp',
+        phoenixBurn: 'phoenix-burn.webp',
         poison: 'poison.webp',
         delayedPoison: 'delayed-poison.webp',
         evasive: 'evasive.webp',
@@ -1421,6 +1422,26 @@ function checkMatchInterface() {
   assert.equal(savedMatch().players[1].poison,1);
   assert.doesNotMatch(match.innerHTML, /data-effect-row="tactical"/);
 
+  function assertPhoenixBurnButton(action, attribute = '') {
+    const control = [...arenaMarkup().matchAll(/(<button[^>]*>)([\s\S]*?)<\/button>/g)]
+      .find(([,tag])=>tag.includes(`data-action="${action}"`) && tag.includes(attribute));
+    assert.ok(control, action);
+    assert.match(control[2], /src="phoenix-burn.webp"/);
+    assert.doesNotMatch(control[2], /src="burn.webp"/);
+  }
+
+  const darkPhoenix = start(engine,[35,0]);
+  darkPhoenix.stage='jeanChoices';
+  darkPhoenix.rules='jan2027';
+  darkPhoenix.pending={name:'Mind Attack',attack:true,damage:5,returnDamage:0};
+  darkPhoenix.jeanTask={seat:0,queue:[{kind:'passive'}],resume:'jeanAbility'};
+  Object.assign(darkPhoenix.players[0],{darkPhoenix:true,acuity:4,hand:[]});
+  darkPhoenix.players[1].hand=[];
+  context.testMatch=plain(darkPhoenix);
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  assertPhoenixBurnButton('jeanPassive','data-status="burn"');
+  assertPhoenixBurnButton('spendAcuity','data-choice="1"');
+
   const phoenixBurn = start(engine, [0, 35]);
   phoenixBurn.stage = 'upkeep';
   phoenixBurn.players.forEach(player => { player.hand = []; });
@@ -1428,6 +1449,11 @@ function checkMatchInterface() {
   Object.assign(phoenixBurn.players[1], {forceField: 1, flameBlast: 1});
   context.testMatch = plain(phoenixBurn);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assertPhoenixBurnButton('checkPhoenixBurn');
+  match.click('inspect-token',0,'aria-label="Phoenix Burn"');
+  assert.match(element('token-info-icon').innerHTML,/src="phoenix-burn.webp"/);
+  assert.doesNotMatch(element('token-info-icon').innerHTML,/src="burn.webp"/);
+  element('token-info').close();
   match.click('checkPhoenixBurn');
   assert.equal(savedMatch().stage, 'upkeep');
   assert.match(match.innerHTML, /data-action="spendForceField"[^>]+data-effect-seat="1"/);
@@ -1443,16 +1469,29 @@ function checkMatchInterface() {
   assert.ok(!savedMatch().sideDamage);
   assert.equal(vm.runInContext('phoenixRollCalls', context), 0);
   assert.match(match.innerHTML, /aria-label="Unrolled dice"/);
+  assert.match(arenaMarkup(), /aria-label="Phoenix Burn token effect"[\s\S]*?src="phoenix-burn.webp"/);
+  assert.doesNotMatch(arenaMarkup(), /src="burn.webp"/);
+  assertPhoenixBurnButton('rollPhoenixBurn');
   assert.equal(savedMatch().uiRollRequest, undefined);
   context = mount();
   vm.runInContext('Math.random = () => .99;', context);
   match.click('rollPhoenixBurn');
   assert.deepEqual(savedMatch().jeanBurnRoll.dice, [6]);
+  assertPhoenixBurnButton('resolvePhoenixBurn');
   assert.doesNotMatch(match.innerHTML, /data-action="advance-roll"|data-action="passResponse"/);
   match.click('resolvePhoenixBurn');
   assert.equal(savedMatch().stage, 'main1');
   assert.ok(!savedMatch().players[0].phoenixBurn);
   assert.equal(savedMatch().players[0].hp, 49);
+
+  const bothBurns = {...plain(phoenixBurn),rules:'jan2027'};
+  bothBurns.players[0].burn=true;
+  context.testMatch=bothBurns;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  assertPhoenixBurnButton('chooseUpkeepEffect','data-status="checkPhoenixBurn"');
+  assert.match(arenaMarkup(), /data-action="chooseUpkeepEffect"[^>]+data-status="Burn"[^>]*>[^]*?src="burn.webp"[^>]*><span>Burn · 2 damage/);
+  vm.runInContext(`Object.assign(state, {stage:'upkeepAfterDamage', upkeepPhoenixCheck:1, upkeepWoundChecks:1}); render();`,context);
+  assertPhoenixBurnButton('chooseUpkeepRemoval','data-status="Phoenix Burn"');
 
   const oldBurnPrompt = plain(phoenixBurn);
   oldBurnPrompt.jeanBurnChecked = 1;
@@ -3035,7 +3074,7 @@ function checkMatchInterface() {
   const tokenMatch = start(engine, [0, 1]);
   tokenMatch.stage = 'main1';
   Object.assign(tokenMatch.players[0], {hand: [7], cp: 3});
-  Object.assign(tokenMatch.players[1], {hand: [], burn: 1, evasive: 1, delayedPoison: 1, poison: 1});
+  Object.assign(tokenMatch.players[1], {hand: [], burn: 1, phoenixBurn: true, evasive: 1, delayedPoison: 1, poison: 1});
   context.testMatch = plain(tokenMatch);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   match.click('open-hand', 0);
@@ -3046,6 +3085,7 @@ function checkMatchInterface() {
   const [moonElfChoices] = statusChoiceGroups();
   assert.equal(moonElfChoices[2],'Moon Elf');
   assert.match(moonElfChoices[3], /src="burn.webp"[^>]*><span>Burn/);
+  assert.deepEqual(icons(moonElfChoices[3].match(/<button[^>]*aria-label="Moon Elf · Phoenix Burn"[^>]*>[^]*?<\/button>/)?.[0]),['phoenix-burn.webp']);
   assert.match(moonElfChoices[3], /src="evasive.webp"[^>]*><span>Evasive/);
   assert.deepEqual(icons(moonElfChoices[3].match(/<button[^>]*aria-label="Moon Elf · Delayed Poison"[^>]*>[^]*?<\/button>/)?.[0]),['delayed-poison.webp']);
   assert.deepEqual(icons(moonElfChoices[3].match(/<button[^>]*aria-label="Moon Elf · Poison"[^>]*>[^]*?<\/button>/)?.[0]),['poison.webp']);
