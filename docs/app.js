@@ -604,6 +604,11 @@ function lightningIndicator(charged) {
   return `<img class="storm-charge-icon" src="${source}" alt="${charged?'Charged':'Uncharged'}" width="24" height="18">`;
 }
 
+function stormChargedEffect(ability) {
+  const effect = ability?.text.split(' Charged: ')[1];
+  return effect ? effect.charAt(0).toUpperCase()+effect.slice(1) : '';
+}
+
 function stormChargeSlots(seat, scope) {
   const charges = state.players[seat].lightningCharges;
   const abilities = abilitiesFor(state,seat);
@@ -612,10 +617,9 @@ function stormChargeSlots(seat, scope) {
     <div class="storm-charge-slots">${storm.slots.map((slot,index)=>{
       const variants = abilities.filter(ability=>(ability.upgradeSlot??ability.name)===slot);
       const ability = variants[0];
-      const note = variants.map(({text,variant})=>{
-        const effect = text.split(' Charged: ')[1];
-        const straight = variants.length>1 ? `${variant==='large'?'Large':'Small'} straight · ` : '';
-        return `<span>${straight}${effect.charAt(0).toUpperCase()+effect.slice(1)}</span>`;
+      const note = variants.map(variantAbility=>{
+        const straight = variants.length>1 ? `${variantAbility.variant==='large'?'Large':'Small'} straight · ` : '';
+        return `<span>${straight}${stormChargedEffect(variantAbility)}</span>`;
       }).join('');
       return tokenHelp(`status-${scope}-${seat}-lightning-${index}`,ability.label??ability.name,
         lightningIndicator(charges[slot]),`<strong>Charged Effect</strong>${note}`);
@@ -3474,10 +3478,16 @@ function arena(seat, responding, decisionSeat) {
       phase='Regenerate';heading='Optional status removal';content=wolverine.removalChoices(state).map((choice,i)=>
         button('wolverineRemove',tokenChoiceLabel(state,{...choice,label:`Remove ${choice.label}`},state.active),`data-choice="${i}"`)).join('')+
         button('wolverineRemove','Keep current status effects','data-choice="-1"');break;
-    case 'stormCharge':
-      phase='Charged Effect';heading=pendingAbility;detail='The ability was Charged before activation. Remove its Lightning for the Charged Effect, or keep it.';
+    case 'stormCharge': {
+      phase='Charged Effect';heading=pendingAbility;
+      const charge=p?.storm?.charge;
+      const ability=charge&&abilitiesFor(state,state.active,{includeCovered:true}).find(a=>a.charge===charge);
+      const effect=stormChargedEffect(ability);
+      detail=effect ? `Remove Lightning to use this Charged Effect. <strong>${effect}</strong>`
+        : 'Remove Lightning to use the Charged Effect.';
       addEffect('stormUseCharge','Remove Lightning · use Charged Effect');
       content=button('stormKeepCharge','Keep the Lightning','class="primary"');break;
+    }
     case 'stormAbility':
       phase='Storm';heading=pendingAbility;detail='Resolve the ability’s printed effects. Lightning Strike! can activate an eligible uncharged ability’s Charged Effect now.';content=button('finishStormAbility','Continue ability','class="primary"');break;
     case 'stormResolved':
@@ -3835,7 +3845,8 @@ function matchEffects(state, responding, renderButton) {
   const supportButtons = indexed('spendSupport',support);
   group('support','Support', [pickDice('spendSupport','Spend Support · reroll a die',support),
     heroChoiceGroups(support,(choice,i)=>choice.kind==='reroll'?'':supportButtons[i])], 'other','support',true);
-  group('battle-plan','Battle Plan',indexed('spendBattlePlan',battlePlan),'other','battlePlan');
+  group('battle-plan','Battle Plan',battlePlan.map(({cost,label},i)=>
+    renderButton('spendBattlePlan',`Spend ${cost} ${cost===1?'token':'tokens'} · ${label}`,`data-choice="${i}"`)), 'other','battlePlan',true);
   if(cyclops.canRecourse(state,responding))direct('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack','','damage');
   if(thor.canDraw(state,responding)&&!state.thorOverflow)direct('thorDraw','Spend 4 Electrokinesis · draw a card');
   if(thor.canMove(state,responding))group('mjolnir',`Mjölnir · discard a card to ${thor.holder(state,responding)===responding?'throw':'retrieve'}`,
@@ -4717,6 +4728,15 @@ if (state?.sideDamage?.jeanBurnCheck !== undefined &&
 if (state?.iceFreezeChoice) iceman.freeze(state);
 if (rollRequest?.next?.iceFreezeChoice) iceman.freeze(rollRequest.next);
 
+// Resume January saves that were paused at Cyclops's former “then” break.
+function resumeCyclopsThen(view) {
+  if (view?.stage==='cyclopsSequence' && january2027(view) && view.cyclopsTask?.queue[0]?.kind==='then')
+    return transition(view,{type:'cyclopsContinue'},roll,Math.random,true);
+  return view;
+}
+if (rollRequest?.next) rollRequest.next = resumeCyclopsThen(rollRequest.next);
+else if (!rollRequest) state = resumeCyclopsThen(state);
+
 // A saved Glide announcement has no offensive roll to accept.
 if (!rollRequest && state?.stage==='announce' && state.pending?.iceman &&
     !state.attempts && !state.dice.length && state.players[state.active].glideTurn===state.turn && !state.response) {
@@ -4854,7 +4874,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.85'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.86'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

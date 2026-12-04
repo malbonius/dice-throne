@@ -163,6 +163,7 @@ function abilitiesFor(state,seat,{includeCovered=false}={}){
    return {...ability,text:`4 Prayers · Deal ${damage}${ability.type==='undefendable'?' undefendable':''} damage. At the end of the Roll Phase, gain Crit and ${ability.afterCP} CP.`};
   }
   if(ability.webAfter)return {...ability,text:ability.text.replace(/, then inflict Webbed after damage calculation\./, '. At the end of the Roll Phase, inflict Webbed.')};
+  if(ability.then&&heroId(state,seat)===cyclops.id)return {...ability,text:ability.text.replace('Then deal','Deal')};
   return ability;
  });
 }
