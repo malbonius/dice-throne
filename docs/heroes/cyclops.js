@@ -55,7 +55,7 @@ const cyclops=(()=>{
   while(s.cyclopsTask){
    const t=s.cyclopsTask,p=s.players[t.seat],step=t.queue[0];
    if(!step){s.cyclopsTask=t.parent??null;s.stage=t.resume;if(s.stage!=='cyclopsSequence')return;continue;}
-   if(['then','choice','hand','scout','defence'].includes(step.kind))return;
+   if(step.kind==='then'&&!january2027(s)||['choice','hand','scout','defence'].includes(step.kind))return;
    if(step.kind==='gain'){if(psylocke.block(s,p,step.key,step.amount)){t.queue.shift();continue;}
     if(!step.collect&&(step.overflow||(p[step.key]??0)+step.amount>statusCap(p,step.key))){step.overflow=true;return;}
     grantStatus(p,step.key,step.amount);
@@ -79,7 +79,7 @@ const cyclops=(()=>{
   if(c.choice)q.push({kind:'choice'});
   if(c.battle)q.push({kind:'gain',key:'battlePlan',amount:c.battle});
   if(c.support)q.push({kind:'gain',key:'support',amount:c.support});
-  if(c.then)q.push({kind:'then',label:'Continue after “then” · resolve the remaining ability effects'});
+  if(c.then&&!january2027(s))q.push({kind:'then',label:'Continue after “then” · resolve the remaining ability effects'});
   if(c.leadDamage||c.leadFocus||c.leadSupport||c.leadBoth)q.push({kind:'abilityBonus',damage:c.leadDamage,focus:c.leadFocus,support:c.leadBoth?1:c.leadSupport,battle:c.leadBoth?1:0});
   if(!q.length)return false;begin(s,s.active,q,'cyclopsAbility',{locked:!!h.ultimate});return true;
  }
