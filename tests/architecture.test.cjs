@@ -2933,6 +2933,76 @@ function checkMatchInterface() {
   assert.equal(savedMatch().players[1].smoke,true);
   assert.deepEqual(savedMatch().players[0].discard,[30,9]);
 
+  const boneArmor = (undead) => {
+    const matchState = showUiScenario([0,17],'damage', {
+      pending:{name:'Smack',attack:true,grossDamage:7,damage:7,returnDamage:0},
+      response:{seat:1,january:'damage',action:{type:'settle'}}
+    });
+    Object.assign(matchState.players[1],{hand:[30],cp:3,undead});
+    redrawUiScenario();
+    match.click('open-hand',1);
+    hand.click('select-card',30);
+    hand.click('playCard',30);
+  };
+  const pickUndead = (kind, amount) => match.activate('change', {
+    target:{closest:selector=>selector==='select[data-bone-armor]'
+      ?{dataset:{boneArmor:kind},value:String(amount)}:null}
+  });
+  const undeadMenu = kind => arenaMarkup().match(new RegExp(`<select data-bone-armor="${kind}"[^>]*>(.*?)</select>`))?.[1];
+  boneArmor({warrior:3,mage:1,golem:1});
+  assert.equal((arenaMarkup().match(/<select data-bone-armor=/g)??[]).length,3);
+  assert.match(arenaMarkup(),/warrior\.webp[^]*mage\.webp[^]*golem\.webp/);
+  assert.equal((arenaMarkup().match(/data-action="confirm-card-choice"/g)??[]).length,1);
+  pickUndead('warrior',2);
+  assert.match(undeadMenu('mage'),/value="1"[^>]*disabled/);
+  pickUndead('mage',1);
+  assert.match(arenaMarkup(),/Prevent 4 damage/);
+  assert.equal(savedMatch().players[1].cp,3);
+  match.click('cancel-card-choice');
+  assert.equal(element('hand-dialog').open,true);
+  assert.deepEqual(savedMatch().players[1].undead,{warrior:3,mage:1,golem:1});
+  assert.deepEqual(savedMatch().players[1].hand,[30]);
+  hand.click('playCard',30);
+  assert.match(arenaMarkup(),/Prevent 0 damage/);
+  pickUndead('mage',1);
+  pickUndead('golem',1);
+  assert.match(undeadMenu('warrior'),/value="2"[^>]*disabled/);
+  match.click('confirm-card-choice');
+  assert.equal(savedMatch().pending.prevention,4);
+  assert.equal(savedMatch().pending.damage,3);
+  assert.deepEqual(savedMatch().players[1].undead,{warrior:3,mage:0,golem:0});
+  assert.equal(savedMatch().players[1].cp,2);
+  assert.deepEqual(savedMatch().players[1].discard,[30]);
+
+  boneArmor({warrior:2});
+  assert.equal(undeadMenu('mage'),undefined);
+  pickUndead('warrior',2);
+  match.click('confirm-card-choice');
+  assert.equal(savedMatch().pending.prevention,4);
+  assert.deepEqual(savedMatch().players[1].undead,{warrior:0});
+
+  boneArmor({});
+  assert.doesNotMatch(arenaMarkup(),/<select data-bone-armor=/);
+  assert.match(arenaMarkup(),/Play without removing Undead/);
+  match.click('confirm-card-choice');
+  assert.equal(savedMatch().pending.prevention,0);
+  assert.deepEqual(savedMatch().players[1].discard,[30]);
+
+  uiScenario = showUiScenario([0,22],'discard');
+  redrawUiScenario();
+  assert.match(match.innerHTML,/data-action="open-forge" class="hero-resource-summary" data-index="1" aria-label="The Forge · Gold Ore 0 · Diamond Ore 0 · Ultimanium Ore 0"/);
+  uiScenario.players[1].forgeOre = [19,22,29,34];
+  redrawUiScenario();
+  assert.match(match.innerHTML,/aria-label="The Forge · Gold Ore 2 · Diamond Ore 1 · Ultimanium Ore 1"/);
+  assert.equal((match.innerHTML.match(/data-action="open-forge"/g)??[]).length,1);
+  match.click('open-forge',1);
+  assert.equal(element('hero-sheet').open,true);
+  assert.match(heroSheetContent.innerHTML,/data-disclosure="forge-1" open><summary>The Forge · 4 Ore/);
+  heroSheetContent.click('inspect-card',28);
+  assert.equal(element('viewer-image').src,'hero-22-card-28.webp');
+  element('viewer').close();
+  element('hero-sheet').close();
+
   smokeCard.stage = 'choice';
   smokeCard.pending = {name:'Smoke Screen',ninjaTarget:true,ninjaTokens:2};
   context.testMatch = smokeCard;
@@ -3391,7 +3461,7 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /data-action="preventChi"[^>]*data-amount="2" data-effect-commit hidden/);
   const commitButtons = [{dataset:{amount:'1'},hidden:false},{dataset:{amount:'2'},hidden:true}];
   const radio = {value:'2',closest:()=>({querySelectorAll:()=>commitButtons})};
-  match.activate('change',{target:{closest:()=>radio}});
+  match.activate('change',{target:{closest:selector=>selector==='input[type="radio"]'?radio:null}});
   assert.deepEqual(commitButtons.map(commit=>commit.hidden),[true,false]);
   assert.equal(savedMatch().players[1].chi,2);
   match.click('preventChi',undefined,'data-amount="2"');
