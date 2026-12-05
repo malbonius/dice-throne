@@ -319,7 +319,7 @@ function tokenImage(view,seat,key,bombId) {
     if (bombId===undefined && timers.some(bomb=>bomb.ticks!==timer?.ticks)) return '';
     if (timer?.ticks===1) image=art.timeBomb1;
   }
-  const circular = key==='donut'||key==='cheer'||key==='eggNog';
+  const circular = key==='donut'||key==='cheer'||key==='eggNog'||key==='feather';
   return image?`<img class="token-icon${circular?' circular-token-art':''}" src="${image}" alt="">`:'';
 }
 
@@ -457,7 +457,13 @@ function heroStatuses(seat) {
   const p = state.players[seat];
   const status = (key, label, suffix, bombId, count = Number.isInteger(p[key]) ? p[key] : undefined) =>
     ({key, label, suffix, bombId, count, note:statusNotes[key], icon:tokenImage(state,seat,key,bombId)});
-  return [p.nyra && {label:'Nyra',suffix:'nyra',icon:nyraIcon(p.nyra.downed),
+  const resource = (key, resourceTitle, count, note = statusNotes[key]) =>
+    ({resourceTitle, count, label:`${resourceTitle} · ${count}`, icon:tokenImage(state,seat,key), note});
+  return [
+    p.corpses!==undefined && resource('corpseDial','Corpses',`${p.corpses}/10`,'Corpses fuel Undead summons and abilities such as Corpse Explosion.'),
+    ...state.players.map((owner,i)=>owner.nevermoreSeat===seat &&
+      resource('nevermore',`Nevermore${heroId(state,1-i)===raveness.id?` (P${i+1})`:''}`,`${owner.nevermoreVitality}/3`)),
+    p.nyra && {label:'Nyra',suffix:'nyra',icon:nyraIcon(p.nyra.downed),
     note:`${p.nyra.downed?'Downed':'Active'} · ${p.nyra.hp}/7 Health`},
     p.sunDial!==undefined&&status('sunDial',`Sun Dial · ${p.sunDawn?'Dawn':'Dusk'} · ${p.sunDial}/5`),
     p.evasive && status('evasive',`Evasive ×${p.evasive}`),p.entangle && status('entangle','Entangle'),p.blind && status('blind','Blind'),p.targeted && status('targeted','Targeted'),
@@ -576,17 +582,21 @@ function tokenSymbol(label, icon) {
   return icon || `<span class="token-initial" aria-hidden="true">${label.slice(0,2)}</span>`;
 }
 
-function mobileTokens(seat, statuses) {
+function heroTokenStrip(seat, statuses) {
   const freezer = state.players[seat].freezer;
   if (!statuses.length && !freezer) return '';
-  return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${freezer?'token drawer':'attached tokens'}">
+  const drawer = freezer || statuses.some(status=>status.resourceTitle);
+  return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${drawer?'token drawer':'attached tokens'}">
     ${freezer ? mobileFreezer(seat,freezer) : ''}
-    ${statuses.map(({key, icon, label, count, note},index)=>{
+    ${statuses.map(({key, icon, label, count, note, resourceTitle},index)=>{
       const symbol = tokenSymbol(label,icon);
       const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
       const title = note ? `title="${note.replaceAll('&','&amp;').replaceAll('"','&quot;')}"` : '';
-      return button('inspect-token',symbol+badge,
-        `class="hero-token-button" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
+      const content = resourceTitle
+        ? `<span>${resourceTitle}</span><span class="hero-resource-count">${symbol}<strong>${count}</strong></span>`
+        : symbol+badge;
+      return button('inspect-token',content,
+        `class="${resourceTitle?'hero-resource-summary':'hero-token-button'}" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
     }).join('')}
   </div>`;
 }
@@ -650,10 +660,7 @@ function heroStateRows(seat, scope) {
     player.druidForm && `${druid.formName(player.druidForm)} Form`,
     player.resurrected && 'Resurrected · CP and cards locked',
     state.stage==='locked' && state.pending.stun && seat!==state.active && note('stun','Stun'),
-    ...state.players.map((owner,i)=>owner.nevermoreSeat===seat &&
-      note('nevermore',`Nevermore${heroId(state,1-i)===raveness.id?` (P${i+1})`:''} · ${owner.nevermoreVitality}/3`,`nevermore-${i}`)),
     player.footwork!==undefined && note('footwork',`Footwork · ${duelist.positions[player.footwork+2]}`),
-    player.corpses!==undefined && `<span class="token"><img src="${art.corpseDial}" alt="">Corpses ${player.corpses}/10</span>`,
     player.covered && `Unearth covers ${player.covered}`,
     spellboundAbilities(seat),
     hero===cyclops.id && `<span role="status">Leadership cards played this turn: <strong>${cyclops.count(state,seat)}</strong></span>`,
@@ -695,7 +702,7 @@ function hero(seat, decisionSeat, responding) {
       ${heroId(state,seat)===deadpool.id&&seat===responding&&seat===state.active&&isMain(state)&&!state.cardRoll&&!state.mainAction&&!rollRequest?
         button('toggleCurmudgeon',`<img src="${art.curmudgeonCoin}" alt="" width="24" height="24"><span>Curmudgeon coin · ${p.curmudgeon?'On':'Off'}</span>`,`class="curmudgeon-toggle" aria-pressed="${!!p.curmudgeon}" title="Waive Deadpool’s spoken bonus requirements"`):''}
     </div>
-    ${mobileTokens(seat,statuses)}
+    ${heroTokenStrip(seat,statuses)}
     ${button('open-hero-details','Hero details',
       `class="hero-sheet-trigger" data-index="${seat}" aria-label="${names[seat]}’s hero details" aria-haspopup="dialog" aria-controls="hero-sheet"`)}
     <details class="hero-information" data-disclosure="hero-${seat}" open>
@@ -716,7 +723,7 @@ function heroInformation(seat, statuses, compact = false) {
   const spellBookLabel = `Book of Vishanti · ${p.spellBook?.length ?? 0} prepared`;
   return `<div class="hero-information-body">
         ${heroStateRows(seat,compact?'sheet':undefined)}
-        <div class="tokens">${statuses.map(({key,label,suffix,bombId,icon,note})=>key
+        <div class="tokens">${statuses.filter(status=>!status.resourceTitle).map(({key,label,suffix,bombId,icon,note})=>key
           ? token(seat,key,label,suffix,bombId,compact?'sheet':undefined)
           : suffix && note ? tokenHelp(`status-${compact?'sheet':'hero'}-${seat}-${suffix}`,label,icon,note)
           : `<span class="token">${icon}${label}</span>`).join('') || 'No tokens'}</div>
@@ -3904,7 +3911,8 @@ function matchEffects(state, responding, renderButton) {
     }
   }
   group('forge','The Mines and The Forge',forgeActions,'other',undefined,true);
-  const shapeSeats=state.stage==='announce'&&!state.response&&inlineEffectSeat(state)===null?[responding,state.active]:[responding];
+  const shapeSeats=responding!==state.active&&state.stage==='announce'&&!state.response&&inlineEffectSeat(state)===null
+    ?[responding,state.active]:[responding];
   for(const owner of shapeSeats){
     group(`shape-shift-${owner}`,`${names[owner]} · Shape Shift`,druid.shiftChoices(state,owner).map(form=>
       renderButton('spendShapeShift',`Shift to ${druid.formName(form)} Form`,`data-target="${owner}" data-status="${form}"`)), 'other','shapeshift',true);
@@ -4878,7 +4886,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.89'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.90'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

@@ -278,8 +278,43 @@ main {
 }
 
 button.hero-sheet-trigger,
-.hero-token-strip {
+.hero-token-strip,
+.hero-token-strip > .hero-token-button,
+.hero-token-strip > .freezer-summary {
   display: none;
+}
+
+.hero-token-strip {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 8px 8px;
+}
+
+.hero-token-strip:has(.hero-resource-summary) {
+  display: flex;
+}
+
+.hero-resource-summary {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding: 3px 6px;
+  border-color: var(--line);
+  font-size: .72rem;
+  line-height: 1.15;
+}
+
+.hero-resource-count {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hero-resource-count img {
+  width: 20px;
+  height: 24px;
+  object-fit: contain;
 }
 
 #token-info {
@@ -1319,12 +1354,9 @@ button.card-preview:hover:not(:disabled) {
 
   .hero-token-strip {
     display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    padding: 0 8px 8px;
   }
 
-  .hero-token-button {
+  .hero-token-strip > .hero-token-button {
     position: relative;
     display: grid;
     place-items: center;
@@ -1359,7 +1391,7 @@ button.card-preview:hover:not(:disabled) {
     text-align: center;
   }
 
-  .freezer-summary {
+  .hero-token-strip > .freezer-summary {
     display: grid;
     justify-items: center;
     gap: 1px;
