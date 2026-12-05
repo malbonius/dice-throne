@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.90. This patch builds on 0.53.89.
+Current version is Playtest 0.53.91. This patch builds on 0.53.90.
+
+## Duelist and Raveness die faces — Playtest 0.53.91
+
+Duelist’s 1 and 2 use the same rapier alignment as his 3, with the full blade visible. His 6 uses a larger symbol positioned farther left and lower. Raveness’s 6 fills more of its square. The revised 192 × 192 WebP files retain their existing artwork paths.
 
 ## Corpses, Nevermore and Shape Shift — Playtest 0.53.90
 
