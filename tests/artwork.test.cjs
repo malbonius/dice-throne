@@ -42,7 +42,12 @@ test('every retained image slot resolves to a verified offline WebP',()=>{
   assert.equal(expected.size,1373);
   assert.ok(expected.delete(retiredArtwork));
   assert.deepEqual(new Set(refs),new Set(expected.keys()));
-  const correctedFaces = new Set([20,21,23].map(hero=>`art/hero-${hero}/003.webp`));
+  const correctedFaces = new Set([
+    'art/hero-20/003.webp','art/hero-20/008.webp',
+    'art/hero-21/003.webp',
+    'art/hero-22/003.webp','art/hero-22/004.webp','art/hero-22/008.webp',
+    'art/hero-23/003.webp'
+  ]);
   for(const p of refs){
     const bytes=read(p), row={hash:digest(bytes),bytes:bytes.length};
     assert.equal(bytes.subarray(0,4).toString(),'RIFF',p);
