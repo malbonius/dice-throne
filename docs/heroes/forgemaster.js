@@ -29,7 +29,7 @@ const forgemaster=(()=>{
   }
   function choices(s,seat){
     const p=s.players[seat];
-    if(!p.forgeOre||p.resurrected||s.stage==='finished'||['nyraDamage','forgeSearch'].includes(s.stage)||s.forgeTask||s.retry||
+    if(!p.forgeOre||p.resurrected||['discard','finished','nyraDamage','forgeSearch'].includes(s.stage)||s.forgeTask||s.retry||
        s.response&&s.response.seat!==seat||seat!==s.active&&attackLocked(s))return [];
     const options=[];
     const ctx=rollContext(s), dice=diceOwnedBy(ctx,seat,s);
