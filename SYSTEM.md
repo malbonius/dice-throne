@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.92. This patch builds on 0.53.91.
+Current version is Playtest 0.53.93. This patch builds on 0.53.92.
+
+## Forgemaster Ore icons — Playtest 0.53.93
+
+Gold, Diamond and Ultimanium use transparent cut-outs of the Ore artwork beside the helmet blueprints on Forgemaster’s leaflet. The Forge shows each cut-out with its live count. Individual Ore controls use the same artwork in Available Effects, mining and Forge choices, the hand, and references. All three icons are included in the offline cache.
 
 ## Bone Armor! and The Forge — Playtest 0.53.92
 
