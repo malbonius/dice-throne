@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.93. This patch builds on 0.53.92.
+Current version is Playtest 0.53.94. This patch builds on 0.53.93.
+
+## Mobile match layout and Forgemaster’s die — Playtest 0.53.94
+
+The mobile layout reserves the measured height of the fixed Hand and Board bar, plus its bottom inset and a small gap. A resize observer updates the spacing when the bar wraps or is redrawn. The action log and the end of the arena can scroll above the bar.
+
+The card viewer fits the image to the measured width and height on mobile and desktop. Its image area shrinks within the dynamic viewport to allow for wrapped controls. Loading the image or resizing the viewport recalculates the fit, and Fit resets the scroll position.
+
+Forgemaster’s enlarged anvil uses the existing 6 face artwork path.
 
 ## Forgemaster Ore icons — Playtest 0.53.93
 

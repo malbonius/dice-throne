@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.93
+# Dice Throne Offline — Playtest 0.53.94
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,19 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.93
+## Latest update — 0.53.94
 
-- The Forge uses Gold, Diamond and Ultimanium icons cut from Forgemaster’s leaflet, with live counts. The same icons appear on buttons that refer to those Ores.
+- Enlarged the anvil on Forgemaster’s 6 face.
+- The mobile match reserves space for the actual Hand and Board bar height so the end of the action log can scroll clear.
+- The card viewer fits the full image on opening, using both the width and height available.
 
-Apply this patch over 0.53.92.
+Apply this patch over 0.53.93.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.93 | Added transparent leaflet Ore icons to the Forge and Ore buttons. |
 | 0.53.92 | Added compact Bone Armor! selections and pinned Forgemaster’s Ore counts. |
 | 0.53.91 | Centred Duelist’s 1, 2 and 6 and enlarged Raveness’s 6. |
 | 0.53.90 | Pinned Corpses and Nevermore, rounded Feather, aligned two die faces and removed the duplicate Shape Shift menu. |
