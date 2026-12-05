@@ -12,3 +12,8 @@ window.diceThroneArt.ultimaniumHelm = "./art/hero-23/032.webp";
 window.diceThroneArt.ultimaniumShield = "./art/hero-23/033.webp";
 window.diceThroneArt.crafting = "./art/hero-23/034.webp";
 window.diceThroneArt.mining = "./art/hero-23/035.webp";
+window.diceThroneArt.forgemasterOre = {
+  goldOre: "./art/hero-23/gold-ore.webp",
+  diamondOre: "./art/hero-23/diamond-ore.webp",
+  ultimaniumOre: "./art/hero-23/ultimanium-ore.webp"
+};

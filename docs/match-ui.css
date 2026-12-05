@@ -323,14 +323,12 @@ button.hero-sheet-trigger,
   gap: 2px;
 }
 
-.forge-ore-art {
-  width: 18px;
-  height: 20px;
-  border-radius: 4px;
-  background: center / 160% auto no-repeat;
+.forge-ore .token-icon {
+  width: 21px;
+  height: 21px;
 }
 
-.forge-ore[data-empty="true"] .forge-ore-art {
+.forge-ore[data-empty="true"] .token-icon {
   opacity: .48;
 }
 

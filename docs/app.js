@@ -112,7 +112,8 @@ function boardButton(seat, quick = false) {
 const abilityName = (name, tag = 'span') => `<${tag} class="ability-name">${name}</${tag}>`;
 function previewCard(state, seat, id, label = 'View') {
   const style = label === 'View' ? 'class="card-preview" ' : '';
-  return button('inspect-card', label, `${style}data-index="${id}" data-seat="${seat}" aria-label="View ${seatCard(state,seat,id).name}" aria-haspopup="dialog"`);
+  return button('inspect-card', oreCardLabel(state,seat,id,label),
+    `${style}data-index="${id}" data-seat="${seat}" aria-label="View ${seatCard(state,seat,id).name}" aria-haspopup="dialog"`);
 }
 function cardOptionRow(controls, preview) {
   return `<div class="card-option">${controls}${preview}</div>`;
@@ -312,7 +313,7 @@ function tokenImage(view,seat,key,bombId) {
     hero===tactician.id&&key==='protect'?'tacticianProtect':
     hero===seraph.id&&key==='cleanse'?'seraphCleanse':
     hero===seraph.id&&key==='blessing'?'seraphBlessing':key;
-  let image=key==='manifestDie'?art.manifestDice[(player.manifestDie||1)-1]:key==='sunDial'?(player.sunDawn?art.dialSun:art.dialDusk):key==='regenerate1'?art.regenerate:key==='regenerate'?art.regenerate2:key==='moonShard'?art.moonShards[(player.moonShard||1)-1]:art[tokenArt];
+  let image=key==='manifestDie'?art.manifestDice[(player.manifestDie||1)-1]:key==='sunDial'?(player.sunDawn?art.dialSun:art.dialDusk):key==='regenerate1'?art.regenerate:key==='regenerate'?art.regenerate2:key==='moonShard'?art.moonShards[(player.moonShard||1)-1]:art[tokenArt]??art.forgemasterOre?.[key];
   if (key==='timeBomb') {
     const timers = player.timeBombTimers ?? [];
     const timer = bombId===undefined ? timers[0] : timers.find(bomb=>bomb.id===bombId);
@@ -333,6 +334,7 @@ const tokenButtonNames = Object.entries({
   gift:'Gifts?', tactical:'Tactical Advantage', sunDial:'Sun Dial|Dawn', ionicEnergy:'Ionic(?: Energy)?',
   ionicEnergy2:String.raw`Ionic(?: Energy)? \(2\)`, nyraBond:'Nyra’s Bond', regenerate1:String.raw`Regenerate \(1\)`,
   regenerate:String.raw`Regenerate(?: \(2\))?`, hauntedHead:'Haunted Head',
+  goldOre:'Gold Ore', diamondOre:'Diamond Ore', ultimaniumOre:'Ultimanium Ore',
 }).map(([key,name])=>[key,new RegExp(`(?:^|[^a-zA-Z])(?:${name})(?=$|[^a-zA-Z])`)]);
 
 const tokenButtonStatus = new Set([
@@ -382,6 +384,16 @@ function tokenChoiceLabel(view, choice, seat) {
   const keys = choice.tokens ?? [choice.status??choice.key];
   const image = keys.map(key=>tokenImage(view,choice.target??seat,key,choice.bombId??choice.tokenId)).join('');
   return image?`<span class="token-choice">${image}<span>${choice.label}</span></span>`:choice.label;
+}
+
+function oreCardKey(view,seat,id) {
+  const ore = heroId(view,seat)===forgemaster.id && forgemaster.oreType(id);
+  return ore ? `${ore}Ore` : undefined;
+}
+
+function oreCardLabel(view,seat,id,label) {
+  const key = oreCardKey(view,seat,id);
+  return key ? tokenChoiceLabel(view,{key,label},seat) : label;
 }
 
 function playerPair(controls) {
@@ -624,7 +636,7 @@ function forgeSummary(seat) {
   const ores = oreInventory(seat);
   const counts = ores.map(({name,count})=>`${name} ${count}`).join(' · ');
   const icons = ores.map(({id,name,count})=>`<span class="forge-ore" data-empty="${!count}" title="${name}">
-    <span class="forge-ore-art" style="background-image:url('${cardArtwork(state,seat,id)}')"></span><strong>${count}</strong>
+    ${tokenImage(state,seat,oreCardKey(state,seat,id))}<strong>${count}</strong>
   </span>`).join('');
   return button('open-forge',`<span>The Forge</span><span class="hero-resource-count" aria-hidden="true">${icons}</span>`,
     `class="hero-resource-summary" data-index="${seat}" aria-label="The Forge · ${counts}" aria-haspopup="dialog" aria-controls="hero-sheet"`);
@@ -763,7 +775,7 @@ function heroInformation(seat, statuses, {compact = false, openForge = false} = 
       : `<div class="forge-inventory"><strong>${spellBookLabel}</strong>${spellBook}</div>`):''}
     ${p.forgeOre?`<details class="forge-inventory" data-disclosure="forge-${seat}"${openForge?' open':''}><summary>The Forge · ${p.forgeOre.length} Ore</summary>
       <div class="controls">${oreInventory(seat).map(({id,name,count})=>count
-        ?button('inspect-card',`${name} ×${count}`,`data-index="${id}" data-seat="${seat}"`):'').join('')}
+        ?button('inspect-card',oreCardLabel(state,seat,id,`${name} ×${count}`),`data-index="${id}" data-seat="${seat}"`):'').join('')}
         ${['mining','crafting'].map(key=>button('inspect-forging',key==='mining'?'Mining rules':'Crafting rules',`data-status="${key}"`)).join('')}</div>
     </details>`:''}
     ${p.freezer?`<details class="token-actions" data-disclosure="freezer-${seat}"><summary>The Freezer · ${p.freezer.shards}/5 Ice Shards · ${p.freezer.glide?'Glide stored':'No Glide'}</summary><div class="controls">${button('inspect-freezer','View The Freezer',`data-index="${seat}"`)}</div><p>Stored tokens are out of play. They cannot be removed, transferred by ordinary status cards or counted for damage. Only an authorised ability or card can transfer them to your board. Five stored shards can be converted into stored Glide.</p></details>`:''}
@@ -937,11 +949,12 @@ function handPanel() {
     const c=seatCard(state,seat,id);
     const chosen=selectedCard===id;
     const entry=`<div class="hand-card">
-      ${button('select-card',`<strong>${c.name}</strong><small>${price(state,seat,id)} CP · ${c.phase}</small>`,`data-index="${id}" aria-expanded="${chosen}"`)}
+      ${button('select-card',oreCardLabel(state,seat,id,`<strong>${c.name}</strong><small>${price(state,seat,id)} CP · ${c.phase}</small>`),
+        `data-index="${id}" aria-expanded="${chosen}"`)}
       ${previewCard(state,seat,id)}
     </div>${chosen?`<div class="card-command">
       ${choices.length?button('playCard','Play card',`class="primary" data-index="${id}"`):'<small>Unavailable in this window.</small>'}
-      ${canSell?button('sell','Sell for 1 CP',`data-index="${id}"`):''}</div>`:''}`;
+      ${canSell?button('sell',oreCardLabel(state,seat,id,'Sell for 1 CP'),`data-index="${id}"`):''}</div>`:''}`;
     groups[choices.length?'playable':'unavailable'].push(entry);
   }
   return upgradeCount + [['Playable now',groups.playable],['Unavailable now',groups.unavailable]]
@@ -3063,7 +3076,9 @@ function arena(seat, responding, decisionSeat) {
       content=task.cards.map(id=>forgemaster.oreType(id)
         ? previewableOption(state,task.seat,id,button('forgeMineChoice',`Reveal ${seatCard(state,task.seat,id).name}`,`data-index="${id}" data-status="one"`))
         : previewCard(state,task.seat,id,seatCard(state,task.seat,id).name)).join('')+
-        (task.all&&ores.length>1?button('forgeMineChoice','Reveal all Ore','data-status="all"'):'')+
+        (task.all&&ores.length>1?button('forgeMineChoice',tokenChoiceLabel(state,{
+          tokens:[...new Set(ores.map(id=>oreCardKey(state,task.seat,id)))],label:'Reveal all Ore'
+        },task.seat),'data-status="all"'):'')+
         button('forgeMineChoice','Reveal none · gain 1 CP','data-status="none"');
       break;
     }
@@ -3945,8 +3960,8 @@ function matchEffects(state, responding, renderButton) {
   if(player.agility&&blackWidow.incoming(state,responding))direct('spendAgility','Spend Agility · roll to prevent half damage','','damage');
   if(player.vibraniumSuit&&blackPanther.incoming(state,responding))direct('spendVibraniumSuit','Spend Vibranium Suit · prevent 3 damage','','damage');
   const forge = forgemaster.choices(state,responding).map((choice,i)=>({...choice,choice:i}));
-  const forgeActions=forge.filter(choice=>choice.index===undefined).map(({label,card,choice})=>{
-    const select=renderButton('forgemasterAction',label,`data-choice="${choice}"`);
+  const forgeActions=forge.filter(choice=>choice.index===undefined).map(({label,card,choice,ids})=>{
+    const select=renderButton('forgemasterAction',ids?oreCardLabel(state,responding,ids[0],label):label,`data-choice="${choice}"`);
     return select && (card===undefined?select:previewableOption(state,responding,card,select));
   });
   for(const kind of ['reroll','six']){
@@ -3954,7 +3969,8 @@ function matchEffects(state, responding, renderButton) {
     for(const card of new Set(choices.map(choice=>choice.card))){
       const ore = seatCard(state,responding,card).name;
       const title = `Scrap ${ore} · ${kind==='reroll'?'reroll a die':'set a die to 6'}`;
-      const select = pickDice('forgemasterAction',title,choices.filter(choice=>choice.card===card),
+      const confirm = `Scrap ${ore} and ${kind==='reroll'?'reroll':'set the die to 6'}`;
+      const select = pickDice('forgemasterAction',title,choices.filter(choice=>choice.card===card).map(choice=>({...choice,confirm})),
         {mode:kind==='reroll'?'reroll':'target'});
       if(select)forgeActions.push(previewableOption(state,responding,card,select));
     }
@@ -4277,7 +4293,7 @@ function renderDeck(seat, location) {
       const id = ids.find(cardId => player[key].includes(cardId));
       if (id === undefined) return '';
       const enabled = pileCardChoices(seat, key, id).length > 0;
-      return button('test-pile-card', pile ? 'Play' : `Play from ${label.toLowerCase()}`,
+      return button('test-pile-card', oreCardLabel(state,seat,id,pile ? 'Play' : `Play from ${label.toLowerCase()}`),
         `data-index="${id}" data-pile="${key}" ${enabled ? '' : 'disabled title="Unavailable in this window"'}`);
     }).join('');
   };
@@ -4953,7 +4969,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.92'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.93'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
