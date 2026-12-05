@@ -12,8 +12,8 @@ for (const [, file] of html.matchAll(/<script src="\.\/((?:heroes\/[^"]+|damage|
 }
 const app = fs.readFileSync(path.join(docs, 'app.js'), 'utf8');
 vm.runInContext(app.slice(app.indexOf('function effectPriorityView('), app.indexOf('function transitionWithRerolls(')), match);
-const {createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus} = vm.runInContext(
-  '({createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus})', match);
+const {createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus, forgemaster} = vm.runInContext(
+  '({createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus, forgemaster})', match);
 const random = () => 0.37;
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -298,6 +298,44 @@ test('defensive dice and final damage use separate response windows with active-
   state = step(state, 'settle');
   assert.equal(state.stage, 'main');
   assert.equal(state.players[1].hp, 50);
+});
+
+test('The Mines and The Forge offer no actions during Discard in either rules profile', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = begin([forgemaster.id, 0], rules);
+    Object.assign(state.players[0], {forgeOre:[19, 28, 34], hand:[1], deck:[2, 3]});
+    state.stage = 'main';
+    const draw = forgemaster.choices(state, 0).findIndex(({kind}) => kind === 'draw');
+    assert.notEqual(draw, -1);
+    state = step(state, 'endMain');
+    assert.equal(state.stage, 'discard');
+    assert.equal(forgemaster.choices(state, 0).length, 0);
+    assert.equal(step(state, 'forgemasterAction', {choice:draw}), state);
+    state = step(state, 'sell', {id:1});
+    assert.deepEqual(plain(state.players[0].discard), [1]);
+  }
+});
+
+test('January Forgemaster can scrap Ore to reroll after receiving defence priority', () => {
+  let state = announce(begin([0, forgemaster.id]), 'Smack', [1, 1, 1, 2, 4]);
+  state = step(state, 'accept');
+  if (state.response) state = step(state, 'passResponse');
+  state = step(state, 'resolveTarget');
+  state.players[1].forgeOre = [28];
+  assert.equal(state.stage, 'defence');
+  assert.equal(step(state, 'forgemasterAction', {choice:0}), state);
+  state = step(state, 'defend', {}, [1]);
+  assert.equal(cardActor(state), 0);
+  assert.equal(step(state, 'forgemasterAction', {choice:1}), state);
+  state = step(state, 'resolveDefence');
+  assert.equal(state.response.january, 'defence');
+  const choice = forgemaster.choices(state, 1).findIndex(({kind}) => kind === 'reroll');
+  assert.notEqual(choice, -1);
+  state = step(state, 'forgemasterAction', {choice}, [4]);
+  assert.deepEqual(plain(state.defenceDice), [4]);
+  assert.deepEqual(plain(state.players[1].forgeOre), []);
+  assert.deepEqual(plain(state.players[1].discard), [28]);
+  assert.equal(cardActor(state), 0);
 });
 
 test('isolated damage permits prevention and rejects unrelated CP or status actions', () => {

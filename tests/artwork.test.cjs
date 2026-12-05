@@ -34,7 +34,7 @@ test('all 45 hero catalogues retain board, leaflet, die and unique-card arrays',
   for(const k of ['cursedPirateFullBoard','werewolfFullBoard','jeanDarkFullBoard','bearDruidFullBoard','catDruidFullBoard','manifestDice','gambitAces','deadpoolShoot','krampusRejects']) assert.ok(art[k],k);
 });
 const retiredArtwork = 'art/hero-37/029.webp'; // Superseded single Manifest die image; original source inventory remains historical.
-test('every retained original image slot resolves to an offline WebP with the exact source digest',()=>{
+test('every retained image slot resolves to a verified offline WebP',()=>{
   const {heroCardBacks,lokiIllusionBack,krampusRejectsBack,...original}=catalogue();
   const refs=flatten(original).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
   assert.equal(refs.length,1372);assert.equal(new Set(refs).size,1372);
@@ -42,7 +42,15 @@ test('every retained original image slot resolves to an offline WebP with the ex
   assert.equal(expected.size,1373);
   assert.ok(expected.delete(retiredArtwork));
   assert.deepEqual(new Set(refs),new Set(expected.keys()));
-  for(const p of refs){const bytes=read(p),row=expected.get(p);assert.equal(bytes.subarray(0,4).toString(),'RIFF',p);assert.equal(bytes.subarray(8,12).toString(),'WEBP',p);assert.equal(bytes.length,row.bytes,p);assert.equal(digest(bytes),row.hash,p);assert.deepEqual(manifest.get(p),row,p);}
+  const correctedFace = 'art/hero-23/003.webp';
+  for(const p of refs){
+    const bytes=read(p), row={hash:digest(bytes),bytes:bytes.length};
+    assert.equal(bytes.subarray(0,4).toString(),'RIFF',p);
+    assert.equal(bytes.subarray(8,12).toString(),'WEBP',p);
+    assert.deepEqual(manifest.get(p),row,p);
+    if(p===correctedFace)assert.notEqual(row.hash,expected.get(p).hash,p);
+    else assert.deepEqual(row,expected.get(p),p);
+  }
 });
 test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
   const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
