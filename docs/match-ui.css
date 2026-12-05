@@ -1278,9 +1278,13 @@ button.card-preview:hover:not(:disabled) {
 }
 
 .match-tools button[data-responding="true"] { border-color: #a68652; }
+.dice {
+  padding-top: 14px;
+  row-gap: 20px;
+}
+
 .dice:has(.die.frozen) {
   padding-bottom: 19px;
-  row-gap: 20px;
 }
 .die.frozen {
   position: relative;
@@ -1298,10 +1302,6 @@ button.card-preview:hover:not(:disabled) {
 
 .die.kept { background: #665132; border-color: var(--gold); }
 
-.dice:has(.die.rerolled) {
-  padding-top: 14px;
-  row-gap: 20px;
-}
 .die.rerolled { position: relative; }
 .reroll-badge {
   position: absolute;
