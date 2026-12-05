@@ -1,5 +1,5 @@
 const necromancer=(()=>{
- const id=17;
+ const id=17, boneArmorId=30;
  const undead={warrior:{name:'Skeletal Warrior',cost:2,cap:3},mage:{name:'Skeletal Mage',cost:3,cap:1},golem:{name:'Bone Golem',cost:6,cap:1}};
  const unearth={'Shear':2,'Reanimate':2,'Harvest':2,'Corpse Explosion':2,'Blight':2,'Black Shroud':3,'Deadman’s Party':2};
  const board={name:'Necromancer',symbols:['Scythe','Scythe','Scythe','Bones','Bones','Soul'],defence:'Resist Death',abilities:[
@@ -39,7 +39,7 @@ const necromancer=(()=>{
  }
  return {
   turnStartUpkeep: 'every-turn',
-  id,board,upgrades,cards,promoId:34,undead,unearth,gain,count,summon,types,
+  id,board,upgrades,cards,promoId:34,boneArmorId,undead,unearth,gain,count,summon,types,
   initialize(s,seat){Object.assign(s.players[seat],{corpses:0,covered:'Black Shroud',undead:{}});},
   effects:{corpseExplosion(hit,c){hit.damage+=(c.Scythe??0)+2*(c.Bones??0);hit.undefendable||=!!c.Soul;}},
   complexity: 6,
@@ -52,7 +52,7 @@ const necromancer=(()=>{
    const p=s.players[seat], hit=s.pending, defending=seat!==s.active&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.parlayBlocked&&['defence','defenceResponse','damage'].includes(s.stage);
    if(card===28)return Array.from({length:1+Math.min(2,3-count(p,'warrior'))},(_,n)=>({amount:n,label:`Summon ${n} Skeletal Warriors`})).filter(x=>x.amount<=2);
    if(card===29)return count(p,'golem')?[]:one;
-   if(card===30)return defending?sacrifices(p).map(types=>({types,label:types.length?types.map(k=>undead[k].name).join(' + '):'Remove no Undead'})):[];
+   if(card===boneArmorId)return defending?sacrifices(p).map(types=>({types,label:types.length?types.map(k=>undead[k].name).join(' + '):'Remove no Undead'})):[];
    if(card===31)return defending&&count(p,'mage')?one:[];
    if(card===32)return s.stage==='undeadRoll'&&s.undeadRoll.seat===seat&&!s.undeadRoll.rerolls?one:[];
    if(card===33)return count(p,'mage')?[]:one;
@@ -62,7 +62,7 @@ const necromancer=(()=>{
    switch(card){
     case 28:summon(p,'warrior',choice.amount);break;
     case 29:summon(p,'golem');break;
-    case 30:
+    case boneArmorId:
      choice.types.forEach(kind=>p.undead[kind]--);
      s.pending.prevention=(s.pending.prevention??0)+2*choice.types.length;updateDamage(s.pending);break;
     case 31:p.undead.mage--;s.pending.necroReturn=(s.pending.necroReturn??0)+3;break;
