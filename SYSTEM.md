@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.94. This patch builds on 0.53.93.
+Current version is Playtest 0.53.95. This patch builds on 0.53.94.
+
+## Ore previews and reroll label spacing — Playtest 0.53.95
+
+Plain View buttons use their text label, including Ore card previews in the hand, deck and Available Effects. Named Ore controls and the Forge counters use the leaflet icons.
+
+Blank and rolled dice trays share the same top spacing and row gap. The New label appears in the reserved space without changing the tray layout.
 
 ## Mobile match layout and Forgemaster’s die — Playtest 0.53.94
 
