@@ -105,11 +105,61 @@ test('Outcasts retain single-option Grim Pursuit, Corpses and Feathers headings'
   effect('feathers-0', {title: 'Feathers', icon: './art/hero-20/027.webp', action: 'spendFeather'});
 });
 
-test('Shape Shift displays its token icon in the heading', () => {
+test('Shape Shift displays one heading with its token icon before and during announcement', () => {
   const match = start([20, 0]);
   match.stage = 'main1';
   match.players[0].shapeShift = 1;
-  effect('shape-shift-0', {title: 'Shape Shift', icon: './art/hero-21/029.webp', action: 'spendShapeShift', count: 2});
+  const options = {title: 'Shape Shift', icon: './art/hero-21/029.webp', action: 'spendShapeShift', count: 2};
+  effect('shape-shift-0', options);
+  step('begin');
+  step('roll', {}, [1, 2, 3, 5, 6]);
+  assert.equal(step('declare', {ability: 'Ferocity'}).stage, 'announce');
+  effect('shape-shift-0', options);
+  const html = getElement('match').innerHTML;
+  assert.equal(html.match(/data-effect-row="shape-shift-0"/g)?.length, 1);
+  assert.equal(html.match(/data-action="spendShapeShift"/g)?.length, 2);
+  assert.equal(step('spendShapeShift', {target: 0, status: 'bear'}).players[0].druidForm, 'bear');
+});
+
+function heroTokenStrip(seat) {
+  const panel = getElement('match').innerHTML.split(`class="hero seat-${seat}"`)[1].split('</section>')[0];
+  return panel.split('class="hero-token-strip"')[1]?.split('</div>')[0] ?? '';
+}
+
+test('Corpses remain visible at zero and Nevermore follows its holder with live Vitality', () => {
+  const match = start([19, 17]);
+  match.stage = 'main1';
+  match.players[0].feather = 3;
+  effect('feathers-0', {title: 'Feathers', icon: './art/hero-20/027.webp', action: 'spendFeather'});
+  assert.match(heroTokenStrip(0), /class="hero-resource-summary"[^>]+aria-label="Nevermore · 0\/3"/);
+  assert.match(heroTokenStrip(0), /class="token-icon circular-token-art" src="\.\/art\/hero-20\/027.webp"/);
+  assert.match(heroTokenStrip(1), /class="hero-resource-summary"[^>]+aria-label="Corpses · 0\/10"/);
+  assert.doesNotMatch(heroTokenStrip(1), /Nevermore/);
+
+  step('spendFeather', {target: 0, status: 'activate'});
+  const moved = step('activateNevermore', {target: 1, status: 'move'});
+  moved.players[0].nevermoreVitality = 2;
+  moved.players[1].corpses = 4;
+  render();
+  assert.doesNotMatch(heroTokenStrip(0), /Nevermore/);
+  assert.match(heroTokenStrip(1), /aria-label="Corpses · 4\/10"/);
+  assert.match(heroTokenStrip(1), /class="hero-resource-summary"[^>]+aria-label="Nevermore · 2\/3"/);
+
+  moved.players[0].feather = 3;
+  step('spendFeather', {target: 0, status: 'activate'});
+  step('activateNevermore', {target: 0, status: 'move'});
+  render();
+  assert.match(heroTokenStrip(0), /aria-label="Nevermore · 0\/3"/);
+  assert.doesNotMatch(heroTokenStrip(1), /Nevermore/);
+});
+
+test('Nevermore markers distinguish both Raveness owners when they share a hero panel', () => {
+  const match = start([19, 19]);
+  match.players[0].nevermoreSeat = 1;
+  render();
+  assert.doesNotMatch(heroTokenStrip(0), /Nevermore/);
+  assert.match(heroTokenStrip(1), /aria-label="Nevermore \(P1\) · 0\/3"/);
+  assert.match(heroTokenStrip(1), /aria-label="Nevermore \(P2\) · 0\/3"/);
 });
 
 test('Singles retain single-option Potion, Reject, Ocean and Cheer headings', () => {
