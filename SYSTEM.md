@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.89. This patch builds on 0.53.88.
+Current version is Playtest 0.53.90. This patch builds on 0.53.89.
+
+## Corpses, Nevermore and Shape Shift — Playtest 0.53.90
+
+Corpses and Nevermore use the leading hero token strip on desktop and mobile. The Corpses dial displays zero, and each Nevermore marker follows its current holder with its owner’s stored Vitality. Raveness mirror matches label each marker by its owner’s seat. Both counters use the standard token reference.
+
+Feathers use the circular token crop. Raveness’s and Druid’s 1 faces retain their artwork paths and match the other faces’ layout. Shape Shift renders one group per eligible hero, including the January announcement window when the active Druid already has priority.
 
 ## Available Effects headings — Playtest 0.53.89
 
