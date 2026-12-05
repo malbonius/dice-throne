@@ -1,0 +1,150 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+const docs = path.join(__dirname, '../docs');
+const read = file => fs.readFileSync(path.join(docs, file), 'utf8');
+const elements = new Map();
+function makeElement() {
+  return {
+    dataset: {}, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null,
+    append() {}, replaceChildren() {}, classList: {toggle() {}, add() {}, remove() {}},
+    style: {setProperty() {}}
+  };
+}
+function getElement(id) {
+  if (!elements.has(id)) elements.set(id, makeElement());
+  return elements.get(id);
+}
+
+const vmContext = vm.createContext({
+  structuredClone, URL, DTGameSession: {active: true}, location: {hash: ''}, navigator: {},
+  window: {addEventListener() {}, matchMedia: () => ({matches: false, addEventListener() {}})},
+  document: {
+    getElementById: getElement, querySelector: getElement, querySelectorAll: () => [],
+    addEventListener() {}, createElement: makeElement
+  },
+  localStorage: {getItem: () => null, setItem() {}}
+});
+for (const [, file] of read('index.html').matchAll(/<script[^>]+src="\.\/([^"]+)"/g)) {
+  if (!['game-session.js', 'install.js'].includes(file)) {
+    vm.runInContext(read(file), vmContext, {filename: file});
+  }
+}
+vm.runInContext(read('app.js'), vmContext, {filename: 'app.js'});
+const {start, step, render} = vm.runInContext(`({
+  start(heroes, rules = 'jan2027') {
+    const initiative = [6, 1];
+    state = createMatch(() => initiative.shift(), {heroes, rules, random: () => 0.37});
+    for (const player of state.players) player.hand = [];
+    names = heroNames(state);
+    return state;
+  },
+  step(type, params = {}, dice = []) {
+    let index = 0;
+    state = transitionOnMatchScreen(state, {type, ...params}, () => dice[index++] ?? 3, () => 0.37);
+    return state;
+  },
+  render
+})`, vmContext);
+
+function effect(id, {title, icon, action, count = 1, preview}) {
+  render();
+  const html = getElement('match').innerHTML;
+  const row = html.split(`data-effect-row="${id}"`)[1]?.split('</details>')[0];
+  assert.ok(row, `Missing ${id} effect group`);
+  const heading = row.match(/<summary>(.*?)<\/summary>/)?.[1];
+  assert.ok(heading?.includes(title), `Missing ${title} heading`);
+  if (icon) assert.ok(heading.includes(`src="${icon}"`), `Missing token icon in ${title} heading`);
+  assert.equal(row.split(`data-action="${action}"`).length - 1, count);
+  if (preview) assert.ok(row.includes(`aria-label="View ${preview}"`));
+  return row;
+}
+
+test('Forge keeps its heading when the actions shrink to one and disappears at zero', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    const match = start([22, 0], rules);
+    const player = match.players[0];
+    match.stage = 'main1';
+    Object.assign(player, {cp: 3, hand: [19], deck: [1]});
+    const options = {title: 'The Mines and The Forge', action: 'forgemasterAction'};
+    effect('forge', {...options, count: 2, preview: 'Gold Ore'});
+    player.cp = 2;
+    effect('forge', {...options, preview: 'Gold Ore'});
+    player.hand = [];
+    render();
+    assert.doesNotMatch(getElement('match').innerHTML, /data-effect-row="forge"/);
+    player.cp = 3;
+    assert.match(effect('forge', options), /Spend 3 CP · draw 1 card/);
+    step('forgemasterAction', {choice: 0});
+    render();
+    assert.doesNotMatch(getElement('match').innerHTML, /data-effect-row="forge"/);
+  }
+});
+
+test('Outcasts retain single-option Grim Pursuit, Corpses and Feathers headings', () => {
+  let match = start([16, 0]);
+  match.stage = 'offence';
+  match.players[0].grim = 1;
+  effect('grim', {title: 'Grim Pursuit', icon: './art/hero-17/027.webp', action: 'spendGrim'});
+
+  match = start([17, 0]);
+  match.stage = 'main1';
+  match.players[0].corpses = 1;
+  step('begin');
+  step('roll', {}, [1, 4, 6, 6, 2]);
+  step('declare', {ability: 'Corpse Explosion'});
+  assert.equal(step('accept').stage, 'necroChoice');
+  effect('necroChoice', {title: 'Corpses', icon: './art/hero-18/029.webp', action: 'necroChoice'});
+
+  match = start([19, 0]);
+  match.stage = 'main1';
+  match.players[0].feather = 3;
+  effect('feathers-0', {title: 'Feathers', icon: './art/hero-20/027.webp', action: 'spendFeather'});
+});
+
+test('Shape Shift displays its token icon in the heading', () => {
+  const match = start([20, 0]);
+  match.stage = 'main1';
+  match.players[0].shapeShift = 1;
+  effect('shape-shift-0', {title: 'Shape Shift', icon: './art/hero-21/029.webp', action: 'spendShapeShift', count: 2});
+});
+
+test('Singles retain single-option Potion, Reject, Ocean and Cheer headings', () => {
+  let match = start([40, 0]);
+  match.stage = 'alchemistPotions';
+  match.pending = {name: 'Transmute', damage: 4};
+  match.alchemistSpend = {seat: 0, defensive: false, slot: 'Transmute', extra: 0};
+  match.players[0].potions = [{id: 1, key: 'punchify', slot: 'Transmute', index: 0}];
+  effect('punchify', {title: 'Punchify', icon: './art/hero-41/027.webp', action: 'spendPotion'});
+
+  match = start([41, 0]);
+  match.players[0].rejects = [5];
+  match.stage = 'offence';
+  effect('rejects', {title: 'Activate a Reject', action: 'activateReject', preview: 'Wormy'});
+
+  match = start([42, 0]);
+  match.stage = 'upkeep';
+  match.players[0].strengthOcean = 1;
+  effect('ocean', {title: 'Ocean', icon: './art/hero-43/027.webp', action: 'spendOcean'});
+
+  match = start([43, 0]);
+  match.stage = 'offence';
+  match.dice = [1, 2, 3, 4, 5];
+  match.players[0].cheer = 1;
+  effect('cheer', {title: 'Cheer', icon: './art/hero-44/026.webp', action: 'open-effect-dice'});
+});
+
+test('a Reject preview does not leave an empty group when January priority blocks activation', () => {
+  const match = start([0, 41]);
+  match.players[1].rejects = [1];
+  step('begin');
+  step('roll', {}, [1, 1, 1, 2, 4]);
+  step('declare', {ability: 'Smack'});
+  step('accept');
+  assert.equal(step('resolveTarget').stage, 'defence');
+  render();
+  assert.doesNotMatch(getElement('match').innerHTML, /data-effect-row="rejects"/);
+});
