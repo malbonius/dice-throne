@@ -35,7 +35,7 @@ test('all 45 hero catalogues retain board, leaflet, die and unique-card arrays',
 });
 const retiredArtwork = 'art/hero-37/029.webp'; // Superseded single Manifest die image; original source inventory remains historical.
 test('every retained image slot resolves to a verified offline WebP',()=>{
-  const {heroCardBacks,lokiIllusionBack,krampusRejectsBack,...original}=catalogue();
+  const {heroCardBacks,lokiIllusionBack,krampusRejectsBack,forgemasterOre,...original}=catalogue();
   const refs=flatten(original).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
   assert.equal(refs.length,1372);assert.equal(new Set(refs).size,1372);
   const expected=new Map(source.images.map(([p,h,b])=>[p,{hash:h,bytes:b}]));
@@ -60,8 +60,22 @@ test('every retained image slot resolves to a verified offline WebP',()=>{
 test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
   const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
   assert.equal(Object.keys(map).length,47);assert.deepEqual(map,source.sources);
-  assert.equal(manifest.size,1576);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.equal([...manifest.keys()].filter(p=>p.startsWith('art/')).length,1419);
+  assert.equal(manifest.size,1579);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.equal([...manifest.keys()].filter(p=>p.startsWith('art/')).length,1422);
   assert.ok([...manifest].filter(([p])=>/^art-.*\.js$/.test(p)).reduce((sum,[,r])=>sum+r.bytes,0)<60000);
+});
+
+test('Forgemaster Ore icons have their own transparent WebP assets in the offline cache',()=>{
+  const {forgemasterOre}=catalogue();
+  assert.deepEqual(Object.keys(forgemasterOre),['goldOre','diamondOre','ultimaniumOre']);
+  for(const material of ['gold','diamond','ultimanium']){
+    const p=`art/hero-23/${material}-ore.webp`;
+    assert.equal(forgemasterOre[`${material}Ore`],`./${p}`);
+    const bytes=read(p);
+    assert.equal(bytes.subarray(8,12).toString(),'WEBP',p);
+    assert.equal(bytes.subarray(12,16).toString(),'VP8L',p);
+    assert.ok(bytes[24]&0x10,`${p} declares an alpha channel`);
+    assert.deepEqual(manifest.get(p),{hash:digest(bytes),bytes:bytes.length},p);
+  }
 });
 
 test('all hero deck backs and both special decks have verified offline images',()=>{

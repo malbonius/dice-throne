@@ -70,7 +70,9 @@ test('Forge keeps its heading when the actions shrink to one and disappears at z
     match.stage = 'main1';
     Object.assign(player, {cp: 3, hand: [19], deck: [1]});
     const options = {title: 'The Mines and The Forge', action: 'forgemasterAction'};
-    effect('forge', {...options, count: 2, preview: 'Gold Ore'});
+    const row = effect('forge', {...options, count: 2, preview: 'Gold Ore'});
+    assert.match(row,/data-action="forgemasterAction"[^>]*>[^]*?gold-ore\.webp[^]*?Put Gold Ore on the Forge/);
+    assert.match(row,/aria-label="View Gold Ore"[^>]*>[^]*?gold-ore\.webp[^]*?<span>View<\/span>/);
     player.cp = 2;
     effect('forge', {...options, preview: 'Gold Ore'});
     player.hand = [];
@@ -82,6 +84,27 @@ test('Forge keeps its heading when the actions shrink to one and disappears at z
     render();
     assert.doesNotMatch(getElement('match').innerHTML, /data-effect-row="forge"/);
   }
+});
+
+test('Forge counts, Ore actions and mining choices use the matching leaflet icons', () => {
+  const match = start([22,0]);
+  match.stage = 'main1';
+  Object.assign(match.players[0],{cp:0,forgeOre:[19,20,28,34]});
+  const row = effect('forge',{title:'The Mines and The Forge',action:'forgemasterAction',count:6});
+  for (const [material,name,count] of [['gold','Gold',2],['diamond','Diamond',1],['ultimanium','Ultimanium',1]]) {
+    assert.match(row,new RegExp(`src="[^"]+/${material}-ore.webp"[^>]*><span>Scrap ${name} Ore`));
+    assert.match(heroTokenStrip(0),new RegExp(`title="${name} Ore">\\s*<img[^>]*${material}-ore.webp[^>]*><strong>${count}</strong>`));
+  }
+  assert.match(row,/gold-ore\.webp[^>]*><span>Craft Gold Helmet/);
+
+  match.stage = 'forgeMine';
+  match.forgeTask = {seat:0,all:true,kind:'mine',resume:'upkeep',cards:[19,28,34]};
+  render();
+  const html = getElement('match').innerHTML;
+  for (const [id,material,name] of [[19,'gold','Gold'],[28,'diamond','Diamond'],[34,'ultimanium','Ultimanium']]) {
+    assert.match(html,new RegExp(`data-action="forgeMineChoice" data-index="${id}"[^>]*>[^]*?${material}-ore.webp[^>]*><span>Reveal ${name} Ore`));
+  }
+  assert.match(html,/data-status="all"[^>]*>[^]*?gold-ore\.webp[^]*?diamond-ore\.webp[^]*?ultimanium-ore\.webp[^]*?<span>Reveal all Ore/);
 });
 
 test('Outcasts retain single-option Grim Pursuit, Corpses and Feathers headings', () => {
