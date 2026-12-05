@@ -602,16 +602,32 @@ function damageResults(rules) {
 function checkMatchInterface() {
   const elements = new Map();
   const focusTarget = {focus() {}};
+  const observers = [];
+  class ResizeObserver {
+    constructor(callback) { this.callback = callback; observers.push(this); }
+    observe(target) { this.target = target; }
+    disconnect() { this.target = null; }
+    notify() { this.callback([{target:this.target}]); }
+  }
+  const observerFor = target => observers.findLast(observer=>observer.target===target);
   function element(id) {
     if (!elements.has(id)) {
       const listeners = new Map();
       let markup = '';
       elements.set(id, {
         get innerHTML() { return markup; },
-        set innerHTML(value) { markup = value; this.disclosures = undefined; },
-        open: false, style: {}, clientWidth: 300, complete: true,
+        set innerHTML(value) {
+          markup = value;
+          this.disclosures = undefined;
+          this.toolbar = id==='match' && value.includes('class="match-tools"')
+            ? {height:60,getBoundingClientRect(){return {height:this.height};}} : null;
+        },
+        open: false, style: {setProperty(name,value){this[name]=value;}}, clientWidth: 300, complete: true,
+        getBoundingClientRect() { return {width:this.clientWidth,height:this.clientHeight}; },
+        contains(target) { return this.toolbar===target; },
         focus() {},
         querySelector(selector) {
+          if (selector==='.match-tools') return this.toolbar;
           if (selector==='input[name="card-choice"]:checked' && this.innerHTML.includes('name="card-choice"')) {
             return {value: this.cardChoice ?? '0'};
           }
@@ -619,7 +635,7 @@ function checkMatchInterface() {
         },
         setAttribute() {},
         append(child) { this.child = child; },
-        scrollTo() {},
+        scrollTo(left,top) { this.scrollLeft=left; this.scrollTop=top; },
         querySelectorAll(selector) {
           if (selector === 'details[data-disclosure]') {
             return this.disclosures ??= Array.from(markup.matchAll(/<details[^>]*data-disclosure="([^"]+)"([^>]*)>/g),
@@ -664,7 +680,7 @@ function checkMatchInterface() {
   const desktop = {matches: false};
   let createdCount=0;
   const globals = {
-    structuredClone,
+    structuredClone, ResizeObserver,
     confirm: () => true,
     alert(message) { throw Error(message); },
     location: {hash:'',pathname:'/dice-throne/',search:'',assign(url){this.destination=url;}},
@@ -769,6 +785,14 @@ function checkMatchInterface() {
   let context = mount();
 
   const hand = element('hand-content');
+  const firstToolbar = element('match').toolbar;
+  assert.ok(firstToolbar);
+  const toolbarSize = observerFor(firstToolbar);
+  toolbarSize.notify();
+  assert.equal(element('match').style['--match-tools-height'],'60px');
+  firstToolbar.height = 111.5;
+  toolbarSize.notify();
+  assert.equal(element('match').style['--match-tools-height'],'112px');
   assert.match(element('match').innerHTML, /class="hero-portrait" src="\.\/portraits\/barbarian\.webp" alt=""/);
   assert.match(element('match').innerHTML, /class="hero-portrait" src="\.\/portraits\/moon-elf\.webp" alt=""/);
   assert.match(element('match').innerHTML, /Barbarian’s hand, 2 cards, 1 playable/);
@@ -778,6 +802,8 @@ function checkMatchInterface() {
   assert.match(hand.innerHTML, /data-action="inspect-card" class="card-preview"[^>]*>View<\/button>/);
   hand.click('select-card', 9);
   hand.click('playCard', 9);
+  assert.notEqual(element('match').toolbar,firstToolbar);
+  assert.equal(observerFor(element('match').toolbar),toolbarSize);
   const saved = () => JSON.parse(storage.get('dice-throne-card-pilot-v2')).players[0];
   assert.equal(saved().cp, 4);
   assert.deepEqual(saved().discard, [9]);
@@ -865,6 +891,23 @@ function checkMatchInterface() {
   deck.click('inspect-card', 19);
   assert.ok(element('viewer').open);
   assert.equal(element('viewer-image').src, 'hero-0-card-19.webp');
+  const cardViewport = element('viewer-scroll');
+  const cardImage = element('viewer-image');
+  Object.assign(cardViewport,{clientWidth:355,clientHeight:482.25});
+  Object.assign(cardImage,{naturalWidth:632,naturalHeight:1011});
+  cardImage.activate('load');
+  assert.equal(cardImage.style.width,'301px');
+  element('zoom-in').activate();
+  assert.ok(parseFloat(cardImage.style.width)>355);
+  cardViewport.clientHeight=410;
+  observerFor(cardViewport).notify();
+  assert.equal(cardImage.style.width,`${410*632/1011*1.5}px`);
+  cardViewport.scrollTop=25;
+  element('zoom-fit').activate();
+  assert.equal(cardImage.style.width,'256px');
+  assert.equal(cardViewport.scrollTop,0);
+  Object.assign(cardViewport,{clientWidth:300,clientHeight:undefined});
+  Object.assign(cardImage,{naturalWidth:undefined,naturalHeight:undefined});
   element('viewer').close();
   assert.ok(element('deck-dialog').open);
   assert.deepEqual(savedMatch(), beforeDeck);
@@ -3227,7 +3270,7 @@ function checkMatchInterface() {
   assert.equal(leaflet.style.width,'460px');
   Object.assign(leaflet,{complete:true, naturalWidth:600, naturalHeight:900});
   leaflet.activate('load');
-  assert.equal(leaflet.style.width,`${400*600/900}px`);
+  assert.equal(leaflet.style.width,'266px');
   element('zoom-in').activate();
   assert.equal(leaflet.style.width,'400px');
   viewer.close();
@@ -3254,8 +3297,9 @@ function checkMatchInterface() {
   heroSheet.close();
   desktop.matches=false;
   Object.assign(scroll,{clientWidth:350, clientHeight:220});
+  Object.assign(leaflet,{naturalWidth:600, naturalHeight:900});
   match.click('inspect-shoot',0);
-  assert.equal(leaflet.style.width,'350px');
+  assert.equal(leaflet.style.width,'146px');
   viewer.close();
 
   const phoenixMatch = start(engine, [35, 0]);
