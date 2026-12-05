@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.87. This patch builds on 0.53.86.
+Current version is Playtest 0.53.88. This patch builds on 0.53.87.
+
+## Forgemaster die face and action previews — Playtest 0.53.88
+
+Forgemaster’s 1 and Pick artwork now occupy the same vertical area as his other die faces. The corrected image retains its existing artwork path.
+
+The Mines and The Forge pairs card previews with eligible actions. Discard allows card sales only. The hero leaflet permits Scrap at any time subject to phase restrictions. In January 2027 play, the defending Forgemaster can use eligible Scrap effects when priority passes after the Defensive Roll Attempt. Ore on the Forge can always be inspected from Hero Details.
 
 ## Phoenix Burn icon — Playtest 0.53.87
 
