@@ -583,11 +583,12 @@ function tokenSymbol(label, icon) {
 }
 
 function heroTokenStrip(seat, statuses) {
-  const freezer = state.players[seat].freezer;
-  if (!statuses.length && !freezer) return '';
-  const drawer = freezer || statuses.some(status=>status.resourceTitle);
+  const {freezer,forgeOre} = state.players[seat];
+  if (!statuses.length && !freezer && !forgeOre) return '';
+  const drawer = freezer || forgeOre || statuses.some(status=>status.resourceTitle);
   return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${drawer?'token drawer':'attached tokens'}">
     ${freezer ? mobileFreezer(seat,freezer) : ''}
+    ${forgeOre ? forgeSummary(seat) : ''}
     ${statuses.map(({key, icon, label, count, note, resourceTitle},index)=>{
       const symbol = tokenSymbol(label,icon);
       const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
@@ -608,6 +609,25 @@ function mobileFreezer(seat, {shards, glide}) {
   return button('inspect-freezer',`<span aria-hidden="true">Freezer</span>
     <span class="freezer-tokens" aria-hidden="true">${stored('iceShard',shards)}${stored('glide',Number(glide))}</span>`,
     `class="freezer-summary" data-index="${seat}" aria-label="The Freezer · ${shards} of 5 Ice Shards · ${glide?'Glide stored':'No Glide'}" aria-haspopup="dialog"`);
+}
+
+function oreInventory(seat) {
+  const stock = state.players[seat].forgeOre;
+  return [19,28,34].map(id=>{
+    const material = forgemaster.oreType(id);
+    const count = stock.filter(card=>forgemaster.oreType(card)===material).length;
+    return {id,count,name:seatCard(state,seat,id).name};
+  });
+}
+
+function forgeSummary(seat) {
+  const ores = oreInventory(seat);
+  const counts = ores.map(({name,count})=>`${name} ${count}`).join(' · ');
+  const icons = ores.map(({id,name,count})=>`<span class="forge-ore" data-empty="${!count}" title="${name}">
+    <span class="forge-ore-art" style="background-image:url('${cardArtwork(state,seat,id)}')"></span><strong>${count}</strong>
+  </span>`).join('');
+  return button('open-forge',`<span>The Forge</span><span class="hero-resource-count" aria-hidden="true">${icons}</span>`,
+    `class="hero-resource-summary" data-index="${seat}" aria-label="The Forge · ${counts}" aria-haspopup="dialog" aria-controls="hero-sheet"`);
 }
 
 function lightningIndicator(charged) {
@@ -712,7 +732,7 @@ function hero(seat, decisionSeat, responding) {
   </section>`;
 }
 
-function heroInformation(seat, statuses, compact = false) {
+function heroInformation(seat, statuses, {compact = false, openForge = false} = {}) {
   const p = state.players[seat];
   const hero = heroId(state,seat);
   const drawCount = p.deck.length ?? p.deck;
@@ -741,11 +761,10 @@ function heroInformation(seat, statuses, compact = false) {
     ${spellBook?(compact
       ? `<details class="forge-inventory"><summary>${spellBookLabel}</summary>${spellBook}</details>`
       : `<div class="forge-inventory"><strong>${spellBookLabel}</strong>${spellBook}</div>`):''}
-    ${p.forgeOre?`<details class="forge-inventory" data-disclosure="forge-${seat}"><summary>The Forge · ${p.forgeOre.length} Ore</summary>
-      <div class="controls">${[19,28,34].map(id=>{
-        const ore=forgemaster.oreType(id),cards=p.forgeOre.filter(card=>forgemaster.oreType(card)===ore);
-        return cards.length?button('inspect-card',`${seatCard(state,seat,id).name} ×${cards.length}`,`data-index="${id}" data-seat="${seat}"`):'';
-      }).join('')}${['mining','crafting'].map(key=>button('inspect-forging',key==='mining'?'Mining rules':'Crafting rules',`data-status="${key}"`)).join('')}</div>
+    ${p.forgeOre?`<details class="forge-inventory" data-disclosure="forge-${seat}"${openForge?' open':''}><summary>The Forge · ${p.forgeOre.length} Ore</summary>
+      <div class="controls">${oreInventory(seat).map(({id,name,count})=>count
+        ?button('inspect-card',`${name} ×${count}`,`data-index="${id}" data-seat="${seat}"`):'').join('')}
+        ${['mining','crafting'].map(key=>button('inspect-forging',key==='mining'?'Mining rules':'Crafting rules',`data-status="${key}"`)).join('')}</div>
     </details>`:''}
     ${p.freezer?`<details class="token-actions" data-disclosure="freezer-${seat}"><summary>The Freezer · ${p.freezer.shards}/5 Ice Shards · ${p.freezer.glide?'Glide stored':'No Glide'}</summary><div class="controls">${button('inspect-freezer','View The Freezer',`data-index="${seat}"`)}</div><p>Stored tokens are out of play. They cannot be removed, transferred by ordinary status cards or counted for damage. Only an authorised ability or card can transfer them to your board. Five stored shards can be converted into stored Glide.</p></details>`:''}
     ${p.aces?`<details class="token-actions" data-disclosure="aces-${seat}"><summary>Ace cards · ${p.aceTurn===state.turn?p.aceExploded??0:0}/${1+(p.aceTurn===state.turn?p.aceExtra??0:0)} exploded this turn</summary><div class="controls">${gambit.suits.map((suit,i)=>`<figure style="max-width:150px;margin:6px">${button('inspect-ace',`<img src="${p.aces[suit].up?art.gambitAces[i]:art.back}" alt="${suit} Ace" style="width:100%">`,`data-index="${i}" data-seat="${seat}"`)}<figcaption>${statusLabel(suit)} · ${p.aces[suit].up?aceAllocation(state,seat,suit):'Face down'}</figcaption></figure>`).join('')}</div><p>One Ace explosion per turn in total, plus any additional allowance. Acceleration tokens remain on their own Aces and cannot be transferred or removed.</p></details>`:''}
@@ -844,6 +863,35 @@ function cardChoiceButtons(seat,choices,action) {
   return `<div class="card-choice-list">${choices.map(renderChoice).join('')}</div>`;
 }
 
+const sacrificeCount = (choice,kind) => choice.types.filter(type=>type===kind).length;
+
+function boneArmorOptions(draft, changingKind) {
+  return draft.choices.filter(choice=>Object.keys(necromancer.undead).every(kind=>
+    kind===changingKind || sacrificeCount(choice,kind)===(draft.sacrifices?.[kind]??0)));
+}
+
+function boneArmorPicker(draft) {
+  const choice = boneArmorOptions(draft)[0];
+  const removed = choice.types.length;
+  const rows = Object.entries(necromancer.undead).map(([kind,{name}])=>{
+    const max = Math.max(...draft.choices.map(option=>sacrificeCount(option,kind)));
+    if (!max) return '';
+    const allowed = boneArmorOptions(draft,kind).map(option=>sacrificeCount(option,kind));
+    const current = draft.sacrifices?.[kind]??0;
+    const options = Array.from({length:max+1},(_,amount)=>
+      `<option value="${amount}" ${amount===current?'selected':''} ${allowed.includes(amount)?'':'disabled'}>${amount}</option>`).join('');
+    return `<label class="bone-armor-choice">${tokenChoiceLabel(state,{key:undeadArt[kind],label:name},draft.seat)}
+      <select data-bone-armor="${kind}" aria-describedby="bone-armor-limit">${options}</select></label>`;
+  }).join('');
+  return `<div class="card-recipient-list">
+    <p id="bone-armor-limit">${rows?'Remove up to 2 Undead.':'You have no Undead to remove.'}</p>
+    ${rows}
+    <p role="status">Prevent ${2*removed} damage</p>
+    ${button('confirm-card-choice',removed?'Play Bone Armor!':'Play without removing Undead',
+      `class="primary" data-choice="${draft.choices.indexOf(choice)}"`)}
+  </div>`;
+}
+
 function cardChoicePanel(draft) {
   const {seat,id,choices} = draft;
   const title = seatCard(state,seat,id).name;
@@ -853,7 +901,8 @@ function cardChoicePanel(draft) {
     <h2 tabindex="-1" id="action-title">${title}</h2>
     ${damageStrip()}
     ${cardRollReference({seat,id},title)}
-    ${fields.length ? recipientPanel(seat,id,choices,fields,draft) : cardChoiceButtons(seat,choices,'confirm-card-choice')}
+    ${heroId(state,seat)===necromancer.id && id===necromancer.boneArmorId ? boneArmorPicker(draft)
+      : fields.length ? recipientPanel(seat,id,choices,fields,draft) : cardChoiceButtons(seat,choices,'confirm-card-choice')}
     <div class="controls">${button('cancel-card-choice','Cancel')}</div>
   </section>`;
 }
@@ -4259,11 +4308,12 @@ function openDeck(seat, location) {
   deckContent.scrollTop = 0;
 }
 
-function openHeroSheet(seat) {
+function openHeroSheet(seat, openForge = false) {
   document.getElementById('hero-sheet-title').textContent = names[seat];
-  heroSheetContent.innerHTML = heroInformation(seat,heroStatuses(seat),true);
+  heroSheetContent.innerHTML = heroInformation(seat,heroStatuses(seat),{compact:true,openForge});
   heroSheetContent.scrollTop = 0;
   heroSheet.showModal();
+  if (openForge) heroSheetContent.querySelector(`[data-disclosure="forge-${seat}"] > summary`)?.focus();
 }
 
 function handleAction(event) {
@@ -4306,7 +4356,7 @@ function handleAction(event) {
     returnToCardHand(draft);
     return;
   }
-  if (cardChoiceDraft && !['confirm-card-choice','inspect-card'].includes(type)) return;
+  if (cardChoiceDraft && !['confirm-card-choice','inspect-card','open-forge','inspect-forging'].includes(type)) return;
   if (type === 'test-edit-faces') {
     if (!testToggle.checked || state.stage !== 'offence' || !state.dice.length) return;
     editTestFaces = !editTestFaces;
@@ -4354,6 +4404,10 @@ function handleAction(event) {
   }
   if(type==='open-hero-details') {
     openHeroSheet(index);
+    return;
+  }
+  if(type==='open-forge') {
+    if (state.players[index]?.forgeOre) openHeroSheet(index,true);
     return;
   }
   if(type==='open-deck') {
@@ -4555,6 +4609,19 @@ function handleAction(event) {
   }
 }
 match.addEventListener('change', event => {
+  const selector = event.target.closest('select[data-bone-armor]');
+  if (selector) {
+    const draft = cardChoiceDraft;
+    const kind = selector.dataset.boneArmor;
+    const amount = Number(selector.value);
+    if (!draft || heroId(state,draft.seat)!==necromancer.id || draft.id!==necromancer.boneArmorId ||
+        !Object.hasOwn(necromancer.undead,kind) ||
+        !boneArmorOptions(draft,kind).some(choice=>sacrificeCount(choice,kind)===amount)) return;
+    (draft.sacrifices??={})[kind] = amount;
+    render();
+    match.querySelector(`select[data-bone-armor="${kind}"]`)?.focus();
+    return;
+  }
   const quantity = event.target.closest('input[type="radio"]');
   const picker = quantity?.closest('[data-effect-quantity]');
   if (!picker) return;
@@ -4886,7 +4953,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.91'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.92'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
