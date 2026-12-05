@@ -72,7 +72,7 @@ test('Forge keeps its heading when the actions shrink to one and disappears at z
     const options = {title: 'The Mines and The Forge', action: 'forgemasterAction'};
     const row = effect('forge', {...options, count: 2, preview: 'Gold Ore'});
     assert.match(row,/data-action="forgemasterAction"[^>]*>[^]*?gold-ore\.webp[^]*?Put Gold Ore on the Forge/);
-    assert.match(row,/aria-label="View Gold Ore"[^>]*>[^]*?gold-ore\.webp[^]*?<span>View<\/span>/);
+    assert.match(row,/aria-label="View Gold Ore"[^>]*>View<\/button>/);
     player.cp = 2;
     effect('forge', {...options, preview: 'Gold Ore'});
     player.hand = [];
