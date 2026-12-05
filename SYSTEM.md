@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.91. This patch builds on 0.53.90.
+Current version is Playtest 0.53.92. This patch builds on 0.53.91.
+
+## Bone Armor! and The Forge — Playtest 0.53.92
+
+Bone Armor! offers a quantity dropdown for each available Undead type. The current picks determine which quantities stay enabled and how much damage the card will prevent. Confirming submits the matching legal card choice. Cancelling returns to the hand before spending CP or removing Undead.
+
+The Forge appears at the left of Forgemaster’s token strip on desktop and mobile. Gold, Diamond and Ultimanium counts include zero and reflect the Ore currently on the Forge. Selecting the display opens the Forge inventory in Hero Details with the Ore, mining and crafting references.
 
 ## Duelist and Raveness die faces — Playtest 0.53.91
 

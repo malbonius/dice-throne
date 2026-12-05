@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.91
+# Dice Throne Offline — Playtest 0.53.92
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,18 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.91
+## Latest update — 0.53.92
 
-- Centred Duelist’s 1, 2 and 6 faces, restored the full rapier on 2 and enlarged the symbol on 6.
-- Enlarged Raveness’s 6 face to match the rest of her dice.
+- Bone Armor! uses one dropdown per available Undead type and previews the damage prevented before you play the card.
+- The Forge stays visible in Forgemaster’s hero area with separate counts for Gold, Diamond and Ultimanium. Tap to inspect the Ore and forging rules.
 
-Apply this patch over 0.53.90.
+Apply this patch over 0.53.91.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.91 | Centred Duelist’s 1, 2 and 6 and enlarged Raveness’s 6. |
 | 0.53.90 | Pinned Corpses and Nevermore, rounded Feather, aligned two die faces and removed the duplicate Shape Shift menu. |
 | 0.53.89 | Kept single-choice Available Effects headings for the Outcasts, Vanguard and Singles. |
 | 0.53.88 | Aligned Forgemaster’s 1 face and removed Ore previews without a playable action. |
