@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.88
+# Dice Throne Offline — Playtest 0.53.89
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.88
+## Latest update — 0.53.89
 
-- Aligned Forgemaster’s 1 face with his other dice.
-- The Mines and The Forge shows only playable actions. Under January 2027 rules, defending Forgemaster can scrap Ore once he has priority after the defence roll.
+- The Mines and The Forge keeps its heading when only one action is available. The Outcasts, Vanguard and Singles audit applied the same behaviour to Grim Pursuit, Corpses, Feathers, Shape Shift, Potions, Rejects, Ocean and Cheer.
 
-Apply this patch over 0.53.87.
+Apply this patch over 0.53.88.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.88 | Aligned Forgemaster’s 1 face and removed Ore previews without a playable action. |
 | 0.53.87 | Gave Phoenix Burn its own icon on buttons and token references. |
 | 0.53.86 | Added Battle Plan costs, updated Cyclops’s January timing and showed Storm’s Charged Effect on the Lightning decision. |
 | 0.53.85 | Restored Skyward’s paid reroll in the January 2027 dice response window. |

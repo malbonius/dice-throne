@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.88. This patch builds on 0.53.87.
+Current version is Playtest 0.53.89. This patch builds on 0.53.88.
+
+## Available Effects headings — Playtest 0.53.89
+
+Retain the heading when The Mines and The Forge, Grim Pursuit, Corpses, Feathers, Shape Shift, Potions, Rejects, Ocean or Cheer has one playable action. Shape Shift uses the same token art as Hero Details. Potion groups retain their token icons, and the Corpses heading uses the dial artwork. Krampus’s Reject previews appear alongside eligible activation actions.
+
+The UI tests render these headings and check Forgemaster as his choices drop from two to one to zero in both rules profiles.
 
 ## Forgemaster die face and action previews — Playtest 0.53.88
 
