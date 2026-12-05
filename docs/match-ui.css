@@ -481,6 +481,27 @@ body:has(#hero-sheet[open]) {
   padding: 8px 0;
 }
 
+#viewer {
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+
+#viewer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+#viewer > .viewer-head,
+#viewer > .viewer-tools {
+  flex: none;
+}
+
+#viewer > .viewer-scroll {
+  height: 65dvh;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
 #board-sections[hidden], #viewer-zoom[hidden] { display: none; }
 
 #board-upgrades-panel {
@@ -1335,7 +1356,7 @@ button.card-preview:hover:not(:disabled) {
   }
 
   main:has(.match-tools) {
-    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--match-tools-height, 84px) + 12px + env(safe-area-inset-bottom));
   }
 
   .hero-identity {

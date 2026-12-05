@@ -4074,6 +4074,14 @@ function matchTools(responding) {
     }).join('')}</div>
   </nav>`;
 }
+
+const matchToolsObserver = typeof ResizeObserver==='function' ? new ResizeObserver(([{target}])=>{
+  if (match.contains(target)) {
+    const height = Math.ceil(target.getBoundingClientRect().height);
+    match.style.setProperty('--match-tools-height',`${height}px`);
+  }
+}) : null;
+
 function render() {
   if (!canWriteGame()) return;
   if (state?.deadpoolLucky?.step!=='hope') luckyHopeDraft = undefined;
@@ -4112,6 +4120,11 @@ function render() {
       (rollRequest ? rollRequestPanel(rollRequest) :
         diceEdit ? diceEditorPanel(diceEdit) : cardChoiceDraft ? cardChoicePanel(cardChoiceDraft)
           : arena(seat, responding, decisionSeat));
+  }
+  if (matchToolsObserver) {
+    matchToolsObserver.disconnect();
+    const toolbar = match.querySelector('.match-tools');
+    if (toolbar) matchToolsObserver.observe(toolbar,{box:'border-box'});
   }
   for (const image of match.querySelectorAll('[data-ability-scan]')) {
     const seat = Number(image.dataset.seat), card = image.dataset.card;
@@ -4688,18 +4701,24 @@ let viewerSeat, viewerMode, zoom=1, pinch=null;
 const desktopViewer = window.matchMedia('(hover: hover) and (pointer: fine)');
 function setZoom(value) {
   zoom=bounded(value-1,3)+1;
-  const width=viewerScroll.clientWidth;
+  const {width,height}=viewerScroll.getBoundingClientRect();
   let fit=viewerMode==='card'?Math.min(460,width):width;
-  const fitHeight=viewerMode==='card'||viewerMode==='leaflet'||
-    viewerMode==='aid'&&viewerImage.naturalWidth<viewerImage.naturalHeight;
-  if(fitHeight&&desktopViewer.matches&&viewerImage.complete&&viewerImage.naturalHeight){
-    fit=Math.min(fit,viewerScroll.clientHeight*viewerImage.naturalWidth/viewerImage.naturalHeight);
+  const fitHeight=viewerMode==='card'||desktopViewer.matches&&
+    (viewerMode==='leaflet'||viewerMode==='aid'&&viewerImage.naturalWidth<viewerImage.naturalHeight);
+  if(fitHeight&&viewerImage.complete&&viewerImage.naturalHeight){
+    fit=Math.min(fit,height*viewerImage.naturalWidth/viewerImage.naturalHeight);
   }
-  viewerImage.style.width=`${fit*zoom}px`;
+  viewerImage.style.width=`${zoom===1?Math.floor(fit):fit*zoom}px`;
+}
+function fitOpenViewer() {
+  if (viewer.open && !viewerScroll.hidden) setZoom(zoom);
 }
 viewerImage.addEventListener('load',()=>{
-  if(viewer.open&&viewerMode!=='board')setZoom(zoom);
+  if(viewerMode!=='board')fitOpenViewer();
 });
+if (typeof ResizeObserver==='function') {
+  new ResizeObserver(fitOpenViewer).observe(viewerScroll,{box:'border-box'});
+}
 function showViewerImage(source, title) {
   viewerImage.alt=title;
   viewerImage.src=source;
@@ -4785,7 +4804,10 @@ front.addEventListener('click',()=>showScan(0));
 back.addEventListener('click',()=>showScan(1));
 document.getElementById('zoom-in').addEventListener('click',()=>setZoom(zoom*1.5));
 document.getElementById('zoom-out').addEventListener('click',()=>setZoom(zoom/1.5));
-document.getElementById('zoom-fit').addEventListener('click',()=>setZoom(1));
+document.getElementById('zoom-fit').addEventListener('click',()=>{
+  setZoom(1);
+  viewerScroll.scrollTo(0,0);
+});
 function spacing(touches) {
   return Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY);
 }
@@ -4802,7 +4824,7 @@ viewerScroll.addEventListener('touchmove',event=>{
   }
 },{passive:false});
 for(const type of ['touchend','touchcancel']) viewerScroll.addEventListener(type,()=>{pinch=null;});
-window.addEventListener('resize',()=>{if(viewer.open)setZoom(zoom);});
+window.addEventListener('resize',fitOpenViewer);
 // Older in-progress rolls that now use the match screen already have their final dice saved.
 if (rollRequest?.reveal && (rollsOnCurrentScreen(state,rollRequest.rollType) ||
     hasRollOnResolutionScreen(state,rollRequest,rollRequest.next,rollRequest.token ?? tokenRollForAction(state,rollRequest.action)))) {
@@ -4969,7 +4991,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.93'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.94'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
