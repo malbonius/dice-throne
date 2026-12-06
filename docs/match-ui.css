@@ -1030,6 +1030,20 @@ button.card-preview:hover:not(:disabled) {
   object-fit: contain;
 }
 
+.footwork-position {
+  vertical-align: middle;
+}
+
+.hero-footwork-row .footwork-position-icon {
+  width: 24px;
+}
+
+.action-log .footwork-position-icon {
+  flex-basis: 20px;
+  width: 20px;
+  height: 20px;
+}
+
 .potion-inventory {
   display: grid;
   gap: 8px;
@@ -1854,7 +1868,7 @@ button.card-preview:hover:not(:disabled) {
   text-align: end;
 }
 
-.footwork-choices .token-choice .token-icon {
+.footwork-choices .token-choice .token-icon:not(.footwork-position-icon) {
   flex-basis: 18px;
   width: 18px;
   height: 18px;

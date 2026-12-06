@@ -7,3 +7,10 @@ window.diceThroneArt ??= {};
 window.diceThroneArt.guardBreak = "./art/hero-22/026.webp";
 window.diceThroneArt.footwork = "./art/hero-22/027.webp";
 window.diceThroneArt.disarm = "./art/hero-22/028.webp";
+window.diceThroneArt.duelistFootwork = [
+  "./art/hero-22/footwork-prevent.webp",
+  "./art/hero-22/footwork-draw.webp",
+  "./art/hero-22/footwork-neutral.webp",
+  "./art/hero-22/footwork-attack-1.webp",
+  "./art/hero-22/footwork-attack-3.webp"
+];

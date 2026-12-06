@@ -308,6 +308,7 @@ const statusNotes = {
 function tokenImage(view,seat,key,bombId) {
   if (!key) return '';
   const hero=heroId(view,seat), player=view.players[seat];
+  if (key==='footwork') return footworkPositionIcon(player.footwork);
   const tokenArt=hero===mysticBrawler.id&&key==='concussion'?'mysticConcussion':hero===alchemist.id&&key==='poison'?'alchemistPoison':hero===psylocke.id&&key==='agility'?'psylockeAgility':hero===thor.id&&key==='guardBreak'?'thorGuardBreak':hero===gunslinger.id&&key==='evasive'?'gunslingerEvasive':
     hero===gunslinger.id&&key==='knockdown'?'gunslingerKnockdown':
     hero===tactician.id&&key==='targeted'?'tacticianTargeted':
@@ -869,11 +870,32 @@ function recipientPanel(seat,id,choices,fields,task) {
     `class="primary" data-choice="${choice}" ${choice<0?'disabled':''}`)}</div>`;
 }
 
+function footworkPositionIcon(position, alt = '') {
+  const image = art.duelistFootwork?.[position+2] ?? art.footwork;
+  return image ? `<img class="token-icon footwork-position-icon" src="${image}" alt="${alt}">` : '';
+}
+
+function footworkPositionLabel(position, label = duelist.positions[position+2]) {
+  return `<span class="token-choice footwork-position">${footworkPositionIcon(position)}<span>${label}</span></span>`;
+}
+
+const footworkLogPositions = new Map([
+  ['Footwork prevents up to 3 damage.',-2],
+  ['Footwork draws 1 card.',-1],
+  ['Footwork adds 1 attack damage.',1],
+  ['Footwork adds 3 attack damage.',2]
+]);
+
+function actionLogEntry(event) {
+  const position = footworkLogPositions.get(event);
+  return position===undefined ? event : footworkPositionLabel(position,event);
+}
+
 function footworkChoices(seat,choices,action) {
   const position = state.players[seat].footwork;
   const ordered = choices.map((choice,index)=>({...choice,index})).sort((a,b)=>b.steps-a.steps);
   return `<div class="card-choice-list footwork-choices">${ordered.map(({steps,label,index})=>{
-    const benefit = duelist.positions[position+steps+2];
+    const benefit = footworkPositionLabel(position+steps);
     const guardBreak = action==='reposition' && steps<0
       ? `<br>${tokenChoiceLabel(state,{key:'guardBreak',label:'Gain 1 Guard Break'},seat)}` : '';
     return button(action,`<span>${label}</span><small>${benefit}${guardBreak}</small>`,`data-choice="${index}"`);
@@ -2485,7 +2507,11 @@ function arena(seat, responding, decisionSeat) {
       seat:owner,category:'decision'}));
   };
   const naughtyOrNiceDetail='The final die determines whether the opponent is naughty or nice. Dice can be altered before resolution.';
-  const footworkPending=!!(duelist.bonus(state,state.active)||duelist.bonus(state,1-state.active));
+  const footworkBonuses = [0,1].filter(owner=>duelist.bonus(state,owner))
+    .map(owner=>state.players[owner].footwork);
+  const footworkBonusLabel = footworkBonuses.length
+    ? `<span class="token-choice footwork-position">${footworkBonuses.map(position=>
+      footworkPositionIcon(position,duelist.positions[position+2])).join('')}<span>Apply Footwork bonus</span></span>` : '';
   const defenceRerolls = () => {
     const defender=1-state.active;
     const canReroll=type=>januaryEffectAllowed(state,defender,{type});
@@ -3157,7 +3183,7 @@ function arena(seat, responding, decisionSeat) {
       const {max}=state.duelMovement;
       phase='Footwork';heading=`${actingName} can take up to ${max} ${max===1?'Step':'Steps'}`;
       const player=state.players[seat];
-      detail=`Current position · ${duelist.positions[player.footwork+2]}`;
+      detail=`Current position · ${footworkPositionLabel(player.footwork)}`;
       content=footworkChoices(seat,duelist.steps(player,max),'duelMove');
       break;
     }
@@ -3254,7 +3280,7 @@ function arena(seat, responding, decisionSeat) {
         break;
       }
       if(allowed.reposition){
-        heading='Reposition';detail=`Current position · ${duelist.positions[hero.footwork+2]}.`;
+        heading='Reposition';detail=`Current position · ${footworkPositionLabel(hero.footwork)}`;
         content=footworkChoices(state.active,duelist.steps(hero,2,1),'reposition');
         break;
       }
@@ -3483,7 +3509,7 @@ function arena(seat, responding, decisionSeat) {
       heading=`${activeName} resolves ${pendingAbility}`;
       detail=`${names[1-state.active]} cannot respond.`;
       resurrectPending=attackResurrectWarnings();
-      content=(allowed.reopenPrey?button('reopenPrey','Use Prey'):'')+button('settle',footworkPending?'Apply Footwork bonus':p.damage?'Resolve damage':'Resolve ability','class="primary"'); break;
+      content=(allowed.reopenPrey?button('reopenPrey','Use Prey'):'')+button('settle',footworkBonusLabel||(p.damage?'Resolve damage':'Resolve ability'),'class="primary"'); break;
     case 'defenceResponse':
     case 'defence':
       phase='Defensive Roll'; heading=`${actingName} defends`;
@@ -3531,7 +3557,7 @@ function arena(seat, responding, decisionSeat) {
       detail=[pendingAbility ? `${pendingAbility}.` : '', shadowAvoids(state)&&p.damage ? `${names[1-state.active]} avoids the attack with Shadows.` : ''].filter(Boolean).join(' ')+indomitableWill;
       resurrectPending=attackResurrectWarnings();
       content=(state.defenceDice.length ? tray(state.defenceDice,seat,false):'')
-        +`<div class="controls">${allowed.reopenPrey?button('reopenPrey','Use Prey'):''}${button('settle',footworkPending?'Apply Footwork bonus':nyraIncoming(state)?'Assign damage':'Resolve damage','class="primary"')}</div>`; break;
+        +`<div class="controls">${allowed.reopenPrey?button('reopenPrey','Use Prey'):''}${button('settle',footworkBonusLabel||(nyraIncoming(state)?'Assign damage':'Resolve damage'),'class="primary"')}</div>`; break;
     case 'evasion':
       phase='Avoid damage'; heading=tokenRollLabel(state.evasionToken??'evasive');
       detail=state.evasionToken==='smoke'?'A 1–3 avoids the incoming damage.':'A 1 or 2 avoids the incoming damage.';
@@ -3740,7 +3766,7 @@ function arena(seat, responding, decisionSeat) {
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
     <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) : content}</div>
     <details class="action-log" data-disclosure="action-log"><summary>Action log</summary>
-      <ol reversed start="${state.log.length}">${(showEarlierActions?state.log:state.log.slice(0,recentActionCount)).map(event=>`<li>${event}</li>`).join('')}</ol>
+      <ol reversed start="${state.log.length}">${(showEarlierActions?state.log:state.log.slice(0,recentActionCount)).map(event=>`<li>${actionLogEntry(event)}</li>`).join('')}</ol>
       ${state.log.length>recentActionCount?button('toggle-action-log',showEarlierActions?'Show recent actions':'Show earlier actions'):''}
     </details>
     ${matchTools(responding)}
@@ -5046,7 +5072,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.97'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.98'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
