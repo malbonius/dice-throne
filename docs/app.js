@@ -321,7 +321,7 @@ function tokenImage(view,seat,key,bombId) {
     if (bombId===undefined && timers.some(bomb=>bomb.ticks!==timer?.ticks)) return '';
     if (timer?.ticks===1) image=art.timeBomb1;
   }
-  const circular = key==='donut'||key==='cheer'||key==='eggNog'||key==='feather';
+  const circular = ['donut','cheer','eggNog','feather','coal'].includes(key);
   return image?`<img class="token-icon${circular?' circular-token-art':''}" src="${image}" alt="">`:'';
 }
 
@@ -484,11 +484,12 @@ function heroStatuses(seat) {
   const status = (key, label, suffix, bombId, count = Number.isInteger(p[key]) ? p[key] : undefined) =>
     ({key, label, suffix, bombId, count, note:statusNotes[key], icon:tokenImage(state,seat,key,bombId)});
   const resource = (key, resourceTitle, count, note = statusNotes[key]) =>
-    ({resourceTitle, count, label:`${resourceTitle} · ${count}`, icon:tokenImage(state,seat,key), note});
+    ({key, resourceTitle, count, label:`${resourceTitle} · ${count}`, icon:tokenImage(state,seat,key), note});
   return [
     p.corpses!==undefined && resource('corpseDial','Corpses',`${p.corpses}/10`,'Corpses fuel Undead summons and abilities such as Corpse Explosion.'),
     ...state.players.map((owner,i)=>owner.nevermoreSeat===seat &&
       resource('nevermore',`Nevermore${heroId(state,1-i)===raveness.id?` (P${i+1})`:''}`,`${owner.nevermoreVitality}/3`)),
+    p.footwork!==undefined && resource('footwork','Footwork',duelist.positions[p.footwork+2]),
     p.nyra && {label:'Nyra',suffix:'nyra',icon:nyraIcon(p.nyra.downed),
     note:`${p.nyra.downed?'Downed':'Active'} · ${p.nyra.hp}/7 Health`},
     p.sunDial!==undefined&&status('sunDial',`Sun Dial · ${p.sunDawn?'Dawn':'Dusk'} · ${p.sunDial}/5`),
@@ -547,9 +548,11 @@ function heroStatuses(seat) {
     p.grim&&status('grim',`Grim Pursuit ×${p.grim}`),
     ...state.players.map((owner,i)=>owner.hauntedHeadSeat===seat&&status('hauntedHead',i===seat?'Own Haunted Head':'Opponent’s Haunted Head',`hauntedHead-${i}`)),
     p.nyraBond&&status('nyraBond','Nyra’s Bond'),
-    ...alchemist.tokens(state,seat).map(potion=>({suffix:`potion-${potion.id}`,
-      label:`${statusLabel(potion.key)} · ${potionSlotName(seat,potion.slot)}`,
-      icon:tokenImage(state,seat,potion.key), note:statusNotes[potion.key]})),
+    ...potionGroups(alchemist.tokens(state,seat)).map(({key,potions})=>{
+      const slots = potions.map(({slot,index})=>`${potionSlotName(seat,slot)} slot ${index+1}`);
+      return {suffix:key,label:`${statusLabel(key)} ×${potions.length}`,count:potions.length,icon:tokenImage(state,seat,key),
+        note:`${statusNotes[key]} Attached to ${slots.join(', ')}.`};
+    }),
     p.coal&&status('coal',`Coal ${p.coal}/4`),
     p.gift&&status('gift',`Gift ${p.gift}/3`),
     ...['donut','onomatopoeia','rps'].map(key=>p[key]&&status(key,`${statusLabel(key)} ${p[key]}/${statusCap(p,key)}`)),
@@ -624,7 +627,8 @@ function heroTokenStrip(seat, statuses) {
       : symbol+badge;
     const control = button('inspect-token',content,
       `class="${resourceTitle?'hero-resource-summary':'hero-token-button'}" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
-    (resourceTitle ? permanent : attached).push(control);
+    if (resourceTitle) permanent.push(key==='footwork' ? `<span class="hero-footwork-row">${control}</span>` : control);
+    else attached.push(control);
   });
   const summaries = permanent.join('');
   return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${summaries?'token drawer':'attached tokens'}">
@@ -711,7 +715,6 @@ function heroStateRows(seat, scope) {
     player.druidForm && `${druid.formName(player.druidForm)} Form`,
     player.resurrected && 'Resurrected · CP and cards locked',
     state.stage==='locked' && state.pending.stun && seat!==state.active && note('stun','Stun'),
-    player.footwork!==undefined && note('footwork',`Footwork · ${duelist.positions[player.footwork+2]}`),
     player.covered && `Unearth covers ${player.covered}`,
     spellboundAbilities(seat),
     hero===cyclops.id && `<span role="status">Leadership cards played this turn: <strong>${cyclops.count(state,seat)}</strong></span>`,
@@ -1148,7 +1151,8 @@ function diceEditorPanel(editor) {
     <h2 tabindex="-1" id="action-title">${title}</h2>
     ${damageStrip()}
     <p>${instruction}${cost?` ${cost}`:''}</p>
-    ${(effect && tokenRollReference(tokenRollForAction(state,editor.options[0]?.action,seat),title)) ||
+    ${(effect && (editor.options[0]?.action?.type==='alchemistLab'
+      ? alchemistLabReference(seat,title) : tokenRollReference(tokenRollForAction(state,editor.options[0]?.action,seat),title))) ||
       cardRollReference(effect ? state.cardRoll : {seat,id},title) || defenceReference()+effectAbilityReference()}
     ${!context.owners&&context.seat!==seat?`<strong>${names[context.seat]}’s dice</strong>`:''}
     ${dice}${faces}
@@ -1509,6 +1513,16 @@ function cardRollReference(source, heading) {
   </div></div>`;
 }
 
+function alchemistLabReference(seat, heading) {
+  const upgrade = state.players[seat].upgrades?.['The Lab'];
+  const name = upgrade ? seatCard(state,seat,upgrade).name : 'The Lab';
+  const bounds = upgrade ? [11,18,95,59] : [1.7,70,14.2,80.3];
+  return `<div class="ability-reference" role="group" aria-label="${name} effects"><div>
+    ${heading===name?'':`<div>${abilityName(name,'strong')}</div>`}
+    ${printedAbility(seat,name,bounds,upgrade)}
+  </div></div>`;
+}
+
 function gambitAceForRoll(view) {
   const roll = view?.gambitRoll;
   const ace = {heartRoll:'heart',clubRoll:'club'}[roll?.kind];
@@ -1689,11 +1703,18 @@ function potionSlotName(seat, slot, abilities=abilitiesFor(state,seat)) {
   return ability?.label??ability?.name??slot;
 }
 
+function potionGroups(attached) {
+  if (!attached.length) return [];
+  return alchemist.types.map(key=>({key,potions:attached.filter(potion=>potion.key===key)}))
+    .filter(({potions})=>potions.length);
+}
+
 function potionAbilityIcons(seat,slot) {
-  const attached = alchemist.tokens(state,seat).filter(potion=>potion.slot===slot).sort((a,b)=>a.index-b.index);
-  return attached.length ? `<span class="ability-potions">${attached.map(({key})=>{
-    const label = statusLabel(key);
-    return `<span role="img" aria-label="${label}" title="${label}">${tokenImage(state,seat,key)}</span>`;
+  const groups = potionGroups(alchemist.tokens(state,seat).filter(potion=>potion.slot===slot));
+  return groups.length ? `<span class="ability-potions">${groups.map(({key,potions})=>{
+    const count = potions.length>1 ? `<small aria-hidden="true">${potions.length}</small>` : '';
+    const label = statusLabel(key)+(count?` ×${potions.length}`:'');
+    return `<span role="img" aria-label="${label}" title="${label}">${tokenImage(state,seat,key)}${count}</span>`;
   }).join('')}</span>` : '';
 }
 
@@ -1817,6 +1838,7 @@ function rollRequestPanel(request) {
     ${setup ? '' : damageStrip(request.next ?? state)}
     ${tied ? '<p>Tied initiative. Roll again to break the tie.</p>' : ''}
     ${setup ? '' : tokenRollReference(token,heading) || cardRollReference(card,heading) || aceRollReference(ace,heading) ||
+      (request.rollType==='alchemistUpkeep' ? alchemistLabReference(state.active,heading) : '') ||
       (request.rollType==='gambitHighStakes' ? highStakesReference(state.active,request.count) : '') ||
       defenceReference() + (abilityRollActions.has(request.rollType) || rerollActions.has(request.rollType)
         ? effectAbilityReference(heading) : '')}
@@ -2449,7 +2471,7 @@ function arena(seat, responding, decisionSeat) {
   const activeName=names[state.active], actingName=names[seat];
   const indomitableWill = p?.thorWill
     ? ` Indomitable Will! will leave ${names[1-state.active]} at 1 Health if the final damage is lethal.` : '';
-  let heading, phase, detail='', content='', highStakes='', resurrectPending='', preparedToken;
+  let heading, phase, detail='', content='', highStakes='', resurrectPending='', preparedToken, labSeat;
   const stageEffects = [[],[]];
   const addStageEffect = (owner, id, title, control, category = 'decision') => {
     if (control) stageEffects[owner].push({id, title, control, category});
@@ -2565,6 +2587,7 @@ function arena(seat, responding, decisionSeat) {
     if(h.kind==='rejection'){heading='Rejection · choose the benefit';content=button('krampusRejection','Draw 1 Reject','data-status="draw"')+button('krampusRejection','Activate a Reject without discarding','data-status="free"');}
   } else if(!state.response&&state.alchemistTask&&state.stage==='alchemistChoices'){
     const task=state.alchemistTask, h=task.queue[0], choices=alchemist.taskChoices(state);
+    if(task.resume==='upkeep') labSeat=task.seat;
     phase='Alchemist';
     if (h.kind==='attach') {
       const choosingSlot=choices.some(choice=>choice.key===selectedPotion);
@@ -2580,7 +2603,10 @@ function arena(seat, responding, decisionSeat) {
         ${allowed.alchemistDone?button('alchemistDone','Finish removing Potions'):''}</div>`;
     }
   } else if(!state.response&&state.alchemistRoll&&!state.cardRoll&&!state.retry){
-    phase='Upkeep · The Lab II';heading=names[state.alchemistRoll.seat];detail='Solution attaches 1 Potion. Composition or Crucible attaches 2. A blank attaches none.';content=tray(state.alchemistRoll.dice,state.alchemistRoll.seat,false)+button('resolveAlchemistLab','Resolve The Lab roll','class="primary"');
+    labSeat=state.alchemistRoll.seat;
+    phase='Upkeep';heading='The Lab II';
+    detail='Solution attaches 1 Potion. Composition or Crucible attaches 2. A blank attaches none.';
+    content=tray(state.alchemistRoll.dice,labSeat,false)+button('resolveAlchemistLab','Resolve The Lab roll','class="primary"');
   } else if(state.iceFreezeChoice){
     const f=state.iceFreezeChoice;phase='Dice Cube';heading=`${names[f.seat]} chooses a tied lowest die`;detail='The chosen original die will remain frozen for this Roll Phase, unless its Dice Cube is removed.';
     content=chooseDiceTray({dice:state.dice,seat:f.seat},'iceChooseFrozen','Confirm freeze',
@@ -3232,7 +3258,13 @@ function arena(seat, responding, decisionSeat) {
         content=footworkChoices(state.active,duelist.steps(hero,2,1),'reposition');
         break;
       }
-      if(allowed.alchemistUpkeep){heading=state.players[state.active].upgrades['The Lab']?'The Lab II':'The Lab';detail='Resolve the mandatory Upkeep attachment before continuing.';content=button('alchemistUpkeep',state.players[state.active].upgrades['The Lab']?'Roll for The Lab II':'Attach 1 Potion','class="primary"');break;}
+      if(allowed.alchemistUpkeep){
+        labSeat=state.active;
+        const upgraded=!!hero.upgrades['The Lab'];
+        heading=upgraded?'The Lab II':'The Lab';
+        content=button('alchemistUpkeep',upgraded?'Roll for The Lab II':'Attach 1 Potion','class="primary"');
+        break;
+      }
       if(allowed.unearth){
         heading='Unearth';detail='Choose a different ability to cover and gain its Corpses.';
         content=unearthChoices(hero).map(name=>button('unearth',`${abilityName(name)} · +${necromancer.unearth[name]+Number(!!hero.upgrades[name])} Corpses`,
@@ -3682,6 +3714,7 @@ function arena(seat, responding, decisionSeat) {
     state.gunContest?.kind!=='duel' && lastTokenResult?.next === state
     ? tokenRollReference(lastTokenResult.token) + rollResultTray(lastTokenResult) : '';
   if (testRoll?.token && testRoll.token.token!=='timeBomb') heading = tokenRollLabel(testRoll.token.token);
+  if(testRoll?.action?.type==='alchemistLab') labSeat=testRoll.action.effectSeat??responding;
   return `<section class="arena" aria-label="Match actions">
     <div class="phase"><span>Turn ${state.turn} · ${phase}</span><span>${state.stage==='offence' ? `Roll ${state.attempts}/${state.budget}` : ''}</span></div>
     ${playing?`<div class="decision-owner" data-player="${decisionSeat}">
@@ -3700,6 +3733,7 @@ function arena(seat, responding, decisionSeat) {
     ${preparedToken&&state.stage==='announce'&&state.dice.length ? tray(state.dice,state.active,false) : ''}
     ${playerPair(effectPanels)}
     ${tokenRollReference(tokenRoll,heading) ||
+      (labSeat!==undefined ? alchemistLabReference(labSeat,heading) : '') ||
       cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action),heading) ||
       aceRollReference(testRoll?.ace ?? gambitAceForRoll(state),heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
@@ -5012,7 +5046,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.96'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.97'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
