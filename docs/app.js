@@ -1292,9 +1292,17 @@ function manifestRoll(seat, canRoll) {
   if (heroId(state,seat)!==psylocke.id) return '';
   const unrolled = state.attempts===0 && canRoll;
   if (!unrolled && !player.manifestReady) return '';
-  const die = unrolled ? blankDie
-    : `<span class="die"><img src="${art.manifestDice[player.manifestDie-1]}" alt="Manifest die rolled ${player.manifestDie}"></span>`;
-  return `<div class="manifest-roll" role="group" aria-label="${unrolled?'Unrolled Manifest die':'Manifest die'}">
+  return manifestRollTray(unrolled ? undefined : player.manifestDie);
+}
+
+function manifestDieFace(value, label = `Manifest die · ${value}`) {
+  return {label,picture:`<img src="${art.manifestDice[value-1]}" alt="${label}">`};
+}
+
+function manifestRollTray(value, rerolled = false) {
+  const die = value ? `<span class="die${rerolled?' rerolled':''}">${manifestDieFace(value,
+    `Manifest die ${rerolled?'rerolled':'rolled'} ${value}`).picture}${rerolled?rerollBadge:''}</span>` : blankDie;
+  return `<div class="manifest-roll" role="group" aria-label="${value?'Manifest die':'Unrolled Manifest die'}">
     ${die}<span>Manifest die</span>
   </div>`;
 }
@@ -1839,6 +1847,7 @@ function rollRequestPanel(request) {
   const token = setup ? null : testRoll?.token ?? request.token ?? tokenRollForAction(state,request.action);
   const heading = token ? tokenRollLabel(token.token) : request.description;
   const card = setup ? null : request.card ?? rollCardSource(request.action);
+  const construct = isConstructRoll(card);
   const ace = setup ? null : request.ace ?? gambitAceForRoll(request.next);
   const playerNames = setup ? setup.heroes.map((id, seat) =>
     setup.heroes[0] === setup.heroes[1] ? `${HEROES[id].name} (P${seat + 1})` : HEROES[id].name) : names;
@@ -1847,13 +1856,13 @@ function rollRequestPanel(request) {
   const phase = setup ? 'Match setup' : `Turn ${state.turn} · Roll`;
   const label = readyToAdvance
     ? setup ? tied ? 'Prepare tie-break roll' : 'Start match' : 'Continue'
-    : setup ? 'Roll for initiative' : owners ? 'Roll both dice' : request.count === 1 ? 'Roll die' : 'Roll dice';
+    : setup ? 'Roll for initiative' : construct ? '<span>Reroll Manifest die</span>' : owners ? 'Roll both dice' : request.count === 1 ? 'Roll die' : 'Roll dice';
   let dice;
   if (setup) dice = initiativeTray(request, playerNames);
-  else if (reveal) dice = rollResultTray(request);
+  else if (reveal) dice = construct ? manifestRollTray(request.next.players[card.seat].manifestDie,true) : rollResultTray(request);
   else dice = testToggle.checked && !testRoll
-    ? testDraftTray(request, {count:request.count, seat:rollTestSeat(request), owners, token})
-    : blankRoll(request.count, owners);
+    ? testDraftTray(request, {count:request.count, seat:rollTestSeat(request), owners, token, manifestIndex:construct?0:undefined})
+    : construct ? manifestRollTray() : blankRoll(request.count, owners);
   return `<section class="arena" aria-label="${readyToAdvance?'Roll result':'Pending roll'}">
     <div class="phase"><span>${phase}</span></div>
     <h2 tabindex="-1" id="action-title">${heading}</h2>
@@ -2005,6 +2014,10 @@ function rollCardSource(action) {
   }
 }
 
+function isConstructRoll(card) {
+  return card?.id===psylocke.constructId && heroId(state,card.seat)===psylocke.id;
+}
+
 // Stop just before an incidental roll so the player can roll explicitly.
 function beforeDice(action, onRoll, random) {
   const stop = Symbol('pause before dice');
@@ -2145,7 +2158,7 @@ function planTestRoll(request) {
       const ace = source?.ace ? source : undefined;
       const card = source?.token || ace ? undefined : source ?? request.card;
       testRoll = {...request, count, owners, card, token, ace, picks: [], open: undefined, slots: undefined,
-        manifestIndex: undefined, context};
+        manifestIndex: isConstructRoll(card ?? rollCardSource(request.action)) ? 0 : undefined, context};
       throw waiting;
     }
     const dice = request.faces.slice(faceIndex, faceIndex + count);
@@ -2201,8 +2214,7 @@ function testDieFace(selection, index, face) {
     return {label, picture:`<img src="${art.dice[santa.id][face-1]}" alt="${label}">`};
   }
   if (selection.manifestIndex === index) {
-    const label = `Manifest die · ${face}`;
-    return {label, picture:`<img src="${art.manifestDice[face-1]}" alt="${label}">`};
+    return manifestDieFace(face);
   }
   if (selection.setup) {
     const hero = selection.setup.heroes[selection.owners[index]];
@@ -2239,7 +2251,7 @@ function testDiceTray(selection) {
   const dice = selection.owners
     ? opposedTray(slots.map(i => selection.picks[i]), selection.owners, playerNames,
       (_,owner,i) => `<div class="dice">${renderSlot(i)}</div>`)
-    : `<div class="dice" role="group" aria-label="Test dice">${ordinary.map(renderSlot).join('')}</div>`;
+    : ordinary.length ? `<div class="dice" role="group" aria-label="Test dice">${ordinary.map(renderSlot).join('')}</div>` : '';
   const manifest = selection.manifestIndex === undefined ? '' : `<div class="manifest-roll">
     ${renderSlot(selection.manifestIndex)}<span>Manifest die</span></div>`;
   const open = selection.open;
@@ -2255,10 +2267,12 @@ function testDraftTray(key, context) {
 }
 
 function testRollControls(request) {
+  const label = isConstructRoll(request.card ?? rollCardSource(request.action)) ? 'Reroll Manifest die'
+    : request.owners ? 'Roll both dice' : request.count===1 ? 'Roll die' : 'Roll dice';
   return `<div class="test-roll-controls">
     <p>Tap a die to set its face. Empty slots roll randomly.</p>
     ${testDiceTray(request)}
-    <div class="controls">${button('test-dice-confirm',request.owners?'Roll both dice':request.count===1?'Roll die':'Roll dice','class="primary"')}
+    <div class="controls">${button('test-dice-confirm',label,'class="primary"')}
     ${button('test-dice-cancel','Cancel')}</div></div>`;
 }
 
@@ -5072,7 +5086,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.99'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.100'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
