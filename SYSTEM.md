@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.97. This patch builds on 0.53.96.
+Current version is Playtest 0.53.98. This patch builds on 0.53.97.
+
+## Duelist Footwork icons — Playtest 0.53.98
+
+The five round icons use the position artwork and bonus symbols from Duelist’s leaflet. The hero strip and token viewer show the current position. Reposition, ability and card choices show the destination icon beside the position’s benefit. The resolution button and action log show the icons for applied Footwork bonuses.
 
 ## Footwork, Krampus dice and Alchemist displays — Playtest 0.53.97
 
