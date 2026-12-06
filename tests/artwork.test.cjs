@@ -47,6 +47,7 @@ test('every retained image slot resolves to a verified offline WebP',()=>{
     'art/hero-21/003.webp',
     'art/hero-22/003.webp','art/hero-22/004.webp','art/hero-22/008.webp',
     'art/hero-23/003.webp','art/hero-23/008.webp',
+    'art/hero-25/004.webp',
     'art/hero-42/003.webp','art/hero-42/004.webp','art/hero-42/005.webp'
   ]);
   for(const p of refs){
