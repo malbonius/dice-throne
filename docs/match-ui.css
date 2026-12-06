@@ -279,18 +279,28 @@ main {
 
 button.hero-sheet-trigger,
 .hero-token-strip,
-.hero-token-strip > .hero-token-button,
-.hero-token-strip > .freezer-summary {
+.hero-attached-tokens,
+.freezer-summary {
   display: none;
 }
 
 .hero-token-strip {
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 5px;
   padding: 0 8px 8px;
 }
 
 .hero-token-strip:has(.hero-resource-summary) {
+  display: flex;
+}
+
+.hero-permanent-tokens,
+.hero-attached-tokens {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.hero-permanent-tokens:has(.hero-resource-summary) {
   display: flex;
 }
 
@@ -1388,11 +1398,13 @@ button.card-preview:hover:not(:disabled) {
     text-align: start;
   }
 
-  .hero-token-strip {
+  .hero-token-strip,
+  .hero-permanent-tokens,
+  .hero-attached-tokens {
     display: flex;
   }
 
-  .hero-token-strip > .hero-token-button {
+  .hero-token-button {
     position: relative;
     display: grid;
     place-items: center;
@@ -1427,7 +1439,7 @@ button.card-preview:hover:not(:disabled) {
     text-align: center;
   }
 
-  .hero-token-strip > .freezer-summary {
+  .freezer-summary {
     display: grid;
     justify-items: center;
     gap: 1px;

@@ -397,6 +397,19 @@ function oreCardLabel(view,seat,id,label) {
   return key ? tokenChoiceLabel(view,{key,label},seat) : label;
 }
 
+function forgeArmorKey(slot,tier) {
+  const material = forgemaster.armorName(slot,tier).split(' ')[0].toLowerCase();
+  return material+(slot==='helm'?'Helm':'Shield');
+}
+
+function forgeArmorButtons(action,seat,choices) {
+  const {armor} = state.players[seat];
+  return choices.map(({label,slots},i)=>{
+    const tokens = slots.map(slot=>forgeArmorKey(slot,armor[slot]));
+    return button(action,tokenChoiceLabel(state,{tokens,label},seat),`data-choice="${i}"`);
+  }).join('');
+}
+
 function playerPair(controls) {
   const visible = controls.filter(Boolean);
   return visible.length===2 ? `<div class="player-pair">${visible.join('')}</div>` : visible.join('');
@@ -487,10 +500,9 @@ function heroStatuses(seat) {
     ...['bloodPower','bleed','mesmerize'].map(key=>p[key]&&status(key,statusLabel(key)+(key==='mesmerize'?'':` ×${p[key]}`))),
     ...Object.entries(p.armor??{}).filter(([,tier])=>tier).map(([slot,tier])=>{
       const name=forgemaster.armorName(slot,tier);
-      const imageKey=name.split(' ')[0].toLowerCase()+(slot==='helm'?'Helm':'Shield');
       const note = slot==='helm' ? `When defending against a normal attack, deal ${tier} damage back.`
         : `Prevent ${Math.min(2,tier)} incoming damage from ${tier===3?'a normal, undefendable or pure attack':'a normal attack'}.`;
-      return {label:name, suffix:`armour-${slot}`, note, icon:tokenImage(state,seat,imageKey)};
+      return {label:name, suffix:`armour-${slot}`, note, icon:tokenImage(state,seat,forgeArmorKey(slot,tier))};
     }),
     p.combo&&status('combo','Combo'),
     p.invisibility&&status('invisibility','Invisibility'),
@@ -598,20 +610,26 @@ function tokenSymbol(label, icon) {
 function heroTokenStrip(seat, statuses) {
   const {freezer,forgeOre} = state.players[seat];
   if (!statuses.length && !freezer && !forgeOre) return '';
-  const drawer = freezer || forgeOre || statuses.some(status=>status.resourceTitle);
-  return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${drawer?'token drawer':'attached tokens'}">
-    ${freezer ? mobileFreezer(seat,freezer) : ''}
-    ${forgeOre ? forgeSummary(seat) : ''}
-    ${statuses.map(({key, icon, label, count, note, resourceTitle},index)=>{
-      const symbol = tokenSymbol(label,icon);
-      const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
-      const title = note ? `title="${note.replaceAll('&','&amp;').replaceAll('"','&quot;')}"` : '';
-      const content = resourceTitle
-        ? `<span>${resourceTitle}</span><span class="hero-resource-count">${symbol}<strong>${count}</strong></span>`
-        : symbol+badge;
-      return button('inspect-token',content,
-        `class="${resourceTitle?'hero-resource-summary':'hero-token-button'}" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
-    }).join('')}
+  const permanent = [
+    freezer ? mobileFreezer(seat,freezer) : '',
+    forgeOre ? forgeSummary(seat) : ''
+  ];
+  const attached = [];
+  statuses.forEach(({key,icon,label,count,note,resourceTitle},index)=>{
+    const symbol = tokenSymbol(label,icon);
+    const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
+    const title = note ? `title="${note.replaceAll('&','&amp;').replaceAll('"','&quot;')}"` : '';
+    const content = resourceTitle
+      ? `<span>${resourceTitle}</span><span class="hero-resource-count">${symbol}<strong>${count}</strong></span>`
+      : symbol+badge;
+    const control = button('inspect-token',content,
+      `class="${resourceTitle?'hero-resource-summary':'hero-token-button'}" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
+    (resourceTitle ? permanent : attached).push(control);
+  });
+  const summaries = permanent.join('');
+  return `<div class="hero-token-strip" aria-label="${names[seat]}’s ${summaries?'token drawer':'attached tokens'}">
+    ${summaries ? `<div class="hero-permanent-tokens">${summaries}</div>` : ''}
+    ${attached.length ? `<div class="hero-attached-tokens">${attached.join('')}</div>` : ''}
   </div>`;
 }
 
@@ -3101,14 +3119,13 @@ function arena(seat, responding, decisionSeat) {
       phase='Defensive Roll';heading=abilityName(defenceName(state,seat));
       detail=p.armorDoubleLimit===2?'Double up to two armour effects.':'Double one armour effect.';
       const slots=Object.keys(state.players[seat].armor).filter(slot=>state.players[seat].armor[slot]);
-      content=forgemaster.selections(slots,p.armorDoubleLimit===2,p.armorDoubleLimit===2)
-        .map(({label},i)=>button('forgeMasterwork',label,`data-choice="${i}"`)).join('');
+      const canDoubleBoth = p.armorDoubleLimit===2;
+      content=forgeArmorButtons('forgeMasterwork',seat,forgemaster.selections(slots,canDoubleBoth,canDoubleBoth));
       break;
     }
     case 'forgeArmor':
       phase='Damage response';heading='Armour';
-      content=forgemaster.selections(forgemaster.eligibleArmor(state),true)
-        .map(({label},i)=>button('forgeArmor',label,`data-choice="${i}"`)).join('');
+      content=forgeArmorButtons('forgeArmor',seat,forgemaster.selections(forgemaster.eligibleArmor(state),true));
       break;
     case 'duelMove': {
       const {max}=state.duelMovement;
@@ -3961,8 +3978,11 @@ function matchEffects(state, responding, renderButton) {
   if(player.agility&&blackWidow.incoming(state,responding))direct('spendAgility','Spend Agility · roll to prevent half damage','','damage');
   if(player.vibraniumSuit&&blackPanther.incoming(state,responding))direct('spendVibraniumSuit','Spend Vibranium Suit · prevent 3 damage','','damage');
   const forge = forgemaster.choices(state,responding).map((choice,i)=>({...choice,choice:i}));
-  const forgeActions=forge.filter(choice=>choice.index===undefined).map(({label,card,choice,ids})=>{
-    const select=renderButton('forgemasterAction',ids?oreCardLabel(state,responding,ids[0],label):label,`data-choice="${choice}"`);
+  const forgeActions=forge.filter(choice=>choice.index===undefined).map(({label,card,choice,kind,ids,slot,tier})=>{
+    const craftLabel = kind==='craft' ? tokenChoiceLabel(state,{
+      label,tokens:[oreCardKey(state,responding,ids[0]),forgeArmorKey(slot,tier)]
+    },responding) : label;
+    const select=renderButton('forgemasterAction',craftLabel,`data-choice="${choice}"`);
     return select && (card===undefined?select:previewableOption(state,responding,card,select));
   });
   for(const kind of ['reroll','six']){
@@ -4992,7 +5012,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.95'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.96'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
