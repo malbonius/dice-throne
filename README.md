@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.99
+# Dice Throne Offline — Playtest 0.53.100
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.99
+## Latest update — 0.53.100
 
-- Black Panther’s 2 die face is centred, with the full Slash symbol visible.
+- Psylocke’s Construct! reroll uses the Manifest Die artwork for the result and all six Test Mode face choices.
 
-Apply this patch over 0.53.98.
+Apply this patch over 0.53.99.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.99 | Centred Black Panther’s 2 die face and restored the full Slash symbol. |
 | 0.53.98 | Added round icons from Duelist’s leaflet for all five Footwork positions. |
 | 0.53.97 | Pinned Footwork, aligned Krampus’s first three die faces, rounded Coal and updated Alchemist’s Potion and Lab displays. |
 | 0.53.96 | Added equipped Armour icons to Forgemaster’s choices and moved attached tokens below permanent displays. |

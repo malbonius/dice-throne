@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.99. This patch builds on 0.53.98.
+Current version is Playtest 0.53.100. This patch builds on 0.53.99.
+
+## Psylocke’s Construct! reroll — Playtest 0.53.100
+
+Construct! identifies the Manifest Die in the pending roll, uses the matching face artwork for the result and offers the same six faces in Test Mode.
 
 ## Black Panther die face — Playtest 0.53.99
 
