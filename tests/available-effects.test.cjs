@@ -266,6 +266,46 @@ test('Nevermore markers distinguish both Raveness owners when they share a hero 
   assert.match(heroTokenStrip(1), /aria-label="Nevermore \(P2\) · 0\/3"/);
 });
 
+test('Footwork has its own row and follows Reposition while Coal uses round artwork', () => {
+  const match = start([21,19]);
+  match.players[1].nevermoreSeat=0;
+  match.players[0].coal=2;
+  render();
+  const check = position => {
+    const {permanent,attached} = heroTokenRows(0);
+    assert.match(permanent,/Nevermore · 0\/3.*<span class="hero-footwork-row">/);
+    assert.ok(permanent.includes(`aria-label="Footwork · ${position}"`));
+    assert.match(permanent,/hero-22\/027\.webp/);
+    assert.match(attached,/aria-label="Coal 2\/4"[^>]*><img class="token-icon circular-token-art" src="\.\/art\/hero-42\/025.webp"/);
+  };
+  check('Neutral');
+  step('chooseUpkeepEffect',{status:'reposition'});
+  step('reposition',{choice:3});
+  render();
+  check('+3 attack damage');
+});
+
+test('Potion summaries stack by type while the inventory preserves attachment slots', () => {
+  const match = start([40,0]);
+  match.stage='offence';
+  match.players[0].upgrades.Transmute=19;
+  match.players[0].potions=[
+    {id:1,key:'punchify',slot:'Transmute',index:0},
+    {id:2,key:'punchify',slot:'Transmute',index:1},
+    {id:3,key:'punchify',slot:'Chain Reaction',index:0},
+    {id:4,key:'bolsterate',slot:'defence',index:0}
+  ];
+  render();
+  const {attached} = heroTokenRows(0);
+  assert.equal(attached.match(/hero-41\/027\.webp/g)?.length,1);
+  assert.match(attached,/aria-label="Punchify ×3"[^>]*Transmute II slot 1, Transmute II slot 2, Chain Reaction slot 1[^>]*><img[^>]*><small class="token-count" aria-hidden="true">3<\/small>/);
+  assert.match(attached,/aria-label="Bolsterate ×1"/);
+  const html = getElement('match').innerHTML;
+  assert.match(html,/Slot 1 · Punchify/);
+  assert.match(html,/Slot 2 · Punchify/);
+  assert.match(html,/aria-label="Punchify ×2"[^>]*><img[^>]*><small aria-hidden="true">2<\/small>/);
+});
+
 test('Singles retain single-option Potion, Reject, Ocean and Cheer headings', () => {
   let match = start([40, 0]);
   match.stage = 'alchemistPotions';

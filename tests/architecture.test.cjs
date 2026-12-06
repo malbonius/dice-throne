@@ -2279,9 +2279,9 @@ function checkMatchInterface() {
     render();`,context);
   assert.match(match.innerHTML,/potion-ability-heading"><strong class="ability-name">Transmute II<\/strong><span class="ability-potions">[\s\S]*?punchify\.webp[\s\S]*?cleansitude\.webp/);
   assert.doesNotMatch(match.innerHTML,/potion-ability-heading"><strong class="ability-name">Catalyst/);
-  assert.match(match.innerHTML,/Punchify · Transmute II<\/span><\/button>/);
+  assert.match(match.innerHTML,/Punchify ×1<\/span><\/button>/);
   match.click('open-hero-details',0);
-  assert.match(element('hero-sheet-content').innerHTML,/Bolsterate · Passivation<\/span><\/button>/);
+  assert.match(element('hero-sheet-content').innerHTML,/Bolsterate ×1<\/span><\/button>/);
   element('hero-sheet').close();
   vm.runInContext(`state.active=1; state.stage='defence'; state.pending={name:'Smack',attack:true,damage:5,grossDamage:5,returnDamage:0}; render();`,context);
   assert.match(match.innerHTML,/ability-name">Passivation<\/strong><small>5 dice<\/small><span class="ability-potions">[\s\S]*?bolsterate\.webp/);
@@ -3344,6 +3344,7 @@ function checkMatchInterface() {
   assert.match(inventory, /src="cleansitude.webp"[^>]*><span>Slot 1 · Cleansitude/);
   assert.doesNotMatch(inventory, /Hermetics|Diffusion|\/0 slots/);
 
+  assert.match(match.innerHTML,/data-card="" alt="Printed The Lab effects"/);
   match.click('alchemistUpkeep');
   assert.match(match.innerHTML, /Choose a Potion · 1 remaining/);
   assert.match(match.innerHTML, /src="bolsterate.webp"/);
@@ -3368,6 +3369,38 @@ function checkMatchInterface() {
   assert.equal(savedMatch().stage, 'upkeep');
   assert.deepEqual(savedMatch().players[0].potions[1], {id:2, key:'punchify', slot:'Transmute', index:1});
   assert.match(match.innerHTML, /src="punchify.webp"[^>]*><span>Slot 2 · Punchify/);
+
+  const upgradedLab = start(engine, [40,0]);
+  upgradedLab.players[0].upgrades['The Lab'] = 23;
+  context.testMatch = upgradedLab;
+  vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .9; render();',context);
+  const labReference = /data-card="23" alt="Printed The Lab II effects"/;
+  assert.match(match.innerHTML,labReference);
+  match.click('alchemistUpkeep');
+  assert.match(match.innerHTML,labReference);
+  match.click('roll-request');
+  assert.match(match.innerHTML,labReference);
+  match.click('advance-roll');
+  assert.match(match.innerHTML,labReference);
+  match.click('resolveAlchemistLab');
+  assert.match(match.innerHTML,/Choose a Potion · 2 remaining/);
+  assert.match(match.innerHTML,labReference);
+
+  const labReroll = start(engine, [40,0]);
+  labReroll.stage = 'offence';
+  labReroll.dice = [1,2,3,4,5];
+  labReroll.attempts = 1;
+  for (const player of labReroll.players) player.hand = [];
+  context.testMatch = labReroll;
+  vm.runInContext(`state = testMatch; names = heroNames(state);
+    alchemist.attach(state,0,{key:'punchify',slot:'Transmute',index:0});
+    render();`,context);
+  match.click('open-effect-dice');
+  assert.match(match.innerHTML,/data-card="" alt="Printed The Lab effects"/);
+  match.click('pick-card-die',0);
+  match.click('confirm-card-dice');
+  assert.equal(savedMatch().players[0].potions.length,0);
+  assert.deepEqual(savedMatch().dice,[6,2,3,4,5]);
 
   alchemistMatch.stage = 'main1';
   Object.assign(alchemistMatch.players[0], {hand:[24,25], cp:5});
