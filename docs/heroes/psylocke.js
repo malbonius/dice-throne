@@ -1,5 +1,5 @@
 const psylocke=(()=>{
- const id=36;
+ const id=36,constructId=27;
  const board={name:'Psylocke',symbols:['Blade','Blade','Psi','Psi','Mind','Starlight'],defence:'Clandestine',abilities:[
   {name:'Lunge',symbols:{Blade:3},damage:c=>c.Blade+2,text:'3 / 4 / 5 Blade · deal 5 / 6 / 7 damage.'},
   {name:'Devise',symbols:{Blade:1,Psi:1,Mind:1,Starlight:1},damage:()=>3,devise:true,type:'undefendable',text:'Deal 3 undefendable damage. If Manifest was not used to activate this ability, gain 1 CP.'},
@@ -74,7 +74,7 @@ const psylocke=(()=>{
  function ability(s){const h=s.pending;if(!h.psy||h.psyPrepared)return false;h.psyPrepared=true;const p=s.players[s.active],i=h.psy;if(i.devise&&!usedManifestForDevise(s))gainCP(p,1);if(i.agility)grantStatus(p,'agility',i.agility);if(i.infiltration)grantStatus(p,'infiltration',i.infiltration);if(!i.agility&&!i.infiltration&&!i.devise)return false;s.stage='psyAbility';return true;}
  return {
   leafletPositives: {agility: true, infiltration: true},
-  id,board,upgrades,cards,promoId:33,enter,leave,setState,withAbility,withoutAbility,useAbility,suppressed,tag,block,blockDirect,flush,pendingPositives,pauseEnd,initialRoll,start,swaps,canBoost,infiltrationChoices,forcedChoices,ability,
+  id,board,upgrades,cards,promoId:33,constructId,enter,leave,setState,withAbility,withoutAbility,useAbility,suppressed,tag,block,blockDirect,flush,pendingPositives,pauseEnd,initialRoll,start,swaps,canBoost,infiltrationChoices,forcedChoices,ability,
   initialize(s,seat){Object.assign(s.players[seat],{agility:0,infiltration:0,manifestDie:0,manifestReady:false,manifestSwapped:false});},
   complexity: 3,
   defenceDiceCount:()=>3,
@@ -82,7 +82,7 @@ const psylocke=(()=>{
   cardChoices(card,{s,seat,one}){
    const p=s.players[seat],h=s.pending,attack=seat===s.active&&h&&(h.attack??h.damage>0)&&!h.pure&&!h.evaded&&!h.parlayBlocked&&['psyAbility','targeting','defence','defenceResponse','damage','locked'].includes(s.stage);
    if(card===25)return s.players[1-seat].paralyze?one:[];
-   if(card===27)return p.manifestDie&&p.manifestUsedTurn!==s.turn?one:[];
+   if(card===constructId)return p.manifestDie&&p.manifestUsedTurn!==s.turn?one:[];
    if(card===28)return attack?one:[];
    if(card===29)return p.agility&&seat!==s.active&&h?.attack&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&['defence','defenceResponse','damage'].includes(s.stage)?one:[];
    if(card===30)return attack&&(canBoost(s,seat)||h.manifestBonus)?one:[];
@@ -91,7 +91,7 @@ const psylocke=(()=>{
   applyCard({id:card,s,seat,p,choice,roll}){
    if(card===25){startSideDamage(s,1-seat,2,'Shattered!',false,{keepPending:true});return true;}
    if(card===26){s.psyReveal={seat,cards:s.players[1-seat].hand.slice()};return true;}
-   if(card===27){p.manifestDie=rerollDie(roll,[p.manifestDie],0);return true;}
+   if(card===constructId){p.manifestDie=rerollDie(roll,[p.manifestDie],0);return true;}
    if(card===29){removeStatus(p,'agility');blackWidow.half(s,'attack');return true;}
    if(card===30){if(s.pending.manifestBonus)p.hp=bounded(p.hp+s.pending.manifestBonus,60);else s.pending.manifestHeal=true;return true;}
    if(card===31){s.pending.forcedUsed=true;gainCopiedStatus(s,seat,choice.key,s.active);return true;}
