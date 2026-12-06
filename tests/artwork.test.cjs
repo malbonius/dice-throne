@@ -35,7 +35,7 @@ test('all 45 hero catalogues retain board, leaflet, die and unique-card arrays',
 });
 const retiredArtwork = 'art/hero-37/029.webp'; // Superseded single Manifest die image; original source inventory remains historical.
 test('every retained image slot resolves to a verified offline WebP',()=>{
-  const {heroCardBacks,lokiIllusionBack,krampusRejectsBack,forgemasterOre,...original}=catalogue();
+  const {heroCardBacks,lokiIllusionBack,krampusRejectsBack,forgemasterOre,duelistFootwork,...original}=catalogue();
   const refs=flatten(original).map(p=>{assert.match(p,/^\.\/art\/[a-z0-9-]+\/\d{3}\.webp$/);return p.slice(2);});
   assert.equal(refs.length,1372);assert.equal(new Set(refs).size,1372);
   const expected=new Map(source.images.map(([p,h,b])=>[p,{hash:h,bytes:b}]));
@@ -61,7 +61,7 @@ test('every retained image slot resolves to a verified offline WebP',()=>{
 test('migration map pins all 47 old catalogue hashes and the release precaches every extracted image',()=>{
   const map=JSON.parse(worker.match(/\/\* legacy-art:start \*\/\s*(\{[\s\S]*?\})\s*\/\* legacy-art:end \*\//)[1]);
   assert.equal(Object.keys(map).length,47);assert.deepEqual(map,source.sources);
-  assert.equal(manifest.size,1579);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.equal([...manifest.keys()].filter(p=>p.startsWith('art/')).length,1422);
+  assert.equal(manifest.size,1584);assert.ok(manifest.has("game-session.js"));assert.ok(manifest.has("app.js"));assert.equal([...manifest.keys()].filter(p=>p.startsWith('art/')).length,1427);
   assert.ok([...manifest].filter(([p])=>/^art-.*\.js$/.test(p)).reduce((sum,[,r])=>sum+r.bytes,0)<60000);
 });
 
@@ -77,6 +77,21 @@ test('Forgemaster Ore icons have their own transparent WebP assets in the offlin
     assert.ok(bytes[24]&0x10,`${p} declares an alpha channel`);
     assert.deepEqual(manifest.get(p),{hash:digest(bytes),bytes:bytes.length},p);
   }
+});
+
+test('all five Footwork positions have distinct transparent artwork in track order and in the offline cache',()=>{
+  const {duelistFootwork}=catalogue();
+  const steps=['prevent','draw','neutral','attack-1','attack-3'];
+  assert.deepEqual(Array.from(duelistFootwork),steps.map(step=>`./art/hero-22/footwork-${step}.webp`));
+  const hashes=new Set();
+  for (const url of duelistFootwork) {
+    const p=url.slice(2), bytes=read(p), hash=digest(bytes);
+    assert.equal(bytes.subarray(8,16).toString(),'WEBPVP8L',p);
+    assert.ok(bytes[24]&0x10,`${p} declares an alpha channel`);
+    assert.deepEqual(manifest.get(p),{hash,bytes:bytes.length},p);
+    hashes.add(hash);
+  }
+  assert.equal(hashes.size,steps.length);
 });
 
 test('all hero deck backs and both special decks have verified offline images',()=>{

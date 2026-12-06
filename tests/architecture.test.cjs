@@ -744,6 +744,7 @@ function checkMatchInterface() {
         deadpoolRps: ['rock.webp','paper.webp','scissors.webp'],
         donut: 'donut.webp',
         guardBreak: 'guard-break.webp',
+        duelistFootwork: ['step-prevent.webp','step-draw.webp','step-neutral.webp','step-attack-1.webp','step-attack-3.webp'],
         honor: 'honor.webp',
         spellbound: 'spellbound.webp',
         cosmicRay: 'cosmic-ray.webp',
@@ -2186,20 +2187,24 @@ function checkMatchInterface() {
   assert.equal(savedMatch().players[0].undead.mage,0);
 
   const footworkRows = () => Array.from(match.innerHTML.matchAll(
-    /data-choice="(\d+)"[^>]*><span>(Take [^<]+|Stay in place)<\/span><small>([^<]+)(?:<br>.*?)?<\/small><\/button>/g),
-    ([, id, move, benefit]) => [Number(id),move,benefit]);
+    /data-choice="(\d+)"[^>]*><span>(Take [^<]+|Stay in place)<\/span><small><span class="token-choice footwork-position"><img[^>]*src="([^"]+)"[^>]*><span>([^<]+)<\/span><\/span>(?:<br>.*?)?<\/small><\/button>/g),
+    ([, id, move, icon, benefit]) => [Number(id),move,benefit,icon]);
   const reposition = start(engine,[21,0]);
   context.testMatch = reposition;
   vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
   assert.match(match.innerHTML,/class="card-choice-list footwork-choices"/);
+  assert.match(match.innerHTML,/Current position · <span class="token-choice footwork-position"><img[^>]*src="step-neutral\.webp"/);
+  match.click('inspect-token',undefined,'aria-label="Footwork · Neutral"');
+  assert.match(element('token-info-icon').innerHTML,/src="step-neutral\.webp"/);
+  element('token-info').close();
   assert.deepEqual(footworkRows(), [
-    [3,'Take 2 Steps forward','+3 attack damage'],
-    [2,'Take 1 Step forward','+1 attack damage'],
-    [1,'Take 1 Step backward','Draw 1 card'],
-    [0,'Take 2 Steps backward','Prevent 3 damage']
+    [3,'Take 2 Steps forward','+3 attack damage','step-attack-3.webp'],
+    [2,'Take 1 Step forward','+1 attack damage','step-attack-1.webp'],
+    [1,'Take 1 Step backward','Draw 1 card','step-draw.webp'],
+    [0,'Take 2 Steps backward','Prevent 3 damage','step-prevent.webp']
   ]);
   for (const benefit of ['Draw 1 card','Prevent 3 damage']) {
-    assert.ok(match.innerHTML.includes(`<small>${benefit}<br><span class="token-choice"><img class="token-icon" src="guard-break.webp" alt=""><span>Gain 1 Guard Break</span></span></small>`));
+    assert.ok(match.innerHTML.includes(`<span>${benefit}</span></span><br><span class="token-choice"><img class="token-icon" src="guard-break.webp" alt=""><span>Gain 1 Guard Break</span></span></small>`));
   }
   assert.equal((match.innerHTML.match(/Gain 1 Guard Break/g)??[]).length,2);
   match.click('reposition',undefined,'data-choice="1"');
@@ -2217,9 +2222,9 @@ function checkMatchInterface() {
   hand.click('playCard',26);
   assert.match(match.innerHTML, /Courageous Advance!/);
   assert.deepEqual(footworkRows(), [
-    [2,'Take 2 Steps forward','+1 attack damage'],
-    [1,'Take 1 Step forward','Neutral'],
-    [0,'Stay in place','Draw 1 card']
+    [2,'Take 2 Steps forward','+1 attack damage','step-attack-1.webp'],
+    [1,'Take 1 Step forward','Neutral','step-neutral.webp'],
+    [0,'Stay in place','Draw 1 card','step-draw.webp']
   ]);
   match.click('confirm-card-choice',undefined,'data-choice="2"');
   assert.equal(savedMatch().players[0].footwork,1);
@@ -2232,10 +2237,10 @@ function checkMatchInterface() {
   vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
   assert.doesNotMatch(match.innerHTML,/Gain 1 Guard Break/);
   assert.deepEqual(footworkRows(), [
-    [3,'Take 1 Step forward','+3 attack damage'],
-    [2,'Stay in place','+1 attack damage'],
-    [1,'Take 1 Step backward','Neutral'],
-    [0,'Take 2 Steps backward','Draw 1 card']
+    [3,'Take 1 Step forward','+3 attack damage','step-attack-3.webp'],
+    [2,'Stay in place','+1 attack damage','step-attack-1.webp'],
+    [1,'Take 1 Step backward','Neutral','step-neutral.webp'],
+    [0,'Take 2 Steps backward','Draw 1 card','step-draw.webp']
   ]);
   match.click('duelMove',undefined,'data-choice="0"');
   assert.equal(savedMatch().players[0].footwork,-1);

@@ -271,18 +271,43 @@ test('Footwork has its own row and follows Reposition while Coal uses round artw
   match.players[1].nevermoreSeat=0;
   match.players[0].coal=2;
   render();
-  const check = position => {
+  const check = (position,icon) => {
     const {permanent,attached} = heroTokenRows(0);
     assert.match(permanent,/Nevermore · 0\/3.*<span class="hero-footwork-row">/);
     assert.ok(permanent.includes(`aria-label="Footwork · ${position}"`));
-    assert.match(permanent,/hero-22\/027\.webp/);
+    assert.ok(permanent.includes(`src="./art/hero-22/footwork-${icon}.webp"`));
     assert.match(attached,/aria-label="Coal 2\/4"[^>]*><img class="token-icon circular-token-art" src="\.\/art\/hero-42\/025.webp"/);
   };
-  check('Neutral');
+  check('Neutral','neutral');
   step('chooseUpkeepEffect',{status:'reposition'});
   step('reposition',{choice:3});
   render();
-  check('+3 attack damage');
+  check('+3 attack damage','attack-3');
+});
+
+test('Footwork bonuses show the applicable positions on the resolution button and in the log', () => {
+  for (const [attackStep,defenceStep,attackArt,defenceArt] of [[1,-1,'attack-1','draw'],[2,-2,'attack-3','prevent']]) {
+    const match=start([21,21]);
+    match.stage='main1';
+    match.players[0].footwork=attackStep;
+    match.players[1].footwork=defenceStep;
+    step('begin');
+    step('roll',{},[1,2,3,3,3]);
+    step('declare',{ability:'Blade Flurry'});
+    step('accept');
+    step('resolveTarget');
+    step('defend',{},[1,2,3,1]);
+    assert.equal(step('resolveDefence').stage,'damage');
+    render();
+    const button=getElement('match').innerHTML.match(/data-action="settle"[^>]*>.*?Apply Footwork bonus.*?<\/button>/)?.[0];
+    assert.ok(button?.includes(`footwork-${attackArt}.webp`));
+    assert.ok(button?.includes(`footwork-${defenceArt}.webp`));
+    step('settle');
+    render();
+    const log=getElement('match').innerHTML.split('class="action-log"')[1];
+    assert.ok(log.includes(`footwork-${attackArt}.webp`));
+    assert.ok(log.includes(`footwork-${defenceArt}.webp`));
+  }
 });
 
 test('Potion summaries stack by type while the inventory preserves attachment slots', () => {
