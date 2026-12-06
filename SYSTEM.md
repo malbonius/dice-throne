@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.98. This patch builds on 0.53.97.
+Current version is Playtest 0.53.99. This patch builds on 0.53.98.
+
+## Black Panther die face — Playtest 0.53.99
+
+Black Panther’s 2 face aligns with the other faces and uses the full Slash emblem at the existing artwork path.
 
 ## Duelist Footwork icons — Playtest 0.53.98
 
