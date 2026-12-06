@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.95. This patch builds on 0.53.94.
+Current version is Playtest 0.53.96. This patch builds on 0.53.95.
+
+## Forgemaster armour and permanent token rows — Playtest 0.53.96
+
+Masterwork and damage responses show the icons for the currently equipped Helmet and Shield, including both icons on combined choices. Craft buttons show the finished armour alongside the required Ore.
+
+The hero strip puts the permanent displays on a row above the attached tokens. Nevermore uses its current holder to select the row and can share it with another permanent display.
 
 ## Ore previews and reroll label spacing — Playtest 0.53.95
 
