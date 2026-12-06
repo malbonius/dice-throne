@@ -1317,12 +1317,13 @@ function checkMatchInterface() {
   Object.assign(iceStorage.players[0], {iceShard:0, glide:false, freezer:{shards:5, glide:false}});
   context.testMatch = plain(iceStorage);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
-  const freezerMarkup = () => match.innerHTML.match(/class="hero-token-strip"[^>]*>([\s\S]*?)<\/div>/)[1];
+  const freezerMarkup = () => match.innerHTML.match(/class="hero-permanent-tokens">([\s\S]*?)<\/div>/)[1];
   assert.match(freezerMarkup(), /aria-label="The Freezer · 5 of 5 Ice Shards · No Glide"/);
   assert.match(freezerMarkup(), /ice-shard\.webp[\s\S]*?>5<\/small>[\s\S]*?glide\.webp[\s\S]*?>0<\/small>/);
   assert.doesNotMatch(freezerMarkup(), /data-action="inspect-token"/);
+  assert.doesNotMatch(match.innerHTML, /class="hero-attached-tokens"/);
   vm.runInContext('state.players[0].iceShard = 1; render();', context);
-  assert.match(freezerMarkup(), /class="freezer-summary"[\s\S]*data-action="inspect-token"/);
+  assert.match(match.innerHTML, /class="hero-attached-tokens"><button[^>]*data-action="inspect-token"[^>]*aria-label="Ice Shards 1\/5"/);
   match.click('inspect-freezer',0,'class="freezer-summary"');
   assert.equal(element('viewer-image').src, 'iceman-freezer.webp');
   element('viewer').close();

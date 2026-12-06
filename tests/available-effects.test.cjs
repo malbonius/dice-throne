@@ -95,7 +95,8 @@ test('Forge counts, Ore actions and mining choices use the matching leaflet icon
     assert.match(row,new RegExp(`src="[^"]+/${material}-ore.webp"[^>]*><span>Scrap ${name} Ore`));
     assert.match(heroTokenStrip(0),new RegExp(`title="${name} Ore">\\s*<img[^>]*${material}-ore.webp[^>]*><strong>${count}</strong>`));
   }
-  assert.match(row,/gold-ore\.webp[^>]*><span>Craft Gold Helmet/);
+  assert.match(row,/gold-ore\.webp[^>]*><img[^>]*hero-23\/028\.webp[^>]*><span>Craft Gold Helmet/);
+  assert.match(row,/gold-ore\.webp[^>]*><img[^>]*hero-23\/029\.webp[^>]*><span>Craft Gold Shield/);
 
   match.stage = 'forgeMine';
   match.forgeTask = {seat:0,all:true,kind:'mine',resume:'upkeep',cards:[19,28,34]};
@@ -105,6 +106,40 @@ test('Forge counts, Ore actions and mining choices use the matching leaflet icon
     assert.match(html,new RegExp(`data-action="forgeMineChoice" data-index="${id}"[^>]*>[^]*?${material}-ore.webp[^>]*><span>Reveal ${name} Ore`));
   }
   assert.match(html,/data-status="all"[^>]*>[^]*?gold-ore\.webp[^]*?diamond-ore\.webp[^]*?ultimanium-ore\.webp[^]*?<span>Reveal all Ore/);
+});
+
+test('Masterwork and damage response show the equipped armour icons on their choices', () => {
+  for (const [die,helmet,shield] of [[4,1,2],[6,2,3],[6,3,1]]) {
+    const match = start([0,22]);
+    Object.assign(match.players[1],{cp:0,armor:{helm:helmet,shield}});
+    step('begin');
+    step('roll', {}, [1,1,1,2,4]);
+    step('declare', {ability:'Smack'});
+    step('accept');
+    step('resolveTarget');
+    assert.equal(step('defend', {}, [die]).stage,'defenceResponse');
+    let result = step('resolveDefence');
+    if (result.response) result = step('passResponse');
+    assert.equal(result.stage,'forgeMasterwork');
+
+    const helmetPath = `./art/hero-23/0${26 + helmet * 2}.webp`;
+    const shieldPath = `./art/hero-23/0${27 + shield * 2}.webp`;
+    const check = (action,both) => {
+      render();
+      const buttons = [...getElement('match').innerHTML.matchAll(new RegExp(`data-action="${action}"[^>]*>(.*?)</button>`,'g'))]
+        .map(([,content])=>[content.replace(/<[^>]+>/g,''),[...content.matchAll(/src="([^"]+)"/g)].map(([,src])=>src)]);
+      assert.deepEqual(buttons, [
+        ...(both ? [['Skip',[]]] : []),
+        ['Helmet',[helmetPath]], ['Shield',[shieldPath]],
+        ...(both ? [['Helmet and shield',[helmetPath,shieldPath]]] : [])
+      ]);
+    };
+    check('forgeMasterwork',die===6);
+    result = step('forgeMasterwork',{choice:die===6?3:0});
+    if (result.response) result = step('passResponse');
+    assert.equal(step('settle').stage,'forgeArmor');
+    check('forgeArmor',true);
+  }
 });
 
 test('Outcasts retain single-option Grim Pursuit, Corpses and Feathers headings', () => {
@@ -146,8 +181,33 @@ test('Shape Shift displays one heading with its token icon before and during ann
 
 function heroTokenStrip(seat) {
   const panel = getElement('match').innerHTML.split(`class="hero seat-${seat}"`)[1].split('</section>')[0];
-  return panel.split('class="hero-token-strip"')[1]?.split('</div>')[0] ?? '';
+  return panel.split('class="hero-token-strip"')[1]?.split('data-action="open-hero-details"')[0] ?? '';
 }
+
+function heroTokenRows(seat) {
+  return Object.fromEntries([...heroTokenStrip(seat).matchAll(/<div class="hero-(permanent|attached)-tokens">(.*?)<\/div>/gs)]
+    .map(([,row,contents])=>[row,contents]));
+}
+
+test('Freezer and Forge each sit in a dedicated row above attached tokens', () => {
+  const match = start([34,22]);
+  match.players[0].iceShard = 2;
+  Object.assign(match.players[1],{burn:1,armor:{helm:2,shield:0}});
+  render();
+  const ice = heroTokenRows(0);
+  const forge = heroTokenRows(1);
+  for (const rows of [ice,forge]) assert.deepEqual(Object.keys(rows),['permanent','attached']);
+  assert.match(ice.permanent,/data-action="inspect-freezer"/);
+  assert.match(ice.attached,/aria-label="Ice Shards 2\/5"/);
+  assert.match(forge.permanent,/data-action="open-forge"/);
+  assert.match(forge.attached,/aria-label="Diamond Helmet"/);
+  assert.match(forge.attached,/aria-label="Burn"/);
+  assert.doesNotMatch(ice.permanent + forge.permanent,/class="hero-token-button"/);
+  assert.doesNotMatch(ice.attached + forge.attached,/class="(freezer-summary|hero-resource-summary)"/);
+  match.players[0].iceShard = 0;
+  render();
+  assert.deepEqual(Object.keys(heroTokenRows(0)),['permanent']);
+});
 
 test('Corpses remain visible at zero and Nevermore follows its holder with live Vitality', () => {
   const match = start([19, 17]);
@@ -167,6 +227,7 @@ test('Corpses remain visible at zero and Nevermore follows its holder with live 
   assert.doesNotMatch(heroTokenStrip(0), /Nevermore/);
   assert.match(heroTokenStrip(1), /aria-label="Corpses · 4\/10"/);
   assert.match(heroTokenStrip(1), /class="hero-resource-summary"[^>]+aria-label="Nevermore · 2\/3"/);
+  assert.match(heroTokenRows(1).permanent, /Corpses · 4\/10.*Nevermore · 2\/3/);
 
   moved.players[0].feather = 3;
   step('spendFeather', {target: 0, status: 'activate'});
@@ -174,6 +235,26 @@ test('Corpses remain visible at zero and Nevermore follows its holder with live 
   render();
   assert.match(heroTokenStrip(0), /aria-label="Nevermore · 0\/3"/);
   assert.doesNotMatch(heroTokenStrip(1), /Nevermore/);
+});
+
+test('Nevermore creates a permanent row above existing tokens on its current holder only', () => {
+  const match = start([19,0]);
+  match.stage = 'main1';
+  Object.assign(match.players[0],{feather:3,poison:1});
+  match.players[1].burn = 1;
+  render();
+  assert.deepEqual(Object.keys(heroTokenRows(0)),['permanent','attached']);
+  assert.match(heroTokenRows(0).permanent,/Nevermore/);
+  assert.deepEqual(Object.keys(heroTokenRows(1)),['attached']);
+
+  step('spendFeather',{target:0,status:'activate'});
+  step('activateNevermore',{target:1,status:'move'});
+  render();
+  assert.deepEqual(Object.keys(heroTokenRows(0)),['attached']);
+  assert.match(heroTokenRows(0).attached,/aria-label="Poison ×1"/);
+  assert.deepEqual(Object.keys(heroTokenRows(1)),['permanent','attached']);
+  assert.match(heroTokenRows(1).permanent,/Nevermore/);
+  assert.match(heroTokenRows(1).attached,/data-seat="1" data-index="1" aria-label="Burn"/);
 });
 
 test('Nevermore markers distinguish both Raveness owners when they share a hero panel', () => {
