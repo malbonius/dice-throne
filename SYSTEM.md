@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.96. This patch builds on 0.53.95.
+Current version is Playtest 0.53.97. This patch builds on 0.53.96.
+
+## Footwork, Krampus dice and Alchemist displays — Playtest 0.53.97
+
+Duelist’s Footwork stays visible on its own row with the current position. If Nevermore is on Duelist, it sits above Footwork. Other tokens sit below the permanent displays.
+
+Coal uses a round token image. The first three Krampus die faces retain their original marks in aligned positions on square canvases.
+
+Alchemist’s Potion summaries group identical Potions with a count. The inventory and action choices still identify individual slots. The Lab uses the printed board effects and The Lab II uses the installed upgrade card on the Upkeep, roll, attachment and reroll selection screens.
 
 ## Forgemaster armour and permanent token rows — Playtest 0.53.96
 

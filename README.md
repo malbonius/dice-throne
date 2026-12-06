@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.96
+# Dice Throne Offline — Playtest 0.53.97
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,19 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.96
+## Latest update — 0.53.97
 
-- Forgemaster’s defence and damage response choices show the icons for the equipped Helmet and Shield. Crafting buttons show the piece they create alongside the Ore icon.
-- Permanent displays sit above the other tokens. When Nevermore moves, it takes the top row on its new holder’s side and the other tokens sit below it.
+- Duelist’s Footwork stays visible on its own row and shows the current position.
+- Krampus’s Coal token is round. Die faces 1–3 are resized and centred.
+- Alchemist’s Potion summaries show counts by type. The Lab and The Lab II show their printed effects during Upkeep and when choosing a die to reroll.
 
-Apply this patch over 0.53.95.
+Apply this patch over 0.53.96.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.96 | Added equipped Armour icons to Forgemaster’s choices and moved attached tokens below permanent displays. |
 | 0.53.95 | Removed Ore icons from View buttons and reserved space for the New label above dice. |
 | 0.53.94 | Enlarged Forgemaster’s anvil and fixed mobile toolbar clearance and card fit. |
 | 0.53.93 | Added transparent leaflet Ore icons to the Forge and Ore buttons. |
