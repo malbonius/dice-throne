@@ -1081,6 +1081,20 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /alt="Manifest die rolled 3"/);
   assert.doesNotMatch(match.innerHTML, /aria-label="Unrolled Manifest die"|data-action="advance-roll"/);
 
+  vm.runInContext('state.players[0].hand=[psylocke.constructId]; Math.random = () => .9; render();',context);
+  match.click('open-hand',0);
+  hand.click('select-card',27);
+  hand.click('playCard',27);
+  assert.match(match.innerHTML,/id="action-title">Construct!<\/h2>/);
+  assert.match(match.innerHTML,/aria-label="Unrolled Manifest die"[^>]*>\s*<span class="die empty"/);
+  match.click('roll-request');
+  assert.match(match.innerHTML,/src="manifest-6\.webp" alt="Manifest die rerolled 6"/);
+  assert.doesNotMatch(match.innerHTML.split('aria-label="Roll result"')[1],/src="die\.webp"/);
+  match.click('advance-roll');
+  assert.equal(savedMatch().players[0].manifestDie,6);
+  assert.deepEqual(savedMatch().dice,[3,3,3,3,3]);
+  assert.deepEqual(savedMatch().players[0].discard,[27]);
+
   const manipulation = start(engine, [0, 1]);
   manipulation.stage = 'offence';
   manipulation.attempts = 1;
@@ -4162,6 +4176,21 @@ function checkMatchInterface() {
   for (let slot = 0; slot < 4; slot++) pickFace(slot, 6);
   match.click('test-dice-confirm');
   assert.deepEqual(savedMatch().dice, [2, 6, 6, 6, 6]);
+
+  vm.runInContext('state.players[0].hand=[psylocke.constructId]; render();',context);
+  match.click('open-hand',0);
+  hand.click('select-card',27);
+  hand.click('playCard',27);
+  assert.equal((match.innerHTML.match(/data-action="test-die-slot"/g) ?? []).length,1);
+  assert.match(match.innerHTML,/aria-label="Manifest die, choose face"/);
+  match.click('test-die-slot',0);
+  assert.equal((match.innerHTML.match(/data-action="test-die-face"[^>]+><img src="manifest-[1-6]\.webp"/g) ?? []).length,6);
+  match.click('test-die-face',4);
+  match.click('test-dice-confirm');
+  assert.match(match.innerHTML,/src="manifest-4\.webp" alt="Manifest die rerolled 4"/);
+  match.click('advance-roll');
+  assert.equal(savedMatch().players[0].manifestDie,4);
+  assert.deepEqual(savedMatch().dice,[2,6,6,6,6]);
 
   for (const attempt of [0,1]) {
     const abilityMatch = start(engine, [0, 1]);
