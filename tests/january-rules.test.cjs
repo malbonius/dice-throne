@@ -43,6 +43,31 @@ function announce(state, ability, faces) {
   return state;
 }
 
+test('Quick Footwork can change Duelist’s Guard Break roll before it resolves', () => {
+  for (const rules of ['jan2027','classic']) {
+    let state=begin([21,0],rules);
+    state=step(state,'reposition',{choice:3});
+    state=step(state,'resolveUpkeep');
+    state.players[0].guardBreak=1;
+    state.players[0].hand=[32];
+    state=announce(state,'Blade Flurry',[1,2,3,3,3]);
+    state=step(state,'accept');
+    state=step(state,'resolveTarget');
+    assert.equal(state.stage,'guardOffer');
+    state=step(state,'spendGuardBreak',{},[2]);
+    assert.equal(state.stage,'guardBreakRoll');
+    assert.deepEqual(plain(state.guardBreakRoll),[2]);
+    assert.deepEqual(plain(cardChoices(state,0,32).map(choice=>[choice.i,choice.v])),[[0,4],[0,5]]);
+    state=play(state,0,32,choice=>choice.v===5);
+    assert.deepEqual(plain(state.guardBreakRoll),[5]);
+    assert.deepEqual(plain(state.dice),[1,2,3,3,3]);
+    assert.equal(state.players[0].cp,4);
+    state=step(state,'resolveGuardBreak');
+    assert.equal(state.stage,'damage');
+    assert.equal(state.pending.undefendable,true);
+  }
+});
+
 test('Quick Draw grants Reload from an empty stack in both rules profiles and seats', () => {
   for (const rules of ['jan2027','classic']) for (const seat of [0,1]) {
     const heroes=seat===0?[12,0]:[0,12];
