@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.102. This patch builds on 0.53.101.
+Current version is Playtest 0.53.103. This patch builds on 0.53.102.
+
+## Paladin die face alignment — Playtest 0.53.103
+
+The approved 1 and 2 are centred. The 1 uses the full Sword artwork from 2 to restore the clipped tip.
 
 ## Santa die face alignment — Playtest 0.53.102
 
