@@ -208,7 +208,7 @@ function januaryCardChangesDice(s,seat,id) {
  return hero===shadowThief.id&&id===29 || hero===thor.id&&id===28 ||
    hero===cyclops.id&&id===27 || hero===gambit.id&&[29,32].includes(id) ||
    hero===cursedPirate.id&&id===29 || hero===blackWidow.id&&id===29&&!!s.widowAgility ||
-   hero===gunslinger.id&&id===27&&s.gunReload?.seat===seat;
+   hero===gunslinger.id&&id===27&&s.gunReload?.seat===seat || hero===duelist.id&&id===duelist.quickFootworkId;
 }
 
 function januaryIsolatedCard(s,seat,id) {

@@ -2956,6 +2956,11 @@ function arena(seat, responding, decisionSeat) {
       (fields.length ? recipientPanel(seat,id,choices,fields,state.mainChoice)
         : cardChoiceButtons(seat,choices,'resolveMainChoice')) +
       backToCardHand(seat);
+  } else if(state.stage==='blind'&&!state.cardRoll) {
+    phase='Status effect roll'; heading='Blind';
+    detail=state.response?'You can change this roll or pass.':'A 1 or 2 cancels the ability.';
+    content=scalarTray(state.active)+(state.response
+      ? button('passResponse','Pass','class="primary"') : button('resolveBlind','Resolve Blind','class="primary"'));
   } else if(state.response) {
     phase=['offence','announce'].includes(state.stage)?'Offensive Roll':
       ['defence','defenceResponse'].includes(state.stage)||state.gunContest?.kind==='duel'&&state.stage==='gunContest'?'Defensive Roll':'Response';
@@ -3059,10 +3064,6 @@ function arena(seat, responding, decisionSeat) {
         ? testBlankRoll('accept',1,state.active)+button('accept','Roll die','class="primary"')
         : tray(state.dice,state.active,false)+button('accept','Accept roll','class="primary"');
       break;
-    case 'blind':
-      phase='Status effect roll'; heading='Blind';
-      detail='A 1 or 2 cancels the ability.';
-      content=scalarTray(seat)+button('resolveBlind','Resolve Blind','class="primary"'); break;
     case 'gunDuelChoice':
       phase='Defensive Roll'; heading=abilityName(defenceName(state,seat));
       content=button('chooseDuel','Deal 3 damage','data-choice="0"')+
@@ -5086,7 +5087,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.100'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.101'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
