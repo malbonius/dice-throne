@@ -50,7 +50,7 @@ test('every retained image slot resolves to a verified offline WebP',()=>{
     'art/hero-25/004.webp',
     'art/hero-40/004.webp','art/hero-40/005.webp','art/hero-40/006.webp','art/hero-40/008.webp',
     'art/hero-42/003.webp','art/hero-42/004.webp','art/hero-42/005.webp',
-    'art/hero-44/005.webp'
+    'art/hero-44/004.webp','art/hero-44/005.webp','art/hero-44/008.webp'
   ]);
   for(const p of refs){
     const bytes=read(p), row={hash:digest(bytes),bytes:bytes.length};
