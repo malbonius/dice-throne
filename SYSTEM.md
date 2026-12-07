@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.101. This patch builds on 0.53.100.
+Current version is Playtest 0.53.102. This patch builds on 0.53.101.
+
+## Santa die face alignment — Playtest 0.53.102
+
+The approved 2 uses a smaller axe and shifts the artwork left. The approved 3 uses a slightly smaller axe and the approved 6 uses a smaller star.
+
+For future die face changes, show all six faces together with the original versions of the changed faces below for comparison before packaging the patch.
 
 ## Blind, Guard Break and die face alignment — Playtest 0.53.101
 

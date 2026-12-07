@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.101
+# Dice Throne Offline — Playtest 0.53.102
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,18 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.101
+## Latest update — 0.53.102
 
-- Centred Wolverine’s 2, 3, 4 and 6 die faces and Santa’s 3.
-- Blind stays on its own roll screen when the other player gets priority to modify it.
-- Quick Footwork! can set Duelist’s Guard Break die to 4 or 5 before the roll resolves.
+- Moved Santa’s 2 left and reduced the size of the axes on 2 and 3 and the star on 6.
 
-Apply this patch over 0.53.100.
+Apply this patch over 0.53.101.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.101 | Centred Wolverine’s 2, 3, 4 and 6 and Santa’s 3. Kept Blind visible during responses and enabled Quick Footwork! on Guard Break rolls. |
 | 0.53.100 | Showed Manifest Die artwork during Psylocke’s Construct! reroll and in Test Mode. |
 | 0.53.99 | Centred Black Panther’s 2 die face and restored the full Slash symbol. |
 | 0.53.98 | Added round icons from Duelist’s leaflet for all five Footwork positions. |
