@@ -319,7 +319,7 @@ function januaryCanRespond(s,seat,kind) {
  if(handPlays(s,seat).length)return true;
  const legalActions=legal({...s,response:null});
  if(kind==='defence'&&(legalActions.extraDefence||legalActions.rerollDuel||legalActions.abilityReroll||spiderMan.canSenseReroll(s,seat)||
-   heroId(s,seat)===blackWidow.id&&blackWidow.count(s.players[seat])>=4&&!s.pending?.widowDefenceRerolled))return true;
+   blackWidow.canRerollSabotage(s,seat)))return true;
  if(kind==='isolated'){
   const tokens=tokenChoices(s,seat),player=s.players[seat];
   return tokens.protect||tokens.prevent||tokens.evadeSide||tokens.smoke||
