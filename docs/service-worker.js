@@ -1,12 +1,12 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.101';
+const version = '0.53.102';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","fbe9a8780eec8ce1f23b7a5263a36c2c7ec509a067a0e427f1c19ceb94b6c0f1",19031],
+  ["index.html","5943f95a3dc764126e40f6966534d5dd34413c77af29e80f25fc443bd6b571b6",19031],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
   ["match-ui.css","61f39de7e70ed4ff847df673489ac1e9309d850d6188d0d663fffff80fb4bbf9",35658],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
@@ -61,7 +61,7 @@ const manifest = /* manifest:start */
   ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
   ["engine.js","9821bf19d1a395d65c6e4030eb7ddb83393ad61736e597db9112184a1ae3ac66",248140],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","7ae410a4b4751071e1b8e98f2a110efb4a04b29c31069c08af5e10393303ae6c",328984],
+  ["app.js","c45eb1f59f05d0a43996e5679b8d0a62aaf874deb30b8087e9eb08187daccb6a",328984],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],
@@ -1287,11 +1287,11 @@ const manifest = /* manifest:start */
   ["art/hero-44/001.webp","6267c65810d29efde8d806e16c8433860138f80ff464cf15cb3fa4dac1c2fdac",197974],
   ["art/hero-44/002.webp","0ee13ffbfaf0482891179b68b3ba50e76e53dc0685ee98ac39a578d5f0885d09",761374],
   ["art/hero-44/003.webp","f90a6d2a16128b54ff138b5380c6e02119b2695b8a6b92018afbb7f4d9542c28",2196],
-  ["art/hero-44/004.webp","95b285d682fae074790c3111aeffec94d7afb904e22d1a0a3beb843ae068aafc",2648],
-  ["art/hero-44/005.webp","a922cf57429f72f62daf12f82b3ee2487d50ae9df80d35c111e26accbf171f06",13768],
+  ["art/hero-44/004.webp","e8a43fff22f0c633a3650827abe7015a22b21f256aff927c0fbf71dc13edc0f8",10258],
+  ["art/hero-44/005.webp","ee0a28c6f01b8ddc368551960d53a7283adf039601425b1190ec9bd17d841a69",11276],
   ["art/hero-44/006.webp","c76f38094529210a1b01b2e84912fbf8db07128a07db06d2b0a8e452f61423b5",1808],
   ["art/hero-44/007.webp","190866e3b3c467160583cb26c4f28733e734173afbc4222a657b828f0f776f66",1912],
-  ["art/hero-44/008.webp","60f9e54c7d1118c96c69c8efa113d7a919cc3fd24c3d07005513531b917387a8",3308],
+  ["art/hero-44/008.webp","86b81635f71364b09cc04506767eb20d88c0f1c186dca07525af2de0493eacbd",10748],
   ["art/hero-44/009.webp","b457a87c8d7668ab89e8d76b1cd4cb1bb0dc335e89cb0f529513159d41247969",55026],
   ["art/hero-44/010.webp","539f1a4e762ce1865754ca67a7f6aaa11cac2b4b64325549c74ab465a31de366",38558],
   ["art/hero-44/011.webp","ea7a2226181f6ee286e02f90d57d00228374b2b74d72dd3747c274c91034f086",45096],
