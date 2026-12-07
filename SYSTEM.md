@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.103. This patch builds on 0.53.102.
+Current version is Playtest 0.53.104. This patch builds on 0.53.103.
+
+## Black Widow’s Sabotage reroll — Playtest 0.53.104
+
+With four or more upgrades in play, Black Widow can reroll the selected defence dice once. In January 2027 play this happens during her defence response, after which priority returns to the active player. Both Sabotage and Sabotage II use the same reroll eligibility check.
 
 ## Paladin die face alignment — Playtest 0.53.103
 
