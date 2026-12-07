@@ -1,12 +1,12 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.102';
+const version = '0.53.103';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","5943f95a3dc764126e40f6966534d5dd34413c77af29e80f25fc443bd6b571b6",19031],
+  ["index.html","0921417fcc0766ee492b5f18489541c4c81fa0fc94dce7d47d3057fc9708c07c",19031],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
   ["match-ui.css","61f39de7e70ed4ff847df673489ac1e9309d850d6188d0d663fffff80fb4bbf9",35658],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
@@ -61,7 +61,7 @@ const manifest = /* manifest:start */
   ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
   ["engine.js","9821bf19d1a395d65c6e4030eb7ddb83393ad61736e597db9112184a1ae3ac66",248140],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","c45eb1f59f05d0a43996e5679b8d0a62aaf874deb30b8087e9eb08187daccb6a",328984],
+  ["app.js","5ebcc0b4dd5e2101e22ba835ca2f027a18fdcdf59879652c9edae7e0e90e108b",328984],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],
@@ -1389,8 +1389,8 @@ const manifest = /* manifest:start */
   ["art/hero-6/017.webp","2311d7690321a4d0d77e1c039aa14c836c2dc274cc4eb3a1b5487a9afcd0290d",45738],
   ["art/hero-6/018.webp","3eeb16c0471bc8d71b18914f34624eb542ff946df7e33c8ffb0fb2354f769996",50774],
   ["art/hero-6/019.webp","28d05737194133be19370896f29f120f6a82287ae61d24d5d83a79633360599d",38520],
-  ["art/hero-6/020.webp","cbb60a0879157789ddad6e8f8cba212d7249af2b40abe507957c0cf44d734341",2080],
-  ["art/hero-6/021.webp","694072777c5ae4c35f37e6744f272d1abbd0a64e514b0a39cfc121c814224168",2318],
+  ["art/hero-6/020.webp","2859240dc517f524209ce9c19f073afe1d095c2f3029a9c31b461d8bb8328beb",7542],
+  ["art/hero-6/021.webp","1d3fe2e662525ee953858ed51a8b1aef4d5a69eda0be2e25e4ad9940c353ce06",8996],
   ["art/hero-6/022.webp","383410884583cb8fc9298fc206fa3d6d78e3a9b61f640bfc63c2905e5502ca82",2104],
   ["art/hero-6/023.webp","ecea6a2bfa5a54a91ca0e439e6afee3b3ef06eb3a36e0863104745d239ffef0e",1904],
   ["art/hero-6/024.webp","ac810eb009c8a0cf53c378b988d18bd524f8cf10b2c8663e8c5d1a11d6b42f55",1544],
