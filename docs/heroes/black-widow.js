@@ -22,6 +22,11 @@ const blackWidow=(()=>{
   const cards=[['Cunning!',2,'main'],['Undercover Mission!',2,'main'],['Elude!',1,'roll'],['Subversion!',1,'roll'],['Recoil!',0,'roll'],['Assemblé!',1,'instant'],['Smoke Screen!',0,'main']];
   const subversionId=30;
   const count=p=>Object.keys(p.upgrades??{}).length;
+  function canRerollSabotage(s,seat){
+    return !!(seat===1-s.active&&heroId(s,seat)===id&&s.stage==='defenceResponse'&&s.pending&&
+      s.defenceDice.length&&!s.pending.widowDefenceRerolled&&!s.cardRoll&&!s.retry&&count(s.players[seat])>=4&&
+      (!s.response||s.response.january==='defence'&&s.response.seat===seat));
+  }
   const upgradesPlayedThisTurn=(s,seat)=>{
     const p=s.players[seat];
     return p.widowUpgradeTurn===s.turn ? p.widowUpgradesPlayed??0 : 0;
@@ -79,7 +84,7 @@ const blackWidow=(()=>{
   function task(s,seat,kind,cards,extra={}){s.widowTask={seat,kind,cards,resume:s.stage,...extra};}
   return {
     leafletPositives: {agility: true},
-   id,board,upgrades,cards,promoId:33,count,sync,inflict,removeBomb,advance,advanceAll,upgradeChoices,install,refresh,incoming,half,canCovert,subversionId,upgradesPlayedThisTurn,
+   id,board,upgrades,cards,promoId:33,count,sync,inflict,removeBomb,advance,advanceAll,upgradeChoices,install,refresh,incoming,half,canCovert,canRerollSabotage,subversionId,upgradesPlayedThisTurn,
     initialize(s,seat){Object.assign(s.players[seat],{covertOps:3,agility:0});},
     complexity: 4,
     defenceDiceCount(p){return p.upgrades?.defence?4:3;},
@@ -128,7 +133,7 @@ const blackWidow=(()=>{
       if(!['spendCovertOps','widowOrder','widowSearch','widowSearchDone','widowHandUpgrade','widowPeek','widowKeep','spendAgility','resolveAgility','widowBombRoll','widowBombResolve','widowRevealDone','widowDefenceReroll'].includes(type))return undefined;
       const s=structuredClone(previous),seat=cardActor(previous),p=s.players[seat],t=s.widowTask;
       const invalid=()=>previous;
-      if(previous.response&&type!=='spendAgility')return previous;
+      if(previous.response&&type!=='spendAgility'&&type!=='widowDefenceReroll')return previous;
       if(type==='spendCovertOps'){
         if(!canCovert(previous,seat))return invalid();p.covertOps--;p.covertTurn=s.turn;task(s,seat,'covert',[]);
       } else if(type==='widowHandUpgrade'){
@@ -180,7 +185,7 @@ const blackWidow=(()=>{
       } else if(type==='widowRevealDone'){
         if(!s.widowReveal)return invalid();s.widowReveal=null;
       } else if(type==='widowDefenceReroll'){
-        if(s.stage!=='defenceResponse'||heroId(s,seat)!==id||count(p)<4||s.pending.widowDefenceRerolled||s.cardRoll)return invalid();
+        if(!canRerollSabotage(previous,seat))return invalid();
         const indices=action.indices;if(!Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length||!indices.every(i=>Number.isInteger(i)&&i>=0&&i<s.defenceDice.length))return invalid();
         for(const i of indices)s.defenceDice[i]=rerollDie(roll,s.defenceDice,i);s.pending.widowDefenceRerolled=true;
       }
