@@ -1,5 +1,5 @@
 const duelist=(()=>{
-  const id=21;
+  const id=21,quickFootworkId=32;
   const symbols=['Blade','Blade','Blade','Boot','Boot','Pierce'];
   const board={name:'Duelist',symbols,defence:'Retreat',abilities:[
     {name:'Blade Flurry',symbols:{Blade:3},damage:c=>c.Blade+1,stepMatch:4,text:'3–5 Blades · deal 4 / 5 / 6 damage. Four matching numbers let you take 1 Step.'},
@@ -46,7 +46,7 @@ const duelist=(()=>{
   return {
     turnStartUpkeep: 'every-turn',
     leafletPositives: {guardBreak: true},
-   id,board,upgrades,cards,promoId:33,positions,move,steps,offerSteps,bonus,
+   id,board,upgrades,cards,promoId:33,quickFootworkId,positions,move,steps,offerSteps,bonus,
     initialize(s,seat){s.players[seat].footwork=0;},
     complexity: 3,
     defenceDiceCount(){return 4;},
@@ -67,7 +67,7 @@ const duelist=(()=>{
       if(card===29)return (attack||canPlayEarlyAttackModifier(s,seat))&&p.footwork<2?one:[];
       if(card===30)return attack&&opponent.disarm?one:[];
       if(card===31)return seat!==s.active&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.parlayBlocked&&['defence','defenceResponse','damage'].includes(s.stage)?steps(p,2,0,-1):[];
-      if(card===32)return pos.filter(({i})=>dieOwner(d,i)===seat).flatMap(({i,value,label})=>[4,5].filter(v=>v!==value).map(v=>({i,v,label:`${label} → ${v}`})));
+      if(card===quickFootworkId)return pos.filter(({i})=>dieOwner(d,i)===seat).flatMap(({i,value,label})=>[4,5].filter(v=>v!==value).map(v=>({i,v,label:`${label} → ${v}`})));
       return one;
     },
     applyCard({id:card,s,seat,p,opponent,choice,grantStatus,updateDamage,startSideDamage}){
