@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.100. This patch builds on 0.53.99.
+Current version is Playtest 0.53.101. This patch builds on 0.53.100.
+
+## Blind, Guard Break and die face alignment — Playtest 0.53.101
+
+The Blind screen retains its title, effect and the afflicted hero’s die through the opponent’s response. The opponent can pass or modify the roll, and the same screen reflects any change before Blind resolves.
+
+The January 2027 dice-modifier filter allows Quick Footwork! during a subsidiary roll. Its normal Roll Phase and ownership checks still apply. Duelist can use it to set their own Guard Break die to 4 or 5.
+
+Centred Wolverine’s 2, 3, 4 and 6 faces and Santa’s 3 at their existing artwork paths.
 
 ## Psylocke’s Construct! reroll — Playtest 0.53.100
 
