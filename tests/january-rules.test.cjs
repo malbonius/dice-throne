@@ -325,6 +325,37 @@ test('defensive dice and final damage use separate response windows with active-
   assert.equal(state.players[1].hp, 50);
 });
 
+test('four upgrades grant one Sabotage II reroll for the defender’s selected dice', () => {
+  for (const rules of ['jan2027', 'classic']) {
+    let state = announce(begin([25, 0], rules, 1), 'Smack', [1, 1, 1, 2, 4]);
+    const defender = state.players[0];
+    defender.upgrades = {'Baton Strike':19, Infiltrate:20, defence:25};
+    state = step(step(state, 'accept'), 'resolveTarget');
+    state = step(state, 'defend', {}, [1, 4, 5, 6]);
+    const reroll = options => step(state, 'widowDefenceReroll', options, [6, 2]);
+    assert.deepEqual(plain(state.defenceDice), [1, 4, 5, 6]);
+    assert.equal(reroll({indices:[0, 3]}), state);
+    assert.equal(step(state, 'resolveDefence').stage, 'damage');
+
+    state.players[0].upgrades.Hacked = 22;
+    if (rules === 'jan2027') {
+      assert.equal(reroll({indices:[0, 3]}), state);
+      state = step(state, 'resolveDefence');
+      assert.equal(state.response.january, 'defence');
+      assert.equal(state.response.seat, 0);
+    }
+    assert.equal(reroll({indices:[0, 0]}), state);
+    state = reroll({indices:[0, 3]});
+    assert.deepEqual(plain(state.defenceDice), [6, 4, 5, 2]);
+    assert.equal(state.pending.widowDefenceRerolled, true);
+    assert.equal(reroll({indices:[1]}), state);
+    state = step(state, 'resolveDefence');
+    assert.equal(state.stage, 'damage');
+    assert.equal(state.pending.returnDamage, 2);
+    assert.equal(state.pending.prevention, 1);
+  }
+});
+
 test('The Mines and The Forge offer no actions during Discard in either rules profile', () => {
   for (const rules of ['jan2027', 'classic']) {
     let state = begin([forgemaster.id, 0], rules);

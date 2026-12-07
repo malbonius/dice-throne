@@ -2508,6 +2508,31 @@ function checkMatchInterface() {
   match.click('passResponse');
   assert.equal(savedMatch().players[0].timeBombTimers[0].ticks,1);
 
+  uiScenario = showUiScenario([0,25],'defence', {
+    pending:{name:'Smack',attack:true,damage:6,grossDamage:6,returnDamage:0}
+  });
+  uiScenario.players[1].upgrades = {'Baton Strike':19,Infiltrate:20,'Widow’s Gauntlets':21,Hacked:22};
+  redrawUiScenario();
+  vm.runInContext('Math.random = () => .37;',context);
+  match.click('defend');
+  assert.deepEqual(savedMatch().defenceDice,[3,3,3]);
+  assert.doesNotMatch(arenaMarkup(),/data-action="widowDefenceReroll"/);
+  match.click('resolveDefence');
+  assert.equal(savedMatch().response.january,'defence');
+  assert.equal(savedMatch().response.seat,1);
+  assert.match(arenaMarkup(),/data-action="widowDefenceReroll"[^>]*>Reroll with Sabotage/);
+  match.click('pick-reroll-die',0);
+  match.click('pick-reroll-die',2);
+  vm.runInContext('Math.random = () => .9;',context);
+  match.click('widowDefenceReroll');
+  assert.deepEqual(savedMatch().defenceDice,[6,3,6]);
+  assert.equal(savedMatch().pending.widowDefenceRerolled,true);
+  assert.equal(savedMatch().response,null);
+  match.click('resolveDefence');
+  assert.equal(savedMatch().stage,'damage');
+  assert.doesNotMatch(arenaMarkup(),/data-action="widowDefenceReroll"/);
+  vm.runInContext('Math.random = () => .37;',context);
+
   uiScenario = showUiScenario([27,0],'premonition', {premonitionTask:{seat:0,kind:'return',drawn:[8,9]}});
   uiScenario.players[0].hand = [8,9];
   redrawUiScenario();
