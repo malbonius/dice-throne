@@ -43,6 +43,7 @@ test('every retained image slot resolves to a verified offline WebP',()=>{
   assert.ok(expected.delete(retiredArtwork));
   assert.deepEqual(new Set(refs),new Set(expected.keys()));
   const correctedFaces = new Set([
+    'art/hero-6/020.webp','art/hero-6/021.webp',
     'art/hero-20/003.webp','art/hero-20/008.webp',
     'art/hero-21/003.webp',
     'art/hero-22/003.webp','art/hero-22/004.webp','art/hero-22/008.webp',
