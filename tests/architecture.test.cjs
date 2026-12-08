@@ -3138,6 +3138,103 @@ function checkMatchInterface() {
   assert.equal(savedMatch().pending.prevention,0);
   assert.deepEqual(savedMatch().players[1].discard,[30]);
 
+  const chooseSpirit = (kind,amount) => match.activate('change',{
+    target:{closest:selector=>selector==='select[data-spirit-amount]'
+      ?{dataset:{spiritAmount:kind},value:String(amount)}:null}
+  });
+  const spendCard = (heroes,id,stage='main1',seat=0,player={},extra={}) => {
+    const view=showUiScenario(heroes,stage,extra);
+    Object.assign(view.players[seat],{cp:10,hand:[id],...player});
+    redrawUiScenario();
+    match.click('open-hand',seat);
+    hand.click('select-card',id);
+    hand.click('playCard',id);
+  };
+  spendCard([7,0],27,'main1',0,{seedling:3,sapling:2,dryad:1});
+  assert.equal((arenaMarkup().match(/data-spirit-amount=/g)??[]).length,3);
+  chooseSpirit('seedling',2);
+  chooseSpirit('dryad',1);
+  assert.match(arenaMarkup(),/Gain 3 CP and choose who gains Wellspring/);
+  assert.match(arenaMarkup(),/data-spirit-amount="sapling"[^>]*>[^]*?<option value="1"[^>]*disabled/);
+  chooseSpirit('sapling',1);
+  assert.match(arenaMarkup(),/Gain 3 CP and choose who gains Wellspring/);
+  assert.equal(savedMatch().players[0].seedling,3);
+  assert.deepEqual(savedMatch().players[0].hand,[27]);
+  match.click('confirm-card-choice');
+  assert.equal(savedMatch().players[0].seedling,1);
+  assert.equal(savedMatch().players[0].dryad,0);
+  assert.equal(savedMatch().players[0].sapling,2);
+  assert.equal(savedMatch().players[0].cp,13);
+  assert.equal(savedMatch().stage,'harvestWells');
+
+  spendCard([2,0],29,'main1',0,{masteryCap:7,fireMastery:0});
+  assert.equal((arenaMarkup().match(/name="effect-amount-0-confirm-card-choice"/g)??[]).length,7);
+  assert.match(arenaMarkup(),/data-amount="6" data-choice="6"[^>]*>[^]*?Spend 6 extra CP · gain 7 Fire Mastery/);
+  match.click('confirm-card-choice',undefined,'data-amount="6"');
+  assert.equal(savedMatch().players[0].fireMastery,7);
+  assert.equal(savedMatch().players[0].cp,4);
+
+  for (const [hero,id,player,preview] of [
+    [11,29,{bloodPower:2},'Spend 2 Blood Power · gain 4 CP'],
+    [26,27,{},'Spend 3 CP · gain 3 Cosmic Flare'],
+    [28,28,{},'Spend 2 additional CP · gain 2 Illusions'],
+    [42,32,{},'Pay 2 additional CP · gain 2 Strengths instead'],
+    [18,26,{werewolf:true},'Spend 2 extra CP to inflict 2 Prey'],
+    [18,30,{},'Take 3 damage · gain 3 CP'],
+    [8,33,{},'Draw 3 and take 4 damage']
+  ]) {
+    spendCard([hero,0],id,'main1',0,player);
+    assert.match(arenaMarkup(),/data-effect-quantity/);
+    assert.ok(arenaMarkup().includes(preview),preview);
+    assert.deepEqual(savedMatch().players[0].hand,[id]);
+    match.click('cancel-card-choice');
+    element('hand-dialog').close();
+  }
+
+  const pendingSpend = {name:'Smack',attack:true,damage:7,grossDamage:7,returnDamage:0,incomingStatus:[],priorStatus:{}};
+  const damageResponse = {pending:pendingSpend,response:{seat:1,january:'damage',action:{type:'settle'}}};
+  for (const [heroes,id,player,preview] of [
+    [[0,9],27,{synth:1},'Spend 1 Synth · prevent 3 damage'],
+    [[0,26],31,{radiance:2},'Discard 2 Radiance · prevent 6 damage']
+  ]) {
+    spendCard(heroes,id,'damage',1,player,damageResponse);
+    assert.match(arenaMarkup(),/data-effect-quantity/);
+    assert.ok(arenaMarkup().includes(preview),preview);
+    match.click('confirm-card-choice',undefined,'data-choice="1"');
+    assert.equal(savedMatch().pending.prevention,id===27?3:6);
+  }
+  spendCard([16,0],30,'defenceResponse',0,{}, {pending:pendingSpend,defenceDice:[1,2,3]});
+  assert.match(arenaMarkup(),/Spend 3 CP · gain 3 Grim Pursuit/);
+  match.click('confirm-card-choice',undefined,'data-amount="3"');
+  assert.equal(savedMatch().players[0].grim,3);
+
+  uiScenario=showUiScenario([35,0],'damage',{pending:pendingSpend});
+  Object.assign(uiScenario.players[0],{darkPhoenix:true,flameBlast:3});
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/value="1" checked/);
+  assert.match(arenaMarkup(),/data-amount="3" data-choice="1" data-effect-commit hidden/);
+  match.click('spendFlameBlast',undefined,'data-amount="3"');
+  assert.equal(savedMatch().players[0].flameBlast,0);
+  assert.equal(savedMatch().pending.grossDamage,11);
+
+  uiScenario=showUiScenario([8,0],'pirateChoice',{pirateChoice:{seat:0,kind:'remove',resume:'main1'}});
+  uiScenario.players[0].pirateCoins=[5,0];
+  redrawUiScenario();
+  assert.equal((arenaMarkup().match(/name="effect-amount-0-resolvePirateChoice"/g)??[]).length,6);
+  assert.match(arenaMarkup(),/Remove 4 Doubloons · 1 remaining/);
+  match.click('resolvePirateChoice',undefined,'data-amount="4"');
+  assert.deepEqual(savedMatch().players[0].pirateCoins,[1,0]);
+
+  uiScenario=showUiScenario([34,0],'iceChoices',{iceTask:{seat:0,queue:[{kind:'transfer'}],resume:'main1'}});
+  uiScenario.players[0].freezer={shards:5,glide:true};
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/Transfer 4 Ice Shards to your board · board 4\/5 · Freezer 1\/5/);
+  match.click('iceTransfer',undefined,'data-amount="4"');
+  assert.equal(savedMatch().players[0].iceShard,4);
+  assert.equal(savedMatch().players[0].freezer.shards,1);
+  match.click('iceTransfer',undefined,'data-choice="1"');
+  assert.equal(savedMatch().players[0].glide,true);
+
   uiScenario = showUiScenario([0,22],'discard');
   redrawUiScenario();
   assert.match(match.innerHTML,/data-action="open-forge" class="hero-resource-summary" data-index="1" aria-label="The Forge · Gold Ore 0 · Diamond Ore 0 · Ultimanium Ore 0"/);
@@ -3531,6 +3628,39 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /Choose a Potion · 3 remaining/);
   assert.match(match.innerHTML, /data-action="select-potion"[^>]*data-status="toxification" disabled/);
 
+  for (const [card,seat] of [[27,0],[26,1]]) {
+    const view=showUiScenario(seat?[0,40]:[40,0],seat?'defenceResponse':'main1',seat?{
+      pending:pendingSpend,defenceDice:[1,2,3],response:{seat:1,january:'defence',action:{type:'resolveDefence'}}
+    }:{});
+    Object.assign(view.players[seat],{cp:6,hand:[card]});
+    vm.runInContext(`alchemist.attach(testMatch,${seat},{key:'punchify',slot:'Transmute',index:0});
+      alchemist.attach(testMatch,${seat},{key:'cleansitude',slot:'Potion Overlord',index:0});
+      alchemist.attach(testMatch,${seat},{key:'punchify',slot:'Potion Overlord',index:1});`,context);
+    redrawUiScenario();
+    match.click('open-hand',seat);
+    hand.click('select-card',card);
+    hand.click('playCard',card);
+    const choosePotion = (id,checked=true) => match.activate('change',{
+      target:{closest:selector=>selector==='input[data-discard-potion]'
+        ?{dataset:{discardPotion:String(id)},checked}:null}
+    });
+    choosePotion(1);
+    choosePotion(3);
+    assert.match(arenaMarkup(),seat?/Deal 4 isolated damage to Barbarian/:/Gain 4 CP/);
+    assert.match(arenaMarkup(),/data-discard-potion="2" disabled/);
+    choosePotion(2);
+    assert.match(arenaMarkup(),/data-potion-ids="1,3"/);
+    assert.equal(savedMatch().players[seat].potions.length,3);
+    const invalid=vm.runInContext("transitionOnMatchScreen(state,{type:'alchemistDone',potionIds:[1,1]},()=>3)===state",context);
+    assert.equal(invalid,true);
+    match.click('alchemistDone',undefined,'data-potion-ids="1,3"');
+    assert.deepEqual(savedMatch().players[seat].potions.map(token=>token.id),[2]);
+    if (seat) {
+      assert.equal(savedMatch().sideDamage.source,'Potion Explosion!');
+      assert.equal(savedMatch().sideDamage.amount,4);
+    } else assert.equal(savedMatch().players[seat].cp,10);
+  }
+
   for (const defending of [false,true]) {
     const flight = start(engine,defending?[1,10]:[10,1]);
     const seat = Number(defending);
@@ -3644,9 +3774,12 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /name="effect-amount-1-preventChi" value="1" checked/);
   assert.match(match.innerHTML, /data-action="preventChi"[^>]*data-amount="2" data-effect-commit hidden/);
   const commitButtons = [{dataset:{amount:'1'},hidden:false},{dataset:{amount:'2'},hidden:true}];
-  const radio = {value:'2',closest:()=>({querySelectorAll:()=>commitButtons})};
+  const announcement = {textContent:''};
+  commitButtons[1].textContent='Spend 2 Chi · prevent 2 damage';
+  const radio = {value:'2',closest:()=>({querySelectorAll:()=>commitButtons,querySelector:()=>announcement})};
   match.activate('change',{target:{closest:selector=>selector==='input[type="radio"]'?radio:null}});
   assert.deepEqual(commitButtons.map(commit=>commit.hidden),[true,false]);
+  assert.equal(announcement.textContent,'Spend 2 Chi · prevent 2 damage');
   assert.equal(savedMatch().players[1].chi,2);
   match.click('preventChi',undefined,'data-amount="2"');
   assert.equal(savedMatch().players[1].chi,0);
@@ -3782,9 +3915,7 @@ function checkMatchInterface() {
     ['Shadow Thief', 'sneakOffer', {sneak:1}, {}, 'spendSneak'],
     ['Duelist', 'guardOffer', {guardBreak:1}, {}, 'spendGuardBreak'],
     ['Treant', 'overgrowthWells', {wellspring:1}, {}, 'finishOvergrowth', 'data-choice="1"'],
-    ['Treant', 'spiritPayment', {seedling:1}, {spiritCost:1}, 'paySpirits', 'data-choice="1"'],
     ['Vampire Lord', 'vampireChoice', {mesmerize:1}, {}, 'chooseVampireBenefit', 'data-choice="1"'],
-    ['Artificer', 'artSpanner', {synth:1}, {}, 'chooseSpanner', 'data-choice="1"'],
     ['Storm', 'stormCharge', {}, {}, 'stormUseCharge']
   ]) {
     const matchState = start(engine, [engine.names.indexOf(hero), 0]);
@@ -3796,6 +3927,33 @@ function checkMatchInterface() {
     assertEffectControl(hero, action, attr);
     if (hero==='Duelist') assert.match(match.innerHTML, /class="effect-reminder">Guard Break available now<\/span>/);
   }
+
+  const overgrowth=showUiScenario([7,0],'spiritPayment',{
+    pending:{...pendingSpend,name:'Overgrowth',damage:2,abilityDamage:2,spiritCost:2,overgrowth:true}
+  });
+  Object.assign(overgrowth.players[0],{seedling:2,sapling:1,dryad:1});
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/data-effect-row="spirits"/);
+  chooseSpirit('seedling',1);
+  chooseSpirit('sapling',1);
+  assert.match(arenaMarkup(),/Add 8 damage/);
+  assert.equal(savedMatch().players[0].seedling,2);
+  const spendSpirits=arenaMarkup().match(/data-action="paySpirits"[^>]*data-choice="([1-9]\d*)"/)[1];
+  match.click('paySpirits',undefined,`data-choice="${spendSpirits}"`);
+  assert.equal(savedMatch().players[0].seedling,1);
+  assert.equal(savedMatch().players[0].sapling,0);
+  assert.equal(savedMatch().pending.abilityDamage,10);
+
+  const spanner=showUiScenario([9,0],'artSpanner',{
+    pending:{...pendingSpend,name:'Spanner Strike',effect:'spanner',effectCount:1}
+  });
+  spanner.players[0].synth=1;
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/name="effect-amount-0-chooseSpanner" value="0" checked/);
+  assert.match(arenaMarkup(),/Spend 1 Synth · roll 3 dice/);
+  match.click('chooseSpanner',undefined,'data-amount="1"');
+  assert.equal(savedMatch().players[0].synth,0);
+  assert.equal(savedMatch().pending.effectCount,3);
 
   const nyra = start(engine, [0, 15]);
   nyra.stage = 'nyraDamage';
