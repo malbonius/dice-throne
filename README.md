@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.106
+# Dice Throne Offline — Playtest 0.53.107
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.106
+## Latest update — 0.53.107
 
-- Effects with several legal prices use the same number picker as variable spends. Choose a price to reveal its named actions, then choose the action to spend the tokens or CP.
+- Four-token Tactical Advantage buttons put their icons above the label. Other icon-bearing match buttons give long labels a full line when space is tight.
 
-Apply this patch over 0.53.105.
+Apply this patch over 0.53.106.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.106 | Grouped effects with several legal prices in a shared number picker. |
 | 0.53.105 | Added live previews to quantity pickers, including Treant’s Spirit selection and Alchemist’s Potion removal. |
 | 0.53.104 | Fixed Black Widow’s Sabotage reroll with four or more upgrades in play. |
 | 0.53.103 | Centred Paladin’s 1 and 2 die faces and restored the full Sword on 1. |

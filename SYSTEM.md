@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.106. This patch builds on 0.53.105.
+Current version is Playtest 0.53.107. This patch builds on 0.53.106.
+
+## Token button wrapping — Playtest 0.53.107
+
+The four-token Tactical Advantage Protect and transfer buttons place their icons above the label. Other token buttons in the match action panel move their label below the icons when the two would exceed the available width.
 
 ## Fixed-cost effect pickers — Playtest 0.53.106
 
