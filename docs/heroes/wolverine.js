@@ -22,8 +22,8 @@ const wolverine=(()=>{
  function busy(s){return !!(s.psyReveal||s.rogueGain||s.stormTask&&s.stage==='stormChoices'||s.iceFreezeChoice||s.wolverineRageRoll||s.alphaRoll||s.rogueRoll||s.jeanBurnRoll||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.gambitRoll||s.scarletJinx||s.seraphRoll||s.artRoll||s.lokiBag||s.wolverineIntimidate||s.retry||s.cardRoll||s.growth||s.mainChoice||s.mainAction||s.strangeTask||s.premonitionTask||s.lokiTask||s.lokiIllusion||s.conjureTask||s.widowTask||s.widowReveal);}
  function attack(s,seat){const h=s.pending;return !!(seat===s.active&&h&&(h.attack??h.damage>0)&&!h.pure&&!h.evaded&&!h.parlayBlocked&&!s.sideDamage&&['wolverineAbility','wolverineResolved','wolverineSevere','stormAbility','rogueAbility','psyAbility','jeanAbility','jeanResolved','iceAbility','iceResolved','gambitAbility','cyclopsAbility','thorAbility','widowAbility','targeting','defence','defenceResponse','damage','locked'].includes(s.stage));}
  function rageChoices(s,seat){const p=s.players[seat],out=[];if(!s.cards||!p.rage||busy(s)||s.stage==='finished'||s.stage==='discard'||seat!==s.active&&attackLocked(s))return out;
-  if(p.rage>=3&&hasCardsToDraw(s,seat))out.push({kind:'draw',label:'Spend 3 Rage · draw 1 card'});
-  if(attack(s,seat))for(const card of p.hand)out.push({kind:'boost',card,label:`Spend Rage · discard ${seatCard(s,seat,card).name} · add ${heroId(s,seat)===id&&card===32?4:3} damage`});return out;
+  if(p.rage>=3&&hasCardsToDraw(s,seat))out.push({kind:'draw',cost:3,label:'Spend 3 Rage · draw 1 card'});
+  if(attack(s,seat))for(const card of p.hand)out.push({kind:'boost',cost:1,card,label:`Spend 1 Rage · discard ${seatCard(s,seat,card).name} · add ${heroId(s,seat)===id&&card===32?4:3} damage`});return out;
  }
  function gain(s,seat,n=1,exclude){if(!n||psylocke.block(s,s.players[seat],'rage',n))return;const p=s.players[seat];if((p.rage??0)+n>3&&rageChoices(s,seat).length){s.wolverineGain={seat,amount:n,...(exclude!==undefined?{exclude}:{})};return;}grantStatus(p,'rage',n);}
  function damage(s,n){const h=s.pending;if(h.grossDamage===undefined){h.damage+=n;h.wolverineModifiers=(h.wolverineModifiers??0)+n;}else{h.grossDamage+=n;updateDamage(h);}}
@@ -84,8 +84,9 @@ const wolverine=(()=>{
    const intimidate=previous.wolverineIntimidate;if(a.type==='wolverineIntimidate'&&(!intimidate||seat!==intimidate.target||a.status!=='damage'&&(a.status!=='discard'||!previous.players[seat].hand.includes(a.id))))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='spendRage'){
-    if(choice.kind==='draw'){p.rage-=3;drawCards(p,1,random,s.wolverineGain?.exclude);}
-    else {p.rage--;p.hand.splice(p.hand.indexOf(choice.card),1);p.discard.push(choice.card);damage(s,heroId(s,seat)===id&&choice.card===32?4:3);
+    p.rage-=choice.cost;
+    if(choice.kind==='draw')drawCards(p,1,random,s.wolverineGain?.exclude);
+    else {p.hand.splice(p.hand.indexOf(choice.card),1);p.discard.push(choice.card);damage(s,heroId(s,seat)===id&&choice.card===32?4:3);
      if(heroId(s,seat)===id&&[30,31,32].includes(choice.card))psylocke.withoutAbility(s,()=>gain(s,seat));
      if(heroId(s,seat)===id&&[27,28,29].includes(choice.card)){
       const source={seat,id:choice.card};

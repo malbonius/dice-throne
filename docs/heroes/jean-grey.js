@@ -29,9 +29,9 @@ const jeanGrey=(()=>{
  function window(s,seat){return !!(s.cards&&!['finished','discard','nyraDamage'].includes(s.stage)&&(!attackLocked(s)||seat===s.active));}
  function acuityChoices(s,seat){
   const p=s.players[seat],out=[];if(!p.acuity||!window(s,seat)||busy(s)&&!s.jeanBurnRoll&&!s.gambitRoll)return out;
-  const ctx=rollContext(s);if(ctx&&!attackLocked(s))ctx.dice.forEach((value,index)=>{if(dieOwner(ctx,index)===seat&&!iceman.contextLocked(s,ctx,index))out.push({kind:'reroll',index,label:`Spend 1 Acuity · reroll die ${index+1} (${value})`});});
-  if(p.acuity>=2)out.push({kind:'cp',label:'Spend 2 Acuity · gain 1 CP'});
-  if(p.acuity>=4)out.push({kind:'burn',label:`Spend 4 Acuity · inflict Phoenix Burn on ${heroNames(s)[1-seat]}`});return out;
+  const ctx=rollContext(s);if(ctx&&!attackLocked(s))ctx.dice.forEach((value,index)=>{if(dieOwner(ctx,index)===seat&&!iceman.contextLocked(s,ctx,index))out.push({kind:'reroll',cost:1,index,label:`Spend 1 Acuity · reroll die ${index+1} (${value})`});});
+  if(p.acuity>=2)out.push({kind:'cp',cost:2,label:'Spend 2 Acuity · gain 1 CP'});
+  if(p.acuity>=4)out.push({kind:'burn',cost:4,label:`Spend 4 Acuity · inflict Phoenix Burn on ${heroNames(s)[1-seat]}`});return out;
  }
  function flameChoices(s,seat){
   const p=s.players[seat],h=s.pending;if(!window(s,seat)||busy(s)||s.cardRoll||s.sideDamage||p.hero!==id||!(p.darkPhoenix||p.flameTurn===s.turn)||seat!==s.active||!h||!(h.attack??h.damage>0)||h.pure||h.evaded||h.parlayBlocked||!['jeanChoices','jeanAbility','jeanResolved','targeting','defence','defenceResponse','damage','locked'].includes(s.stage))return [];
@@ -116,8 +116,8 @@ const jeanGrey=(()=>{
    if(a.type==='jeanCollect'&&(h.kind!=='gain'||!h.overflow)||a.type==='jeanPassive'&&(h.kind!=='passive'||!['damage','burn'].includes(a.status)||a.status==='damage'&&previous.pending.pure)||a.type==='jeanEssence'&&(h.kind!=='essence'||!['acuity','flameBlast'].includes(a.status)))return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='spendAcuity'){
+    p.acuity-=option.cost;
     if(option.kind==='reroll'){
-     p.acuity--;
      const ctx=rollContext(s),before=ctx.dice.slice();
      const face=rerollDie(roll,ctx.dice,option.index,ctx.scalar);
      ctx.dice[option.index]=face;
@@ -125,8 +125,8 @@ const jeanGrey=(()=>{
      releaseChangedAnnouncement(s,ctx,before);
      logStatusSpend(s,seat,'acuity',1,`to reroll die ${option.index+1} to ${face}`);
     }
-    if(option.kind==='cp'){p.acuity-=2;gainCP(p,1);}
-    if(option.kind==='burn'){p.acuity-=4;grantStatus(s.players[1-seat],'phoenixBurn');}
+    if(option.kind==='cp')gainCP(p,1);
+    if(option.kind==='burn')grantStatus(s.players[1-seat],'phoenixBurn');
     if(option.kind==='cp')logStatusSpend(s,seat,'acuity',2,'to gain 1 CP');
     if(option.kind==='burn')logStatusSpend(s,seat,'acuity',4,`for Phoenix Burn on ${heroNames(s)[1-seat]}`);
    }

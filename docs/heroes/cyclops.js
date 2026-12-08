@@ -36,9 +36,9 @@ const cyclops=(()=>{
   const p=s.players[seat];if(!s.cards||!p.support||s.stage==='finished'||s.stage==='discard'||choosing(s)||seat!==s.active&&attackLocked(s)||s.sideDamage&&!(s.widowAgility||s.stage==='evasion'))return [];
   if(busy(s)&&!s.cardRoll&&!s.widowAgility&&!s.widowBombRoll&&!s.cosmicRayRoll&&!s.scarletJinx&&!s.lokiBag)return [];
   const ctx=rollContext(s),locked=!!attackLocked(s),result=[];
-  if(!busy(s)&&!s.sideDamage)for(let target=0;target<2;target++)result.push({kind:'cp',target,label:`Gain 1 CP · ${heroNames(s)[target]}`});
-  if(ctx&&!locked)ctx.dice.forEach((value,index)=>{if(!iceman.contextLocked(s,ctx,index))result.push({kind:'reroll',index,target:dieOwner(ctx,index),label:`Reroll ${heroNames(s)[dieOwner(ctx,index)]}’s die ${index+1} (${value})`});});
-  if(p.support>=3&&!busy(s)&&!s.sideDamage)for(let target=0;target<2;target++)result.push({kind:'draw',target,label:`Spend 3 Support · ${heroNames(s)[target]} draws 1`});
+  if(!busy(s)&&!s.sideDamage)for(let target=0;target<2;target++)result.push({kind:'cp',cost:1,target,label:`Gain 1 CP · ${heroNames(s)[target]}`});
+  if(ctx&&!locked)ctx.dice.forEach((value,index)=>{if(!iceman.contextLocked(s,ctx,index))result.push({kind:'reroll',cost:1,index,target:dieOwner(ctx,index),label:`Reroll ${heroNames(s)[dieOwner(ctx,index)]}’s die ${index+1} (${value})`});});
+  if(p.support>=3&&!busy(s)&&!s.sideDamage)for(let target=0;target<2;target++)result.push({kind:'draw',cost:3,target,label:`Spend 3 Support · ${heroNames(s)[target]} draws 1`});
   return result;
  }
  function battleChoices(s,seat){
@@ -146,7 +146,7 @@ const cyclops=(()=>{
    if(a.type==='cyclopsContinue'&&!bypass&&!attackLocked(previous)&&hasResponse(previous,1-t.seat))return {...previous,response:{seat:1-t.seat,action:a}};
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='spendSupport'){
-    p.support-=option.kind==='draw'?3:1;
+    p.support-=option.cost;
     if(option.kind==='cp')gainCP(s.players[option.target],1);
     if(option.kind==='draw'){
      const {target}=option, task=s.cyclopsTask;

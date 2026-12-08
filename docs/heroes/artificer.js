@@ -60,21 +60,22 @@ const artificer = (() => {
          ['finished','discard','artBuild','artSpanner'].includes(s.stage)||
          (!active&&attackLocked(s)))return [];
       const options=[];
-      if(p.synth>=4&&s.players[1-seat].nanite!==3)options.push({key:'nanite',label:'Inflict Nanite · 4 Synth'});
+      const add = (key,cost,label) => options.push({key,cost,label:`${label} · ${cost} Synth`});
+      if(p.synth>=4&&s.players[1-seat].nanite!==3)add('nanite',4,'Inflict Nanite');
       if(s.stage==='artFreeBots')return active?options:[];
       if(active&&isMain(s)&&!s.mainAction)for(const bot of buildChoices(p)){
         const built=p.bots?.[bot], price=built?3:2;
-        if(p.synth>=price)options.push({key:bot,label:`${built?'Upgrade':'Build'} ${bots[bot]} · ${price} Synth`});
+        if(p.synth>=price)add(bot,price,`${built?'Upgrade':'Build'} ${bots[bot]}`);
       }
       const attackWindow=['defence','defenceResponse','damage'].includes(s.stage);
       if(p.bots?.nanobot&&active&&s.stage==='upkeep'&&s.artUpkeep?.nanoTurn!==s.turn&&s.players.some(p=>p.nanite)&&p.synth>=cost(p,'nanobot'))
-        options.push({key:'nano',label:`Detonate Nanites · ${cost(p,'nanobot')} Synth`});
+        add('nano',cost(p,'nanobot'),'Detonate Nanites');
       if(p.bots?.shockbot&&(canPlayEarlyAttackModifier(s,seat)||active&&(attackWindow||s.stage==='locked')&&hit?.attack&&!hit.pure&&!hit.evaded&&!hit.parlayBlocked)&&
          p.shockTurn!==s.turn&&p.synth>=cost(p,'shockbot'))
-        options.push({key:'shock',label:`Shock Bot · +3 damage · ${cost(p,'shockbot')} Synth`});
+        add('shock',cost(p,'shockbot'),'Shock Bot · +3 damage');
       if(p.bots?.healbot&&!active&&s.stage==='damage'&&hit?.attack&&!hit.ultimate&&!hit.stun&&!hit.pure&&!hit.parlayBlocked&&modifiedAttackDamage(hit)>=6&&
          (hit.healBotUses??0)<2&&p.synth>=cost(p,'healbot'))
-        options.push({key:'heal',label:`Heal Bot · ${cost(p,'healbot')} Synth`});
+        add('heal',cost(p,'healbot'),'Heal Bot');
       return options;
     },
     effects: {
