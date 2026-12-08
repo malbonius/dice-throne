@@ -2455,6 +2455,10 @@ function checkMatchInterface() {
   assert.doesNotMatch(priceOptions('tactical',1),/Draw 1 card|Give Protect/);
   assert.match(priceOptions('tactical',3),/Draw 1 card[^]*Inflict Targeted/);
   assert.match(priceOptions('tactical',4),/Give Protect to Tactician[^]*Give Protect to Barbarian[^]*Transfer Burn/);
+  const costFourButtons=[...priceOptions('tactical',4).matchAll(/<button[^>]*data-action="spendTactical"[^>]*>/g)];
+  assert.ok(costFourButtons.length>=3);
+  assert.ok(costFourButtons.every(([tag])=>tag.includes('data-stack-token-label')));
+  assert.doesNotMatch(priceOptions('tactical',1)+priceOptions('tactical',3),/data-stack-token-label/);
   const beforeCost=JSON.stringify(savedMatch());
   chooseCost('tactical',3);
   assert.equal(JSON.stringify(savedMatch()),beforeCost);
