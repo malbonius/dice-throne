@@ -62,10 +62,14 @@ const alchemist=(()=>{
  }
  function taskChoices(s){const t=s.alchemistTask;if(!t)return [];const h=t.queue[0];if(h?.kind==='attach')return attachOptions(s,t.seat,h);if(h?.kind==='remove')return tokens(s,t.seat,h.only).map(token=>({tokenId:token.id,key:token.key,label:`Remove ${tokenLabel(token)}`}));if(h?.kind==='status')return s.players.flatMap((_,target)=>statusOptions(s,target).map(c=>({...c,target,label:`${heroNames(s)[target]} · ${c.label}`})));if(h?.kind==='target')return s.players.map((_,target)=>({target,label:`Deal 3 damage to ${heroNames(s)[target]}`}));return [];}
  function taskOptional(s){const h=s.alchemistTask?.queue[0];return h?.kind==='remove'&&!h.required;}
+ function removalReward(s){
+  const reward=s.alchemistTask?.queue[1]?.kind;
+  return taskOptional(s)&&['explosion','mutation'].includes(reward)?reward:undefined;
+ }
  function busy(s){return !!(s.alchemistTask||s.alchemistSpend||s.alchemistRoll);}
  return {
   turnStartUpkeep: 'every-turn',
-  id,board,upgrades,cards,promoId:34,types,limits,slots,sync,remove,tokenLabel,tokens,statusOptions,attachOptions,attach,begin,start,ability,prepare,beginSpend,spendChoices,labChoices,damage,pump,taskChoices,taskOptional,busy,
+  id,board,upgrades,cards,promoId:34,types,limits,slots,sync,remove,tokenLabel,tokens,statusOptions,attachOptions,attach,begin,start,ability,prepare,beginSpend,spendChoices,labChoices,damage,pump,taskChoices,taskOptional,removalReward,busy,
   initialize(s,seat){Object.assign(s.players[seat],{potions:[],potionNext:0,punchify:0,bolsterate:0,cleansitude:0,toxification:0});},
   complexity: 5,
   defenceDiceCount:()=>5,
@@ -99,9 +103,17 @@ const alchemist=(()=>{
   },
   handle(previous,a,roll,random,bypassResponse){
    const custom=['alchemistChoice','alchemistDone','alchemistLab','alchemistUpkeep','resolveAlchemistLab','spendPotion','alchemistDefenceReady'];if(!custom.includes(a.type))return undefined;
-   const seat=cardActor(previous),t=previous.alchemistTask;let c;
+   const seat=cardActor(previous),t=previous.alchemistTask;let c, removals=[];
    if(a.type==='alchemistChoice'){c=taskChoices(previous)[a.choice];if(!t||previous.stage!=='alchemistChoices'||seat!==t.seat||!c||previous.response||previous.sideDamage)return previous;}
    if(a.type==='alchemistDone'&&(!t||previous.stage!=='alchemistChoices'||seat!==t.seat||!taskOptional(previous)||previous.sideDamage))return previous;
+   if(a.type==='alchemistDone'&&a.potionIds!==undefined){
+    const ids=a.potionIds;
+    if(previous.response||!removalReward(previous)||!Array.isArray(ids)||ids.length>t.queue[0].left||
+       new Set(ids).size!==ids.length)return previous;
+    const choices=taskChoices(previous);
+    removals=ids.map(id=>choices.find(choice=>choice.tokenId===id));
+    if(removals.some(choice=>!choice))return previous;
+   }
    if(a.type==='alchemistLab'){c=labChoices(previous,seat)[a.choice];if(!c)return previous;}
    if(a.type==='spendPotion'){c=spendChoices(previous,seat)[a.choice];if(!c)return previous;}
    if(a.type==='alchemistUpkeep'&&(!legal(previous).alchemistUpkeep||previous.stage!=='upkeep'||heroId(previous,seat)!==id||seat!==previous.active||previous.players[seat].labTurn===previous.turn||previous.response))return previous;
@@ -116,7 +128,10 @@ const alchemist=(()=>{
     if(h.kind==='status'){removeMatchStatus(s,c.target,c.key,c.tokenId);q.queue.shift();}
     if(h.kind==='target'){q.queue.shift();startSideDamage(s,c.target,3,'Tonic!',false,{keepPending:true});}
    }
-   if(a.type==='alchemistDone')s.alchemistTask.queue.shift();
+   if(a.type==='alchemistDone'){
+    for(const choice of removals)s.alchemistTask.removed.push(remove(p,choice.key,choice.tokenId));
+    s.alchemistTask.queue.shift();
+   }
    if(a.type==='alchemistLab'){
     remove(p,c.key,c.tokenId);const d=rollContext(s);d.dice[c.index]=rerollDie(roll,d.dice,c.index,d.scalar);if(d.scalar)s.effectDie=d.dice[c.index];
     if(['offence','announce'].includes(s.stage))s.held[c.index]=false;
