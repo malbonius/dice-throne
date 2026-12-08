@@ -103,6 +103,14 @@ const heroSheetContent = document.getElementById('hero-sheet-content');
 let deckSeat;
 const button = (action,label,attrs='',seat) =>
   `<button type="button" data-action="${action}" ${attrs}>${tokenButtonLabel(action,label,attrs,seat)}</button>`;
+function cappedGainButton(action,seat,key,amount,cap=statusCap(state.players[seat],key)) {
+  const accepted=Math.min(amount,Math.max(0,cap-(state.players[seat][key]??0)));
+  const name=key==='shapeShift'?'Shape Shift':statusLabel(key);
+  const label=name+(['iceShard','feather','gift','cosmicRay'].includes(key)&&accepted!==1?'s':'');
+  const text=accepted===0?`Accept 0 ${label} · continue`:
+    `Collect ${accepted} ${label}${accepted<amount?' · discard excess':''}`;
+  return button(action,text,'class="primary"',seat);
+}
 const equippedUpgrades = seat => Object.values(state.players[seat].upgrades ?? {});
 function boardButton(seat, quick = false) {
   const count = equippedUpgrades(seat).length;
@@ -2652,7 +2660,7 @@ function arena(seat, responding, decisionSeat) {
   } else if(state.deadpoolTask&&state.stage==='deadpoolChoices'){
     const t=state.deadpoolTask,h=t.queue[0];phase='Deadpool';heading=names[t.seat];
     if(h.kind==='donuts'){heading=`Give Donut · ${h.left} remaining`;detail='Choose any player for each token. The whole batch is allocated before tokens are gained; excess is lost at each player’s limit of 2.';content=playerTargets('deadpoolDonutTarget',(name,target)=>`${name} · ${(state.players[target].donut??0)+h.allocation[target]}/2`);}
-    if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail='Spend existing eligible tokens before collecting the whole batch if desired. Excess is lost.';content=button('deadpoolCollect','Collect the whole batch','class="primary"');}
+    if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail='You may spend an eligible token first. Excess is lost.';content=cappedGainButton('deadpoolCollect',t.seat,h.key,h.amount);}
     if(h.kind==='speechCP'||h.kind==='speechTaco'){heading=h.kind==='speechCP'?'Finger Guns · spoken bonus':'Taco Truck · spoken bonus';detail=h.kind==='speechCP'?'Say “Pew, Pew” while pointing finger guns to gain 1 CP, or skip the bonus.':'The straight can use a 1 or 6. Shout “Taco Tuesday!” to add 1 damage, or skip the bonus.';content=button('deadpoolSpeech','Claim the spoken bonus','data-status="yes"')+button('deadpoolSpeech','Skip the spoken bonus','data-status="no"');}
     if(h.kind==='fourth'){
       heading='Fourth Wall! · choose a Positive status';
@@ -2688,7 +2696,7 @@ function arena(seat, responding, decisionSeat) {
       (hiding?'':button('santaGiftGuess','Random hand','data-status="random"'));
   } else if(state.santaTask&&state.stage==='santaChoices'){
     const t=state.santaTask,h=t.queue[0];phase='Santa';heading=names[responding];
-    if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail='Spend existing tokens first if desired, then collect this whole batch. Excess tokens are lost at the stack limit.';content=button('collectSantaTokens','Collect the whole batch','class="primary"');}
+    if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail='You may spend an eligible token first. Excess is lost.';content=cappedGainButton('collectSantaTokens',h.target??t.seat,h.key,h.amount);}
     if(h.kind==='mistletoe'){heading=`Mistletoe · choose ${h.left} recipient${h.left===1?'':'s'}`;detail='The same player may be chosen twice. Both choices finish before gaining Cheer.';content=playerTargets('santaMistletoe');}
     if(h.kind==='apology'){heading='Extremely Naughty!';detail='The opponent must choose whether to apologise for being naughty. Declining causes 2 separate undefendable damage.';content=button('santaApology','Apologise','data-status="yes"')+button('santaApology','Decline · receive 2 damage','data-status="no"');}
   } else if(state.santaNogRoll&&!state.response&&!state.retry){
@@ -2714,9 +2722,9 @@ function arena(seat, responding, decisionSeat) {
   } else if(state.krampusActivation){
     const a=state.krampusActivation;phase='Activate Reject';heading=krampus.names[a.reject];detail=`${a.free?'This activation keeps the Reject in play.':'The Reject is discarded after its effect.'} Each Reject can activate only once per global turn. Eligible Krampus cards can be played before finishing.`;content=`<img src="${art.krampusRejects[a.reject]}" alt="${krampus.names[a.reject]}" style="max-width:240px;width:100%">`+button('finishReject','Resolve Reject effect','class="primary"');
   } else if(state.krampusTask&&state.stage==='krampusChoices'){
-    const h=state.krampusTask.queue[0];phase='Krampus';heading=names[state.krampusTask.seat];
+    const t=state.krampusTask,h=t.queue[0];phase='Krampus';heading=names[t.seat];
     if(h.kind==='draw'){heading=`Draw ${h.amount} Reject${h.amount===1?'':'s'}`;detail='Activate eligible existing Rejects first if desired, then draw the whole batch. If over the limit, discard down to three without activating the excess.';content=button('collectRejects','Draw the whole batch','class="primary"');}
-    if(h.kind==='gift'){heading=`Gain ${h.amount} Gifts`;detail='Spend existing Gifts first if desired, then collect the whole batch. Excess Gifts are lost.';content=button('collectGifts','Collect Gifts','class="primary"');}
+    if(h.kind==='gift'){heading=`Gain ${h.amount} Gifts`;detail='You may spend an eligible Gift first. Excess is lost.';content=cappedGainButton('collectGifts',t.seat,'gift',h.amount);}
     if(h.kind==='free'){heading='Optional free Reject activation';detail='Activate one eligible Reject without discarding it. The once-per-turn limit still applies.';content=krampus.options(state,responding,true).map((c,i)=>
       rejectOption(c.reject,button('krampusFree',c.label,`data-choice="${i}"`))).join('')+button('krampusFreeSkip','Keep the Rejects without activating','class="primary"');}
     if(h.kind==='rejection'){heading='Rejection · choose the benefit';content=button('krampusRejection','Draw 1 Reject','data-status="draw"')+button('krampusRejection','Activate a Reject without discarding','data-status="free"');}
@@ -2761,7 +2769,7 @@ function arena(seat, responding, decisionSeat) {
   } else if(state.wolverineIntimidate){
     const t=state.wolverineIntimidate;phase='Intimidate!';heading=`${names[t.target]} chooses`;detail='Discard one card, or receive 4 isolated damage. This discard does not trigger Recovery or Frenzy.';content=state.players[t.target].hand.map(id=>previewableOption(state,t.target,id,button('wolverineIntimidate',`Discard ${seatCard(state,t.target,id).name}`,`data-status="discard" data-index="${id}"`))).join('')+button('wolverineIntimidate','Receive 4 isolated damage','data-status="damage"');
   } else if(!state.response&&state.wolverineGain){
-    const t=state.wolverineGain;phase='Gain Rage';heading=`${names[t.seat]} gains ${t.amount} Rage`;detail='Spend existing Rage first if desired, then collect the whole batch. Tokens beyond the stack limit are lost.';content=button('collectRage','Collect incoming Rage','class="primary"');
+    const t=state.wolverineGain;phase='Gain Rage';heading=`${names[t.seat]} · ${t.amount} incoming Rage`;detail='You may spend Rage first if an effect is available. Excess is lost.';content=cappedGainButton('collectRage',t.seat,'rage',t.amount);
   } else if(!state.response&&state.stormTask&&state.stage==='stormChoices'){
     const t=state.stormTask,h=t.queue[0];phase='Lightning';heading=`${names[t.seat]} places Lightning`;detail=`${h.left} remaining. A second Lightning on an ability removes both and immediately deals 2 isolated damage.`;content=storm.places(state).map(key=>button('stormPlace',`${abilityName(key)}${state.players[t.seat].lightningCharges?.[key]?' · overload for 2 damage':' · Charge'}`,`data-status="${key}"`)).join('')+(allowed.stormPlaceDone?button('stormPlaceDone','Finish placing Lightning','class="primary"'):'');
   } else if(!state.response&&state.rogueGain){
@@ -2781,7 +2789,7 @@ function arena(seat, responding, decisionSeat) {
     content=revealedCardRows(1-t.seat,t.cards)+button('psyRevealDone','Finish examining','class="primary"');
   } else if(!state.response&&state.jeanTask&&state.stage==='jeanChoices'&&!state.cardRoll&&!state.retry){
     const t=state.jeanTask,h=t.queue[0],player=state.players[t.seat];phase='Jean Grey';heading=names[t.seat];
-    if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail=`You hold ${player[h.key]??0}/${statusCap(player,h.key)}. Spend existing tokens first if desired, then collect the whole batch; excess is lost.`;content=button('jeanCollect','Collect the whole batch','class="primary"');}
+    if(h.kind==='gain'){heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail=`You hold ${player[h.key]??0}/${statusCap(player,h.key)}. You may spend an eligible token first. Excess is lost.`;content=cappedGainButton('jeanCollect',t.seat,h.key,h.amount);}
     if(h.kind==='passive'){
       heading='Dark Phoenix · matching numbers';
       detail=player.paralyze&&!p.ultimate?'The form passive still applies while Paralyze blocks status effects from the Offensive Ability.':
@@ -2792,8 +2800,8 @@ function arena(seat, responding, decisionSeat) {
   } else if(!state.response&&state.iceTask&&state.stage==='iceChoices'&&!state.cardRoll&&!state.retry){
     const t=state.iceTask,h=t.queue[0],player=state.players[t.seat];phase='Iceman';heading=names[t.seat];
     if(h.kind==='gain'){
-      heading=`Gain ${h.amount} Ice Shard${h.amount===1?'':'s'}`;detail=`You currently hold ${player.iceShard??0}/5 on your board. Spend existing shards now if desired, then collect the whole batch. Incoming shards cannot be collected in parts.`;
-      content=button('iceCollect','Collect the whole batch','class="primary"');
+      heading=`Gain ${h.amount} Ice Shard${h.amount===1?'':'s'}`;detail=`You hold ${player.iceShard??0}/5 on your board. You may spend eligible shards first. Excess is lost.`;
+      content=cappedGainButton('iceCollect',t.seat,'iceShard',h.amount);
     } else if(h.kind==='store'){
       heading='Store Ice Shards in The Freezer';detail=`The Freezer holds 5 shards; ${h.left} more waiting. You may convert five stored shards into stored Glide, then continue storing the remaining shards.`;
       content=button('iceStoreDone','Keep the stored five · discard the excess','class="primary"');
@@ -2838,7 +2846,7 @@ function arena(seat, responding, decisionSeat) {
       heading=`Examine ${names[h.target]}’s hand`;detail='Call Your Bluff! accelerates once if the hand contains a Roll Phase Action card.';
       content=revealedCardRows(h.target,h.cards)+button('gambitHandDone','Finish examining','class="primary"');
     } else if(h.kind==='dissolution'){
-      heading=`Gain ${h.amount} Dissolution`;detail='You may spend existing Dissolution in your Main Phase before collecting the incoming tokens. Excess above two is lost.';content=button('gambitCollect','Collect Dissolution','class="primary"');
+      heading=`Gain ${h.amount} Dissolution`;detail='You may spend existing Dissolution in your Main Phase before collecting the incoming tokens. Excess above two is lost.';content=cappedGainButton('gambitCollect',t.seat,'dissolution',h.amount);
     } else if(h.kind==='loseCharge'){
       heading='High Stakes bust · remove one charge';detail='Choose an Ace from which to remove one Molecular Acceleration token.';
       content=gambit.suits.filter(k=>state.players[t.seat].aces[k].charge).map(suit=>button('gambitLoseCharge',`Remove one from ${statusLabel(suit)}`,`data-status="${suit}"`)).join('');
@@ -2849,8 +2857,8 @@ function arena(seat, responding, decisionSeat) {
       heading='Before “then”';detail=`${h.label}. You may play eligible Leadership cards first; later bonuses use the cards played by the time they resolve.`;
       content=button('cyclopsContinue','Continue after “then”','class="primary"');
     } else if(h.kind==='gain'){
-      heading=`Collect ${h.amount} ${statusLabel(h.key)}`;detail=`You currently hold ${state.players[t.seat][h.key]??0}; stack limit ${statusCap(state.players[t.seat],h.key)}. Spend existing tokens now if desired, then collect the entire incoming batch. Excess tokens are lost.`;
-      content=button('cyclopsCollect','Collect the whole batch','class="primary"');
+      heading=`Gain ${h.amount} ${statusLabel(h.key)}`;detail=`You hold ${state.players[t.seat][h.key]??0}/${statusCap(state.players[t.seat],h.key)}. You may spend an eligible token first. Excess is lost.`;
+      content=cappedGainButton('cyclopsCollect',t.seat,h.key,h.amount);
     } else if(h.kind==='choice'){
       heading='Hand to Hand · matching numbers';content=button('cyclopsTokenChoice','Gain Battle Plan','data-status="battlePlan"')+button('cyclopsTokenChoice','Gain Support','data-status="support"');
     } else if(h.kind==='hand'){
@@ -2871,7 +2879,7 @@ function arena(seat, responding, decisionSeat) {
     const t=state.thorOverflow;phase='Electrokinesis';heading=`${names[t.seat]} is at the stack limit`;
     detail=`${t.amount} more Electrokinesis waiting. Spend 4 to draw once this turn, then receive the pending tokens, or keep the current 4 and discard the excess.`;
     addEffect('thorOverflowDraw','Spend 4 Electrokinesis · draw a card, then gain the pending tokens');
-    content=button('thorOverflowKeep','Keep 4 Electrokinesis','class="primary"');
+    content=button('thorOverflowKeep','Accept 0 Electrokinesis · continue','class="primary"',t.seat);
   } else if(!state.response&&state.thorTask&&state.stage==='thorSequence'&&!state.cardRoll){
     const t=state.thorTask,step=t.queue[0];phase='Mjölnir';heading=`${names[t.seat]} chooses the next movement`;
     detail=`Up to ${step.left} further throw/retrieve movements. Each throw deals its own isolated damage before the next choice.`;
@@ -2955,9 +2963,10 @@ function arena(seat, responding, decisionSeat) {
       return index===undefined ? 'Confirm damage bonus' : `Add ${dieValue(dice[index],state.players[seat])} damage`;
     });
   } else if(!state.response&&state.cosmicRayOverflow&&!state.cosmicRayRoll){
+    const t=state.cosmicRayOverflow;
     phase='Cosmic Ray';heading='Make room for Cosmic Ray';
     detail='You are about to gain Cosmic Ray at the stack limit. You may spend an eligible existing token first. Only one Cosmic Ray may be spent per turn.';
-    content=button('collectCosmicRay','Collect Cosmic Ray up to the stack limit','class="primary"');
+    content=cappedGainButton('collectCosmicRay',t.seat,'cosmicRay',t.amount);
   } else if(allowed.resolveCosmicFlare){
     phase='Upkeep · Cosmic Flare';heading=`${actingName} activates Cosmic Flare`;
     detail=`Deal ${state.players[state.active].cosmicFlare} damage to ${names[1-state.active]}, then remove one Cosmic Flare. Damage applies at the end of Upkeep.`;
@@ -2997,33 +3006,39 @@ function arena(seat, responding, decisionSeat) {
       :testBlankRoll('widowBombRoll',1,state.active)+pendingTimeBombs(state).map(b=>button('widowBombRoll',
         tokenChoiceLabel(state,{key:'timeBomb',bombId:b.id,label:`Roll for bomb · 0:0${b.ticks}`},state.active),`data-index="${b.id}"`)).join('');
   } else if(allowed.collectShapeShift){
+    const t=state.shapeOverflow;
     phase='Status effect';heading='Collect Shape Shift';
-    detail='You may spend an existing Shape Shift to make room for incoming tokens.';
-    content=button('collectShapeShift','Collect Shape Shift','class="primary"');
+    detail=`${t.amount} incoming. You may spend an eligible Shape Shift first. Excess is lost.`;
+    content=cappedGainButton('collectShapeShift',t.seat,'shapeShift',t.amount,2);
   } else if(allowed.collectFeathers){
+    const t=state.ravenFeathers;
     phase='Status effect';heading='Collect Feathers';
-    detail=`Gain up to ${state.ravenFeathers.amount} Feathers. You may spend existing Feathers first.`;
-    content=button('collectFeathers','Collect Feathers','class="primary"');
+    detail=`${t.amount} incoming. You may spend eligible Feathers first. Excess is lost.`;
+    content=cappedGainButton('collectFeathers',t.seat,'feather',t.amount);
   } else if(state.grimOverflow){
+    const t=state.grimOverflow;
     phase='Grim Pursuit';heading='Make room for Grim Pursuit';
-    detail=`Gain ${state.grimOverflow.amount} Grim Pursuit. Spend existing tokens first if you want to make room.`;
-    content=button('collectGrim','Collect Grim Pursuit','class="primary"');
+    detail=`${t.amount} incoming. You may spend an eligible token first. Excess is lost.`;
+    content=cappedGainButton('collectGrim',t.seat,'grim',t.amount);
   } else if(state.tacticalOverflow){
+    const t=state.tacticalOverflow;
     phase='Tactical Advantage'; heading=`${actingName} is about to gain Tactical Advantage`;
-    detail=`Gain ${state.tacticalOverflow.amount} together. Spend your current tokens first if you want to make room.`;
-    content=button('collectTactical','Collect Tactical Advantage','class="primary"');
+    detail=`${t.amount} incoming. You may spend eligible tokens first. Excess is lost.`;
+    content=cappedGainButton('collectTactical',t.seat,'tactical',t.amount);
   } else if(state.tacticalRemoval){
     phase='Status effect response'; heading=`${actingName} may spend Tactical Advantage`;
     detail='Buh, Bye! removes one token if you have any left.';
     content=button('resolveTacticalRemoval','Resolve Buh, Bye!','class="primary"');
   } else if(state.honorOverflow){
+    const t=state.honorOverflow;
     phase='Honor'; heading=`${actingName} is about to gain Honor`;
-    detail='Spend Honor on this attack before collecting the new token.';
-    content=button('collectHonor','Collect Honor','class="primary"');
+    detail=`${t.amount} incoming. You may spend eligible Honor first. Excess is lost.`;
+    content=cappedGainButton('collectHonor',t.seat,'honor',t.amount);
   } else if(state.bloodOverflow){
+    const t=state.bloodOverflow;
     phase='Blood Power'; heading=`${actingName} is about to gain Blood Power`;
-    detail=`Gain ${state.bloodOverflow.amount}. You can spend Blood Power before collecting it.`;
-    content=button('collectBloodPower','Collect Blood Power','class="primary"');
+    detail=`${t.amount} incoming. You may spend eligible Blood Power first. Excess is lost.`;
+    content=cappedGainButton('collectBloodPower',t.seat,'bloodPower',t.amount);
   } else if(state.growth) {
     const g=state.growth;
     phase='Grow Spirits'; heading=g.source;
@@ -5297,7 +5312,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.107'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.108'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
