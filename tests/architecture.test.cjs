@@ -2435,6 +2435,117 @@ function checkMatchInterface() {
     return view;
   };
   const redrawUiScenario = () => vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+
+  const incomingSmack = () => ({name:'Smack',attack:true,damage:6,grossDamage:6,returnDamage:0});
+  const vengeful = showUiScenario([0,39],'defenceResponse',{
+    pending:incomingSmack(),
+    defenceDice:[6,1,1]
+  });
+  Object.assign(vengeful.players[1],{rage:3,deck:[1]});
+  redrawUiScenario();
+  match.click('resolveDefence');
+  if(savedMatch().response)match.click('passResponse');
+  assert.deepEqual(savedMatch().wolverineGain,{seat:1,amount:1});
+  context = mount();
+  assert.match(arenaMarkup(),/Accept 0 Rage · continue/);
+  assert.doesNotMatch(arenaMarkup(),/data-action="spendRage"/);
+  match.click('collectRage');
+  assert.equal(savedMatch().wolverineGain,undefined,'Vengeful collection clears at full Rage');
+  assert.equal(savedMatch().players[1].rage,3);
+  assert.equal(savedMatch().pending.returnDamage,2);
+  match.click('settle');
+  if(savedMatch().response)match.click('passResponse');
+  assert.equal(savedMatch().players[0].hp,48);
+  assert.equal(savedMatch().players[1].hp,44);
+
+  const partialRage = showUiScenario([39,0],'damage',{
+    pending:incomingSmack(),wolverineGain:{seat:0,amount:2}
+  });
+  partialRage.players[0].rage=2;
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/Collect 1 Rage · discard excess/);
+  match.click('collectRage');
+  assert.equal(savedMatch().players[0].rage,3);
+
+  const availableRage = showUiScenario([39,0],'damage',{
+    pending:incomingSmack(),wolverineGain:{seat:0,amount:2}
+  });
+  Object.assign(availableRage.players[0],{rage:3,deck:[1]});
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/Accept 0 Rage · continue/);
+  match.click('spendRage');
+  assert.match(arenaMarkup(),/Collect 2 Rage/);
+  match.click('collectRage');
+  assert.equal(savedMatch().players[0].rage,2);
+  assert.deepEqual(savedMatch().players[0].hand,[1]);
+
+  // Exercise the real controls on restored overflow screens, including defender awards.
+  const standaloneOverflow = [
+    {hero:20,seat:1,task:'shapeOverflow',action:'collectShapeShift',key:'shapeShift',held:2},
+    {hero:19,seat:1,task:'ravenFeathers',action:'collectFeathers',key:'feather',held:6,other:{featherCap:6}},
+    {hero:16,seat:0,task:'grimOverflow',action:'collectGrim',key:'grim',held:3},
+    {hero:14,seat:1,task:'tacticalOverflow',action:'collectTactical',key:'tactical',held:6,other:{tacticalCap:6}},
+    {hero:13,seat:0,task:'honorOverflow',action:'collectHonor',key:'honor',held:2},
+    {hero:11,seat:1,task:'bloodOverflow',action:'collectBloodPower',key:'bloodPower',held:5},
+    {hero:26,seat:0,task:'cosmicRayOverflow',action:'collectCosmicRay',key:'cosmicRay',held:2,
+     other:{cosmicRays:[{gainedTurn:0,ready:true},{gainedTurn:0,ready:true}]}},
+    {hero:31,seat:0,task:'thorOverflow',action:'thorOverflowKeep',key:'electrokinesis',held:4,stage:'thorOverflow',gain:{resume:'main1'}},
+    {hero:37,seat:0,task:'rogueGain',action:'rogueCollect',key:'ionicEnergy',held:3,other:{ionicEnergy2:1},gain:{ones:1,twos:1}}
+  ];
+  for(const {hero,seat,task,action,key,held,other,stage='damage',gain} of standaloneOverflow){
+    const view=showUiScenario(seat?[0,hero]:[hero,0],stage,{
+      pending:incomingSmack(),[task]:{seat,amount:1,...gain}
+    });
+    Object.assign(view.players[seat],{[key]:held,...other});
+    redrawUiScenario();
+    assert.match(arenaMarkup(),new RegExp(`data-action="${action}"[^]*?Accept 0 [^<]+ · continue`));
+    match.click(action);
+    assert.ok(!savedMatch()[task],`${action} clears the overflow`);
+    assert.equal(savedMatch().players[seat][key],held);
+  }
+
+  const queuedOverflow = [
+    {hero:44,task:'deadpoolTask',stage:'deadpoolChoices',action:'deadpoolCollect',key:'onomatopoeia',held:2,queue:{window:true}},
+    {hero:43,task:'santaTask',stage:'santaChoices',action:'collectSantaTokens',key:'cheer',held:3,queue:{window:true,target:1}},
+    {hero:41,task:'krampusTask',stage:'krampusChoices',action:'collectGifts',key:'gift',held:3,queue:{kind:'gift',window:true}},
+    {hero:35,task:'jeanTask',stage:'jeanChoices',action:'jeanCollect',key:'acuity',held:4},
+    {hero:34,task:'iceTask',stage:'iceChoices',action:'iceCollect',key:'iceShard',held:5},
+    {hero:33,task:'gambitTask',stage:'gambitSequence',action:'gambitCollect',key:'dissolution',held:2,queue:{kind:'dissolution'}},
+    {hero:32,task:'cyclopsTask',stage:'cyclopsSequence',action:'cyclopsCollect',key:'support',held:3}
+  ];
+  for(const {hero,task,stage,action,key,held,queue} of queuedOverflow){
+    const view=showUiScenario([hero,0],stage,{
+      [task]:{seat:0,resume:'main1',queue:[{kind:'gain',key,amount:1,overflow:true,...queue}]}
+    });
+    const holder=queue?.target??0;
+    view.players[holder][key]=held;
+    redrawUiScenario();
+    assert.match(arenaMarkup(),new RegExp(`data-action="${action}"[^]*?Accept 0 [^<]+ · continue`));
+    match.click(action);
+    assert.ok(!savedMatch()[task],`${action} clears the overflow`);
+    assert.equal(savedMatch().stage,'main1');
+    assert.equal(savedMatch().players[holder][key],held);
+  }
+
+  const freezerOverflow=showUiScenario([34,0],'iceChoices',{
+    iceTask:{seat:0,queue:[{kind:'store',left:2,overflow:true}],resume:'main1'}
+  });
+  freezerOverflow.players[0].freezer.shards=5;
+  redrawUiScenario();
+  match.click('iceStoreDone');
+  assert.equal(savedMatch().players[0].freezer.shards,5);
+  assert.equal(savedMatch().stage,'main1');
+
+  const fullStrengths=showUiScenario([0,42],'defenceResponse',{
+    pending:incomingSmack(),defenceDice:[6,6,6,6]
+  });
+  Object.assign(fullStrengths.players[1],{strengthOcean:3,strengthMountain:2,strengthSky:2});
+  redrawUiScenario();
+  match.click('resolveDefence');
+  if(savedMatch().response)match.click('passResponse');
+  assert.equal(savedMatch().mysticTask,undefined);
+  assert.equal(savedMatch().stage,'damage');
+
   const costPickerMarkup = id => arenaMarkup().split(`data-effect-cost-picker="effect-amount-0-${id}"`)[1]?.split('<output')[0];
   const legalCosts = id => [...(costPickerMarkup(id)??'').matchAll(/<input[^>]*value="(\d+)"/g)].map(([,value])=>Number(value));
   const priceOptions = (id,price) => costPickerMarkup(id)?.split(`data-amount="${price}" data-effect-commit`)[1]?.split(/<div class="effect-choices" data-amount=/)[0];
