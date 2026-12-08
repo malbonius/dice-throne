@@ -2435,6 +2435,65 @@ function checkMatchInterface() {
     return view;
   };
   const redrawUiScenario = () => vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+  const costPickerMarkup = id => arenaMarkup().split(`data-effect-cost-picker="effect-amount-0-${id}"`)[1]?.split('<output')[0];
+  const legalCosts = id => [...(costPickerMarkup(id)??'').matchAll(/<input[^>]*value="(\d+)"/g)].map(([,value])=>Number(value));
+  const priceOptions = (id,price) => costPickerMarkup(id)?.split(`data-amount="${price}" data-effect-commit`)[1]?.split(/<div class="effect-choices" data-amount=/)[0];
+  const chooseCost = (id,value) => {
+    const options=legalCosts(id).map((amount,index)=>({dataset:{amount:String(amount)},textContent:'',hidden:index!==0}));
+    const picker={dataset:{effectCostPicker:`effect-amount-0-${id}`},querySelectorAll:()=>options};
+    const radio={value:String(value),closest:selector=>selector==='[data-effect-quantity]'?picker:null};
+    match.activate('change',{target:{closest:selector=>selector==='input[type="radio"]'?radio:null}});
+    assert.deepEqual(options.filter(option=>!option.hidden).map(option=>option.dataset.amount),[String(value)]);
+  };
+
+  let costScenario=showUiScenario([14,0],'main1');
+  Object.assign(costScenario.players[0],{tactical:4,cp:2});
+  costScenario.players[1].burn=1;
+  redrawUiScenario();
+  assert.deepEqual(legalCosts('tactical'),[1,3,4]);
+  assert.match(priceOptions('tactical',1),/Gain 1 CP/);
+  assert.doesNotMatch(priceOptions('tactical',1),/Draw 1 card|Give Protect/);
+  assert.match(priceOptions('tactical',3),/Draw 1 card[^]*Inflict Targeted/);
+  assert.match(priceOptions('tactical',4),/Give Protect to Tactician[^]*Give Protect to Barbarian[^]*Transfer Burn/);
+  const beforeCost=JSON.stringify(savedMatch());
+  chooseCost('tactical',3);
+  assert.equal(JSON.stringify(savedMatch()),beforeCost);
+  redrawUiScenario();
+  assert.match(costPickerMarkup('tactical'),/value="3" checked/);
+  assert.match(priceOptions('tactical',1),/^ hidden>/);
+  assert.doesNotMatch(priceOptions('tactical',3),/^ hidden>/);
+  match.click('spendTactical',undefined,'data-choice="2"');
+  assert.equal(savedMatch().players[0].tactical,1);
+  assert.equal(savedMatch().players[1].targeted,true);
+  assert.deepEqual(legalCosts('tactical'),[]);
+  assert.match(arenaMarkup(),/data-effect-row="tactical"/);
+
+  costScenario=showUiScenario([14,25],'upkeep',{widowBombRoll:{id:5,dice:[4]}});
+  Object.assign(costScenario.players[0],{tactical:4,cp:2,timeBomb:1,timeBombTimers:[{id:5,ticks:2}]});
+  redrawUiScenario();
+  assert.deepEqual(legalCosts('tactical'),[]);
+  assert.match(arenaMarkup(),/Spend 1 Tactical Advantage · reroll a die/);
+  assert.doesNotMatch(arenaMarkup(),/data-action="spendTactical"/);
+
+  for (const [hero,stage,extra,player,id,costs,previews] of [
+    [11,'main1',{}, {bloodPower:4},'blood-power',[2,3],['Remove Blood Power','Draw 2 cards']],
+    [32,'main1',{}, {support:3},'support',[1,3],['Gain 1 CP','draws 1']],
+    [32,'main1',{}, {battlePlan:3},'battle-plan',[1,3],['Examine Barbarian’s hand','Inflict Focus Fire']],
+    [35,'offence',{dice:[1,2,3,4,5]}, {acuity:4},'acuity',[1,2,4],['reroll a die','gain 1 CP','inflict Phoenix Burn']],
+    [43,'offence',{dice:[1,2,3,4,5]}, {cheer:3},'cheer',[1,3],['reroll a die','set a die to 6']],
+    [19,'ravenNevermoreRoll',{nevermoreRoll:{owner:0,target:0,dice:[4]}}, {feather:2},'feathers-0',[1,2],['Reroll the Nevermore die','Decrease the Nevermore die']],
+    [9,'main1',{}, {synth:4,bots:{healbot:1}},'synth',[2,3,4],['Build Shock Bot','Upgrade Heal Bot','Inflict Nanite']],
+    [17,'main1',{}, {corpses:10},'corpses',[2,3,6,10],['Summon Skeletal Warrior','Summon Skeletal Mage','Summon Bone Golem','Gain Resurrect']],
+    [22,'main1',{}, {forgeOre:[19,20]},'ore',[1,2],['Scrap Gold Ore','Craft Gold Helmet']],
+    [5,'offence',{dice:[1,2,3,4,5]}, {cp:4},'tithe',[1,3],['reroll a die','draw 1 card for 3 CP']],
+    [39,'damage',{pending:{name:'Smack',attack:true,damage:7,grossDamage:7,returnDamage:0}}, {rage:3,hand:[1]},'rage',[1,3],['discard','draw 1 card']]
+  ]) {
+    costScenario=showUiScenario([hero,0],stage,extra);
+    Object.assign(costScenario.players[0],player);
+    redrawUiScenario();
+    assert.deepEqual(legalCosts(id),costs,id);
+    for (const [i,cost] of costs.entries()) assert.ok(priceOptions(id,cost)?.includes(previews[i]),id+' '+cost);
+  }
   let uiScenario = showUiScenario([0,1],'offence', {dice:[1,1,1,2,4],attempts:1});
   uiScenario.players[0].blind=true;
   Object.assign(uiScenario.players[1], {hand:[13],cp:2});
