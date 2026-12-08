@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.104
+# Dice Throne Offline — Playtest 0.53.105
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.104
+## Latest update — 0.53.105
 
-- Fixed Black Widow’s Sabotage reroll when she has four or more upgrades in play.
+- Added live outcome previews to variable spends, costs and transfers. Quantity buttons wrap as needed. Treant can select Spirits by type, and Alchemist can preview the result of removing specific Potions for Mutation! or Potion Explosion!.
 
-Apply this patch over 0.53.103.
+Apply this patch over 0.53.104.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.104 | Fixed Black Widow’s Sabotage reroll with four or more upgrades in play. |
 | 0.53.103 | Centred Paladin’s 1 and 2 die faces and restored the full Sword on 1. |
 | 0.53.102 | Moved Santa’s 2 left and reduced the size of the axes on 2 and 3 and the star on 6. |
 | 0.53.101 | Centred Wolverine’s 2, 3, 4 and 6 and Santa’s 3. Kept Blind visible during responses and enabled Quick Footwork! on Guard Break rolls. |

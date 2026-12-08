@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.104. This patch builds on 0.53.103.
+Current version is Playtest 0.53.105. This patch builds on 0.53.104.
+
+## Variable spends and live previews — Playtest 0.53.105
+
+Single quantities use the shared effect picker, which wraps number buttons and updates the confirmation text. The picker maps each amount to the existing legal choice or action. Honor, Chi, Fire Mastery, Corpses, Premonition, Strength of the Ocean and Flame Blast use the same presentation. Card costs, Pickpocket, Spanner Strike, Shiver Me Timbers and Freezer transfers also preview the selected result.
+
+Treant selects Seedlings, Saplings and Dryads separately for Harvest!, Splinter and Overgrowth, using the same allocation controls as Bone Armor!. Mutation! and Potion Explosion! select specific attached Potions before confirming the removal. The engine validates all selected Potion IDs against the pending removal before applying either card’s effect. Fixed-price action menus and individual Potion spends retain their named controls.
 
 ## Black Widow’s Sabotage reroll — Playtest 0.53.104
 
