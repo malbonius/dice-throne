@@ -1254,7 +1254,7 @@ button.card-preview:hover:not(:disabled) {
 
 .effect-amount-picks :focus-visible + span { outline: 2px solid var(--ink); }
 .effect-amount button { width: 100%; min-height: 44px; text-align: start; }
-.effect-amount button[hidden] { display: none; }
+.effect-amount [data-effect-commit][hidden] { display: none; }
 
 .potion-removal-choice {
   display: flex;

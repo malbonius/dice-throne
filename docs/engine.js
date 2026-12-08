@@ -1811,26 +1811,22 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous),p=s.players[seat],hit=s.pending;
       s.response=null;
       const key=selected.key;
+      p.synth-=selected.cost;
       if(key==='nanite'){
-        p.synth-=4;
         if(seat===s.active&&hit?.incomingStatus&&['defence','defenceResponse'].includes(s.stage))
           grantAttackStatus(s,s.players[1-seat],'nanite');
         else grantStatus(s.players[1-seat],'nanite');
       } else if(key==='nano'){
-        p.synth-=artificer.cost(p,'nanobot');
         artificer.upkeep(s).nanoTurn=s.turn;
         artificer.detonate(s).forEach((amount,target)=>queueUpkeepDamage(s,target,'Nanobot',amount));
       } else if(key==='shock'){
-        p.synth-=artificer.cost(p,'shockbot');
         p.shockTurn=s.turn;
         addAttackDamage(hit,3);
       } else if(key==='heal'){
-        p.synth-=artificer.cost(p,'healbot');
         hit.healBotUses=(hit.healBotUses??0)+1;
         startArtRoll(s,seat,'heal',1,roll);
       } else {
         const built=p.bots?.[key]??0;
-        p.synth-=built?3:2;
         (p.bots??={})[key]=built+1;
       }
       s.log.unshift(`${heroNames(s)[seat]} uses ${selected.label}.`);

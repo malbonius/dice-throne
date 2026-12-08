@@ -3929,15 +3929,37 @@ function amountEffect({action,title,token,amounts,label,seat,outcome,choice,hide
     `data-amount="${amount}"${choice?` data-choice="${choice(amount)}"`:''}${attrs}`);
   if (amounts.length===1) return commit(amounts[0]);
   const name = `effect-amount-${seat}-${action}`;
-  return `<fieldset class="effect-amount" data-effect-quantity>
-    ${hideLegend?`<legend class="effect-amount-legend-hidden">${title}</legend>`:
-      `<legend>${tokenChoiceLabel(state,{key:token,label:title},seat)}</legend>`}
-    <div class="effect-amount-picks">${amounts.map((amount,index)=>`<label>
-      <input type="radio" name="${name}" value="${amount}" ${index===0?'checked':''}><span>${amount}${outcome&&amounts.length<=5?` <small>${outcome(amount)}</small>`:''}</span>
+  const legend = hideLegend?`<legend class="effect-amount-legend-hidden">${title}</legend>`:
+    `<legend>${tokenChoiceLabel(state,{key:token,label:title},seat)}</legend>`;
+  return effectAmountPicker({name,amounts,legend,outcome},
+    (amount,selected)=>commit(amount,` data-effect-commit ${selected?'':'hidden'}`));
+}
+
+function effectAmountPicker({name,amounts,legend,outcome,selected=amounts[0],costPicker=false},renderAmount) {
+  return `<fieldset class="effect-amount" data-effect-quantity${costPicker?` data-effect-cost-picker="${name}"`:''}>
+    ${legend}
+    <div class="effect-amount-picks">${amounts.map(amount=>`<label>
+      <input type="radio" name="${name}" value="${amount}" ${selected===amount?'checked':''}><span>${amount}${outcome&&amounts.length<=5?` <small>${outcome(amount)}</small>`:''}</span>
       </label>`).join('')}</div>
-    ${amounts.map((amount,index)=>commit(amount,` data-effect-commit ${index===0?'':'hidden'}`)).join('')}
+    ${amounts.map(amount=>renderAmount(amount,selected===amount)).join('')}
     <output class="effect-amount-legend-hidden" data-quantity-announcement aria-live="polite"></output>
   </fieldset>`;
+}
+
+function fixedCostControls(name,title,entries,hideLegend=true) {
+  const controls = new Map();
+  for (const [amount,control] of entries) {
+    if (!control) continue;
+    if (!controls.has(amount)) controls.set(amount,[]);
+    controls.get(amount).push(control);
+  }
+  const amounts = [...controls.keys()].sort((a,b)=>a-b);
+  if (amounts.length<2) return amounts.length ? controls.get(amounts[0]).join('') : '';
+  const prior = stageQuantities().costs?.[name];
+  const selected = amounts.includes(prior) ? prior : amounts[0];
+  const legend = `<legend${hideLegend?' class="effect-amount-legend-hidden"':''}>${title}</legend>`;
+  return effectAmountPicker({name,amounts,legend,selected,costPicker:true},(amount,visible)=>
+    `<div class="effect-choices" data-amount="${amount}" data-effect-commit ${visible?'':'hidden'}>${controls.get(amount).join('')}</div>`);
 }
 
 function indexedAmountEffect({choices,value,label=c=>c.label,...options}) {
@@ -4033,6 +4055,8 @@ function matchEffects(state, responding, renderButton) {
     const choices = controls.filter(Boolean);
     if (choices.length) rows.push(effectChoiceRow(id,title,choices,category,token,keepHeading));
   };
+  const fixedCosts = (id,title,token,entries,category='other') => group(id,title,
+    [fixedCostControls(`effect-amount-${responding}-${id}`,title,entries)],category,token,true);
   function pickDice(type, title, choices, {mode = 'reroll', context = rollContext(state), byIndex = false} = {}) {
     if (!context) return '';
     const options = choices.flatMap((choice, choiceIndex) => Number.isInteger(choice.index) ? [{
@@ -4067,10 +4091,10 @@ function matchEffects(state, responding, renderButton) {
     for(const {kind,ctx:context} of cheer.length ? santa.contexts(state) : []){
       const available = cheer.filter(choice=>choice.kind===kind);
       const target = kind==='board'?'a board die':'a die';
-      cheerActions.push(pickDice('spendCheer',`Spend Cheer · reroll ${target}`,available.filter(choice=>!choice.value),{context}));
-      cheerActions.push(pickDice('spendCheer',`Spend 3 Cheer · set ${target} to 6`,available.filter(choice=>choice.value),{context,mode:'target'}));
+      cheerActions.push([1,pickDice('spendCheer',`Spend Cheer · reroll ${target}`,available.filter(choice=>choice.cost===1),{context})]);
+      cheerActions.push([3,pickDice('spendCheer',`Spend 3 Cheer · set ${target} to 6`,available.filter(choice=>choice.cost===3),{context,mode:'target'})]);
     }
-    group('cheer','Cheer · change or reroll dice',cheerActions,'dice','cheer',true);
+    fixedCosts('cheer','Cheer · change or reroll dice','cheer',cheerActions,'dice');
     if(santa.canNog(state,responding))direct('spendEggNog','Spend 3 Egg Nog · roll for a benefit');
     quantity(amountOptions('ocean','spendOcean','Ocean · gain CP or heal','strengthOcean',mysticBrawler.oceanChoices(state,responding),
       n=>n===1?'Spend 1 Ocean · gain 1 CP':'Spend 2 Ocean · gain 1 CP and heal 2','other',n=>n===1?'+1 CP':'+1 CP · heal 2'),true);
@@ -4085,10 +4109,10 @@ function matchEffects(state, responding, renderButton) {
       for(const choice of lab)choice.confirm=`Remove ${alchemist.tokenLabel(potions.get(choice.tokenId))} and reroll`;
     }
     diceAction('alchemistLab','The Lab · remove a Potion and reroll',lab);
-    group('rage','Rage · draw or add damage',wolverine.rageChoices(state,responding).map((choice,i)=>{
+    fixedCosts('rage','Rage · draw or add damage','rage',wolverine.rageChoices(state,responding).map((choice,i)=>{
       const control=renderButton('spendRage',choice.label,`data-choice="${i}"`);
-      return Number.isInteger(choice.card)?previewableOption(state,responding,choice.card,control):control;
-    }), 'other','rage');
+      return [choice.cost,control && (Number.isInteger(choice.card)?previewableOption(state,responding,choice.card,control):control)];
+    }));
   }
   const busy = state.deadpoolRps || state.deadpoolTask&&state.stage==='deadpoolChoices' || state.santaGift ||
     state.santaTask&&state.stage==='santaChoices' || state.mysticTask&&state.stage==='mysticChoices' || state.krampusActivation ||
@@ -4116,8 +4140,8 @@ function matchEffects(state, responding, renderButton) {
   ], manifest.length?'dice':'damage','manifestDie');
   diceAction('spendInfiltration','Spend Infiltration · reroll a defence die',psylocke.infiltrationChoices(state,responding));
   const acuity = jeanGrey.acuityChoices(state,responding);
-  group('acuity','Acuity', [pickDice('spendAcuity','Spend 1 Acuity · reroll a die',acuity),
-    ...indexed('spendAcuity',acuity).filter((_,i)=>acuity[i].kind!=='reroll')], 'other','acuity');
+  fixedCosts('acuity','Acuity','acuity', [[1,pickDice('spendAcuity','Spend 1 Acuity · reroll a die',acuity)],
+    ...indexed('spendAcuity',acuity).flatMap((control,i)=>acuity[i].kind==='reroll'?[]:[[acuity[i].cost,control]])]);
   const flame=jeanGrey.flameChoices(state,responding);
   if(flame.length&&allowed({type:'spendFlameBlast'}))group('flame-blast','Flame Blast · add attack damage',[
     indexedAmountEffect({action:'spendFlameBlast',title:'Flame Blast',token:'flameBlast',seat:responding,
@@ -4139,11 +4163,17 @@ function matchEffects(state, responding, renderButton) {
   const support=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.supportChoices(state,responding);
   const battlePlan=state.iceFreezeChoice||gambit.forced(state)?[]:cyclops.battleChoices(state,responding);
   const supportButtons = indexed('spendSupport',support);
-  group('support','Support', [pickDice('spendSupport','Spend Support · reroll a die',support),
-    heroChoiceGroups(support,(choice,i)=>choice.kind==='reroll'?'':supportButtons[i])], 'other','support',true);
-  group('battle-plan','Battle Plan',battlePlan.map(({cost,label},i)=>
-    renderButton('spendBattlePlan',`Spend ${cost} ${cost===1?'token':'tokens'} · ${label}`,`data-choice="${i}"`)), 'other','battlePlan',true);
-  if(cyclops.canRecourse(state,responding))direct('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack','','damage');
+  const supportCost = kind=>support.find(choice=>choice.kind===kind)?.cost;
+  fixedCosts('support','Support','support', [
+    [supportCost('reroll'),pickDice('spendSupport','Spend Support · reroll a die',support)],
+    ...['cp','draw'].map(kind=>[supportCost(kind),heroChoiceGroups(support,(choice,i)=>choice.kind===kind?supportButtons[i]:'')])
+  ]);
+  const recourse=cyclops.canRecourse(state,responding);
+  fixedCosts('battle-plan','Battle Plan','battlePlan',[
+    ...battlePlan.map(({cost,label},i)=>[cost,
+      renderButton('spendBattlePlan',`Spend ${cost} ${cost===1?'token':'tokens'} · ${label}`,`data-choice="${i}"`)]),
+    [2,recourse&&renderButton('cyclopsRecourse','Remove 2 Battle Plan · activate Recourse II against this undefendable attack')]
+  ],recourse?'damage':'other');
   if(thor.canDraw(state,responding)&&!state.thorOverflow)direct('thorDraw','Spend 4 Electrokinesis · draw a card');
   if(thor.canMove(state,responding))group('mjolnir',`Mjölnir · discard a card to ${thor.holder(state,responding)===responding?'throw':'retrieve'}`,
     player.hand.map((id,i)=>{
@@ -4181,13 +4211,16 @@ function matchEffects(state, responding, renderButton) {
   if(player.agility&&blackWidow.incoming(state,responding))direct('spendAgility','Spend Agility · roll to prevent half damage','','damage');
   if(player.vibraniumSuit&&blackPanther.incoming(state,responding))direct('spendVibraniumSuit','Spend Vibranium Suit · prevent 3 damage','','damage');
   const forge = forgemaster.choices(state,responding).map((choice,i)=>({...choice,choice:i}));
-  const forgeActions=forge.filter(choice=>choice.index===undefined).map(({label,card,choice,kind,ids,slot,tier})=>{
+  const forgeActions=[], oreActions=[];
+  for(const {label,card,choice,kind,ids,slot,tier} of forge.filter(choice=>choice.index===undefined)){
     const craftLabel = kind==='craft' ? tokenChoiceLabel(state,{
-      label,tokens:[oreCardKey(state,responding,ids[0]),forgeArmorKey(slot,tier)]
+      label:`${label} · spend ${ids.length} Ore`,tokens:[oreCardKey(state,responding,ids[0]),forgeArmorKey(slot,tier)]
     },responding) : label;
     const select=renderButton('forgemasterAction',craftLabel,`data-choice="${choice}"`);
-    return select && (card===undefined?select:previewableOption(state,responding,card,select));
-  });
+    const control=select && (card===undefined?select:previewableOption(state,responding,card,select));
+    if(['draw','deposit'].includes(kind))forgeActions.push(control);
+    else oreActions.push([ids?.length??1,control]);
+  }
   for(const kind of ['reroll','six']){
     const choices = forge.filter(choice=>choice.kind===kind);
     for(const card of new Set(choices.map(choice=>choice.card))){
@@ -4196,9 +4229,10 @@ function matchEffects(state, responding, renderButton) {
       const confirm = `Scrap ${ore} and ${kind==='reroll'?'reroll':'set the die to 6'}`;
       const select = pickDice('forgemasterAction',title,choices.filter(choice=>choice.card===card).map(choice=>({...choice,confirm})),
         {mode:kind==='reroll'?'reroll':'target'});
-      if(select)forgeActions.push(previewableOption(state,responding,card,select));
+      if(select)oreActions.push([1,previewableOption(state,responding,card,select)]);
     }
   }
+  forgeActions.push(fixedCostControls(`effect-amount-${responding}-ore`,'Ore to spend',oreActions,false));
   group('forge','The Mines and The Forge',forgeActions,'other',undefined,true);
   const shapeSeats=responding!==state.active&&state.stage==='announce'&&!state.response&&inlineEffectSeat(state)===null
     ?[responding,state.active]:[responding];
@@ -4208,8 +4242,9 @@ function matchEffects(state, responding, renderButton) {
   }
   const featherSeats=state.nevermoreRoll&&!state.response&&inlineEffectSeat(state)===null?[state.nevermoreRoll.owner,state.nevermoreRoll.target]:[responding];
   for(const owner of featherSeats){
-    group(`feathers-${owner}`,`${names[owner]} · Feathers`,raveness.featherChoices(state,owner).map(option=>
-      renderButton('spendFeather',`${option.cost} Feather · ${option.label}`,`data-target="${owner}" data-status="${option.kind}"`)), 'dice','feather',true);
+    fixedCosts(`feathers-${owner}`,`${names[owner]} · Feathers`,'feather',raveness.featherChoices(state,owner).map(option=>[
+      option.cost,renderButton('spendFeather',`${option.cost} Feather · ${option.label}`,`data-target="${owner}" data-status="${option.kind}"`)
+    ]),'dice');
   }
 
   const tactical = tacticalChoices(state,responding);
@@ -4218,24 +4253,30 @@ function matchEffects(state, responding, renderButton) {
     return renderButton('spendTactical',choice.kind==='transfer'
       ? tokenChoiceLabel(state,{...choice,label},choice.from) : label,`data-choice="${index}"`);
   });
-  const tacticalActions = tacticalButtons.filter((_,index)=>!['transfer','reroll','protect'].includes(tactical[index].kind));
-  tacticalActions.push(playerPair(tacticalButtons.filter((_,i)=>tactical[i].kind==='protect')));
+  const tacticalActions = tactical.flatMap(({cost,kind},i)=>['transfer','reroll','protect'].includes(kind)?[]:[[cost,tacticalButtons[i]]]);
   const transfers = tacticalButtons.map((control,index)=>tactical[index].kind==='transfer'?control:'');
-  tacticalActions.push(effectTargets('Spend 4 · transfer a status',tactical,transfers,choice=>choice.from));
-  tacticalActions.push(pickDice('spendTactical','Spend 1 Tactical Advantage · reroll a die',tactical));
-  if(!state.grimOverflow&&state.stage!=='nyraDamage')group('tactical','Tactical Advantage',tacticalActions,
-    state.tacticalOverflow||state.tacticalRemoval?'decision':'other','tactical');
+  tacticalActions.push([1,pickDice('spendTactical','Spend 1 Tactical Advantage · reroll a die',tactical)],
+    [4,playerPair(tacticalButtons.filter((_,i)=>tactical[i].kind==='protect'))],
+    [4,effectTargets('Spend 4 · transfer a status',tactical,transfers,choice=>choice.from)]);
+  if(!state.grimOverflow&&state.stage!=='nyraDamage')fixedCosts('tactical','Tactical Advantage','tactical',tacticalActions,
+    state.tacticalOverflow||state.tacticalRemoval?'decision':'other');
   if(state.grimOverflow||state.stage!=='nyraDamage'&&!state.tacticalOverflow&&!state.tacticalRemoval)group('grim','Grim Pursuit',grimChoices(state,responding).map(kind=>
     renderButton('spendGrim',kind==='attempt'?'Grim Pursuit · extra Roll Attempt':'Grim Pursuit · roll for attack damage',`data-status="${kind}"`)),
     state.grimOverflow?'decision':'other','grim',true);
   if(state.grimOverflow||state.stage==='nyraDamage'||state.tacticalOverflow||state.tacticalRemoval) return rows;
 
   const tokens=tokenChoices(state,responding);
-  for(const {kind,label} of necroActions(state,responding))direct('necroAction',label,`data-status="${kind}"`,
-    ['spear','spur','spikes'].includes(kind)?'damage':'other',`undead-${kind}`);
+  const corpseActions=[];
+  for(const {kind,label,cost} of necroActions(state,responding)){
+    if(cost!==undefined)corpseActions.push([cost,renderButton('necroAction',label,`data-status="${kind}"`)]);
+    else direct('necroAction',label,`data-status="${kind}"`,
+      ['spear','spur','spikes'].includes(kind)?'damage':'other',`undead-${kind}`);
+  }
+  fixedCosts('corpses','Corpses','corpseDial',corpseActions,state.stage==='necroChoice'?'decision':'other');
   if(canHealNyra(state,responding))direct('healNyra','Nyra’s Bond · heal Nyra by 2');
   diceAction('nyraReroll','Nyra takes 1 damage · reroll a die',dieChoices(nyraRerolls(state,responding)),{byIndex:true});
-  for(const {key,label} of artificerActions(state,responding))direct('artificerAction',label,`data-status="${key}"`,'other',`artificer-${key}`);
+  fixedCosts('synth','Synth','synth',artificerActions(state,responding).map(({key,label,cost})=>
+    [cost,renderButton('artificerAction',label,`data-status="${key}"`)]));
   if(canBackStrike(state,responding))direct('backStrike','Spend Back Strike','','damage');
   quantity(amountOptions('honor','spendHonor','Honor · add damage','honor',effectAmounts(honorChoices(state,responding)),
     n=>`Spend ${n} Honor · +${n===1?1:3} damage`,'damage',n=>`+${n===1?1:3} damage`),true);
@@ -4244,9 +4285,9 @@ function matchEffects(state, responding, renderButton) {
   const bloodPower = bloodPowerChoices(state,responding);
   const bloodActions = bloodPower.map(({cost,label},index)=>renderButton('bloodPower',`${cost} Blood Power · ${label}`,`data-choice="${index}"`));
   const removal = bloodActions.map((control,i)=>bloodPower[i].cost===2?control:'');
-  const bloodChoices = bloodActions.filter((_,i)=>bloodPower[i].cost!==2);
-  bloodChoices.push(effectTargets('Spend 2 · remove a status',bloodPower,removal));
-  group('blood-power','Blood Power',bloodChoices,'other','bloodPower');
+  const bloodChoices = bloodPower.flatMap(({cost},i)=>cost===2?[]:[[cost,bloodActions[i]]]);
+  bloodChoices.push([2,effectTargets('Spend 2 · remove a status',bloodPower,removal)]);
+  fixedCosts('blood-power','Blood Power','bloodPower',bloodChoices);
   if(tokens.flight)direct('flight',tokens.flight==='attack'?'Flight · make the attack undefendable':'Flight · avoid incoming damage','','damage');
   diceAction('seedling','Spend Seedling · reroll a die',dieChoices(tokens.seedling),{byIndex:true});
   group('sapling','Sapling',[
@@ -4279,9 +4320,9 @@ function matchEffects(state, responding, renderButton) {
   if (chi.length===1) quantity(chi[0],true);
   if (chi.length===2) group('chi','Chi · add or prevent damage',chi.map(amountEffect),'damage','chi',true);
   const tithe = titheChoices(state,responding);
-  group('tithe',abilityName(player.upgrades?.Tithe?'Tithe II':'Tithe'),[
-    tithe.draw&&renderButton('titheDraw',`Tithe · draw 1 card for ${titheDrawCost(player)} CP`),
-    pickDice('titheReroll','Tithe · pay 1 CP to reroll a die',dieChoices(tithe.dice),{byIndex:true})
+  fixedCosts('tithe',abilityName(player.upgrades?.Tithe?'Tithe II':'Tithe'),undefined,[
+    [titheDrawCost(player),tithe.draw&&renderButton('titheDraw',`Tithe · draw 1 card for ${titheDrawCost(player)} CP`)],
+    [1,pickDice('titheReroll','Tithe · pay 1 CP to reroll a die',dieChoices(tithe.dice),{byIndex:true})]
   ]);
   return rows;
 }
@@ -4914,9 +4955,12 @@ match.addEventListener('change', event => {
   const picker = quantity?.closest('[data-effect-quantity]');
   if (!picker) return;
   const announcement = picker.querySelector?.('[data-quantity-announcement]');
+  const costPicker = picker.dataset?.effectCostPicker;
+  if (costPicker) (stageQuantities().costs??={})[costPicker]=Number(quantity.value);
   for (const commit of picker.querySelectorAll('[data-effect-commit]')) {
     commit.hidden = commit.dataset.amount!==quantity.value;
-    if (!commit.hidden && announcement) announcement.textContent=commit.textContent.trim();
+    if (!commit.hidden && announcement)
+      announcement.textContent=costPicker?`${quantity.value} selected. Options updated.`:commit.textContent.trim();
   }
 });
 match.addEventListener('click', event => {
@@ -5252,7 +5296,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.105'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.106'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
