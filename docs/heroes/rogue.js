@@ -43,6 +43,7 @@ const rogue=(()=>{
   rawGain(p,'ionicEnergy',ones);rawGain(p,'ionicEnergy2',twos);
  }
  function collectChoices(s){const t=s.rogueGain;if(!t)return [];const room=Math.max(0,cap(s.players[t.seat])-total(s.players[t.seat])),n=Math.min(room,t.ones+t.twos),list=[];
+  if(!n)return [{ones:0,twos:0,label:'Accept 0 Ionic Energy · continue'}];
   for(let twos=Math.max(0,n-t.ones);twos<=Math.min(n,t.twos);twos++){const ones=n-twos;list.push({ones,twos,label:`Collect ${ones} Ionic (1) and ${twos} Ionic (2)${t.ones+t.twos>n?' · discard excess':''}`});}return list;
  }
  function start(s,roll){const p=s.players[s.active];delete s.rogueRoll;delete s.rogueGain;if(!p.knockdown&&p.influence){s.rogueRoll={kind:'influence',seat:s.active,count:p.influence,dice:rollToken(roll,'influence',s.active,p.influence)};s.stage='rogueInfluence';}}

@@ -75,7 +75,7 @@ const wolverine=(()=>{
    if(!['spendRage','collectRage','resolveRageRecovery','resolveAlpha','wolverineBarrage','wolverineRemove','wolverineSevere','wolverineIntimidate'].includes(a.type))return undefined;
    const seat=cardActor(previous),r=previous.pending?.wolverine;
    const choice=a.type==='spendRage'?rageChoices(previous,seat)[a.choice]:a.type==='wolverineRemove'?removalChoices(previous)[a.choice]:null;
-   if(a.type==='spendRage'&&!choice||a.type==='collectRage'&&(!previous.wolverineGain||previous.wolverineGain.seat!==seat||previous.wolverineRageRoll||previous.response))return previous;
+   if(a.type==='spendRage'&&!choice||a.type==='collectRage'&&(!previous.wolverineGain||previous.wolverineRageRoll||previous.response))return previous;
    if(a.type==='resolveRageRecovery'&&(!previous.wolverineRageRoll||previous.cardRoll||previous.retry||previous.response)||a.type==='resolveAlpha'&&(!previous.alphaRoll||previous.cardRoll||previous.retry||previous.response))return previous;
    if(['resolveRageRecovery','resolveAlpha'].includes(a.type)&&!bypassResponse&&!previous.response){const t=previous.wolverineRageRoll??previous.alphaRoll;if(!t.locked&&hasResponse(previous,1-t.seat))return {...previous,response:{seat:1-t.seat,action:a}};}
    if(a.type==='wolverineBarrage'&&(previous.stage!=='wolverineBarrage'||seat!==previous.active||!['rage','alpha'].includes(a.status)))return previous;
@@ -95,7 +95,11 @@ const wolverine=(()=>{
      }
     }
    }
-   if(a.type==='collectRage'){grantStatus(p,'rage',s.wolverineGain.amount);delete s.wolverineGain;}
+   if(a.type==='collectRage'){
+    const gain=s.wolverineGain;
+    grantStatus(s.players[gain.seat],'rage',gain.amount);
+    delete s.wolverineGain;
+   }
    if(a.type==='resolveRageRecovery')resolveRecovery(s,random);
    if(a.type==='resolveAlpha'){const t=s.alphaRoll,own=dieValue(t.dice[0],s.players[t.seat]),other=dieValue(t.dice[1],s.players[t.target]);if(own<other)removeStatus(s.players[t.target],'alpha');s.stage=t.resume;delete s.alphaRoll;s.log.unshift(`Alpha rolls ${own} against ${other}: ${own<other?'token removed':'token retained'}.`);}
    if(a.type==='wolverineBarrage'){const q=s.pending.wolverine;q.chosen=true;q.rage=a.status==='rage'?1:0;q.alpha=a.status==='alpha';s.stage='wolverineAbility';}
