@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.105. This patch builds on 0.53.104.
+Current version is Playtest 0.53.106. This patch builds on 0.53.105.
+
+## Fixed-cost effect pickers — Playtest 0.53.106
+
+Tactical Advantage, Blood Power, Acuity, Feathers, Cheer, Rage, Support, Battle Plan, Synth, Corpses, Ore and Tithe group their legal actions by cost. The shared number picker reveals all actions for a selected cost and keeps the selected number during redraws of the same decision. The action buttons retain their targets, dice selectors and previews. When every legal action has the same cost, the actions appear directly under their heading. Selecting a number changes the display only.
 
 ## Variable spends and live previews — Playtest 0.53.105
 
