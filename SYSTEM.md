@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.107. This patch builds on 0.53.106.
+Current version is Playtest 0.53.108. This patch builds on 0.53.107.
+
+## Token overflow — Playtest 0.53.108
+
+Rage collection uses the seat stored in the pending gain. Vengeful can therefore finish during defence even when the active player has January 2027 priority. Voluntary spends still follow the usual timing rules. Overflow buttons show how many incoming tokens fit and offer **Accept 0 · continue** when the stack is full. Ionic Energy uses its shared cap across both values.
 
 ## Token button wrapping — Playtest 0.53.107
 
