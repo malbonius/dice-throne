@@ -4250,8 +4250,9 @@ function matchEffects(state, responding, renderButton) {
   const tactical = tacticalChoices(state,responding);
   const tacticalButtons = tactical.map((choice,index)=>{
     const label = `${choice.cost} Tactical Advantage · ${choice.label}`;
+    const layout = choice.cost===4?' data-stack-token-label':'';
     return renderButton('spendTactical',choice.kind==='transfer'
-      ? tokenChoiceLabel(state,{...choice,label},choice.from) : label,`data-choice="${index}"`);
+      ? tokenChoiceLabel(state,{...choice,label},choice.from) : label,`data-choice="${index}"${layout}`);
   });
   const tacticalActions = tactical.flatMap(({cost,kind},i)=>['transfer','reroll','protect'].includes(kind)?[]:[[cost,tacticalButtons[i]]]);
   const transfers = tacticalButtons.map((control,index)=>tactical[index].kind==='transfer'?control:'');
@@ -5296,7 +5297,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.106'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.107'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
