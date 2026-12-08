@@ -90,6 +90,7 @@ const openEffectPanels = new Map();
 const effectNotices = [null,null];
 let effectPanelTurn;
 let selectedPotion;
+let stageQuantityDraft;
 const handDialog=document.getElementById('hand-dialog');
 const handTitle=document.getElementById('hand-title');
 const handContent=document.getElementById('hand-content');
@@ -922,29 +923,83 @@ function cardChoiceButtons(seat,choices,action) {
 const sacrificeCount = (choice,kind) => choice.types.filter(type=>type===kind).length;
 
 function boneArmorOptions(draft, changingKind) {
-  return draft.choices.filter(choice=>Object.keys(necromancer.undead).every(kind=>
-    kind===changingKind || sacrificeCount(choice,kind)===(draft.sacrifices?.[kind]??0)));
+  return allocationOptions(draft.choices,Object.keys(necromancer.undead),sacrificeCount,draft.sacrifices,changingKind);
+}
+
+function allocationOptions(choices,kinds,count,picks={},changingKind) {
+  return choices.filter(choice=>kinds.every(kind=>kind===changingKind || count(choice,kind)===(picks[kind]??0)));
+}
+
+function allocationRows({choices,kinds,count,picks={},seat,name,token,field,limitId}) {
+  return kinds.map(kind=>{
+    const max = Math.max(...choices.map(option=>count(option,kind)));
+    if (!max) return '';
+    const allowed = allocationOptions(choices,kinds,count,picks,kind).map(option=>count(option,kind));
+    const current = picks[kind]??0;
+    const options = Array.from({length:max+1},(_,amount)=>
+      `<option value="${amount}" ${amount===current?'selected':''} ${allowed.includes(amount)?'':'disabled'}>${amount}</option>`).join('');
+    return `<label class="bone-armor-choice">${tokenChoiceLabel(state,{key:token(kind),label:name(kind)},seat)}
+      <select ${field}="${kind}" aria-describedby="${limitId}">${options}</select></label>`;
+  }).join('');
+}
+
+function stageQuantities() {
+  if (stageQuantityDraft?.view!==state) stageQuantityDraft={view:state};
+  return stageQuantityDraft;
+}
+
+function potionRemovalPicker(task,choices,reward) {
+  const picked = stageQuantities().potions??[];
+  const limit = task.queue[0].left;
+  const amount = 2*(task.removed.length+picked.length);
+  const preview = reward==='mutation'
+    ? `Gain ${gainCP({...state.players[task.seat]},amount)} CP`
+    : `Deal ${amount} isolated damage to ${names[1-task.seat]}`;
+  const rows = choices.map(choice=>{
+    const checked=picked.includes(choice.tokenId);
+    return `<label class="potion-removal-choice">
+      <input type="checkbox" data-discard-potion="${choice.tokenId}" ${checked?'checked':picked.length>=limit?'disabled':''}>
+      ${tokenChoiceLabel(state,choice,task.seat)}
+    </label>`;
+  }).join('');
+  const tokens=[...new Set(choices.filter(c=>picked.includes(c.tokenId)).map(c=>c.key))];
+  return `<fieldset class="effect-amount"><legend>Potions to remove (up to ${limit})</legend>
+    <div class="card-recipient-list">${rows}<p role="status">${preview}</p>
+    ${button('alchemistDone',tokenChoiceLabel(state,{tokens,label:picked.length?`Remove ${picked.length} ${picked.length===1?'Potion':'Potions'}`:'Finish removing Potions'},task.seat),
+      `class="primary" data-potion-ids="${picked.join(',')}"`)}
+    </div></fieldset>`;
 }
 
 function boneArmorPicker(draft) {
   const choice = boneArmorOptions(draft)[0];
   const removed = choice.types.length;
-  const rows = Object.entries(necromancer.undead).map(([kind,{name}])=>{
-    const max = Math.max(...draft.choices.map(option=>sacrificeCount(option,kind)));
-    if (!max) return '';
-    const allowed = boneArmorOptions(draft,kind).map(option=>sacrificeCount(option,kind));
-    const current = draft.sacrifices?.[kind]??0;
-    const options = Array.from({length:max+1},(_,amount)=>
-      `<option value="${amount}" ${amount===current?'selected':''} ${allowed.includes(amount)?'':'disabled'}>${amount}</option>`).join('');
-    return `<label class="bone-armor-choice">${tokenChoiceLabel(state,{key:undeadArt[kind],label:name},draft.seat)}
-      <select data-bone-armor="${kind}" aria-describedby="bone-armor-limit">${options}</select></label>`;
-  }).join('');
+  const rows = allocationRows({choices:draft.choices,kinds:Object.keys(necromancer.undead),count:sacrificeCount,
+    picks:draft.sacrifices,seat:draft.seat,name:kind=>necromancer.undead[kind].name,token:kind=>undeadArt[kind],
+    field:'data-bone-armor',limitId:'bone-armor-limit'});
   return `<div class="card-recipient-list">
     <p id="bone-armor-limit">${rows?'Remove up to 2 Undead.':'You have no Undead to remove.'}</p>
     ${rows}
     <p role="status">Prevent ${2*removed} damage</p>
     ${button('confirm-card-choice',removed?'Play Bone Armor!':'Play without removing Undead',
       `class="primary" data-choice="${draft.choices.indexOf(choice)}"`)}
+  </div>`;
+}
+
+const spiritCount = (choice,kind) => choice[kind];
+
+function spiritSpendPicker(seat,choices,draft,action,outcome) {
+  const choice = allocationOptions(choices,spiritTypes,spiritCount,draft.spirits)[0];
+  const total = spiritTotal(choice);
+  const rows = allocationRows({choices,kinds:spiritTypes,count:spiritCount,picks:draft.spirits,seat,
+    name:statusLabel,token:kind=>kind,field:'data-spirit-amount',limitId:'spirit-spend-limit'});
+  const tokens = spiritTypes.filter(kind=>choice[kind]);
+  const actionLabel = total ? (action==='paySpirits'?'Spend ':'Remove ')+discardLabel(choice)
+    : action==='paySpirits'?'Spend Spirits':'Keep Spirits and play Harvest!';
+  return `<div class="card-recipient-list">
+    <p id="spirit-spend-limit">${rows?`Choose up to ${Math.max(...choices.map(spiritTotal))} Spirits.`:'You have no Spirits to remove.'}</p>
+    ${rows}<p role="status">${outcome(total)}</p>
+    ${button(action,tokenChoiceLabel(state,{tokens,label:actionLabel},seat),
+      `class="primary" data-choice="${choices.indexOf(choice)}" ${action==='paySpirits'&&!total?'disabled':''}`)}
   </div>`;
 }
 
@@ -958,9 +1013,49 @@ function cardChoicePanel(draft) {
     ${damageStrip()}
     ${cardRollReference({seat,id},title)}
     ${heroId(state,seat)===necromancer.id && id===necromancer.boneArmorId ? boneArmorPicker(draft)
-      : fields.length ? recipientPanel(seat,id,choices,fields,draft) : cardChoiceButtons(seat,choices,'confirm-card-choice')}
+      : fields.length ? recipientPanel(seat,id,choices,fields,draft)
+      : cardSpendPicker(seat,id,choices,'confirm-card-choice',draft) || cardChoiceButtons(seat,choices,'confirm-card-choice')}
     <div class="controls">${button('cancel-card-choice','Cancel')}</div>
   </section>`;
+}
+
+function cardSpendPicker(seat,id,choices,action,draft) {
+  if (!choices.length) return '';
+  const player=state.players[seat];
+  switch (seatCard(state,seat,id).name) {
+    case 'Harvest!':
+      return spiritSpendPicker(seat,choices.map(choice=>choice.spirits),draft??stageQuantities(),action,
+        n=>`Gain ${gainCP({...player},n)} CP${n>=2?' and choose who gains Wellspring':''}`);
+    case 'Warm Up!':
+      return indexedAmountEffect({action,seat,choices,title:'Extra CP for Fire Mastery',token:'fireMastery',value:c=>c.spend,
+        label:c=>`Spend ${c.spend} extra CP · gain ${1+c.spend} Fire Mastery`});
+    case 'Consume Blood!':
+      return indexedAmountEffect({action,seat,choices,title:'Blood Power',token:'bloodPower',value:c=>c.amount,
+        label:c=>`Spend ${c.amount} Blood Power · gain ${gainCP({...player},2*c.amount)} CP`});
+    case 'Thundering Hooves!':
+      return indexedAmountEffect({action,seat,choices,title:'CP for Grim Pursuit',token:'grim',value:c=>c.amount,
+        label:c=>`Spend ${c.amount} CP · gain ${c.amount} Grim Pursuit`});
+    case 'Shine Bright!':
+      return indexedAmountEffect({action,seat,choices,title:'CP for Cosmic Flare',token:'cosmicFlare',value:c=>c.spend});
+    case 'Scintillate!':
+      return indexedAmountEffect({action,seat,choices,title:'Radiance',token:'radiance',value:c=>c.amount});
+    case 'Arcing Shield':
+      return indexedAmountEffect({action,seat,choices,title:'Synth',token:'synth',value:c=>c.amount===3?1:0,
+        label:c=>`Spend ${c.amount===3?1:0} Synth · prevent ${c.amount??2} damage`});
+    case 'How Lovely!':
+      return indexedAmountEffect({action,seat,choices,title:'Extra CP for Illusion',token:'illusion',value:c=>c.extra});
+    case 'Haka!':
+      return indexedAmountEffect({action,seat,choices,title:'Extra CP',value:c=>c.extra});
+    case 'Scent of Blood!':
+      return indexedAmountEffect({action,seat,choices,title:'Extra CP for Prey',token:'prey',value:c=>2*(c.amount-1)});
+    case 'Life Trade!':
+      return indexedAmountEffect({action,seat,choices,title:'Health',value:c=>c.amount,
+        label:c=>`Take ${c.amount} damage · gain ${gainCP({...player},c.amount)} CP`});
+    case 'Cursed Cards!':
+      return indexedAmountEffect({action,seat,choices,title:'Health',value:c=>c.amount});
+    default:
+      return '';
+  }
 }
 
 function returnToCardHand({seat,id,source}) {
@@ -2627,6 +2722,7 @@ function arena(seat, responding, decisionSeat) {
     if(h.kind==='rejection'){heading='Rejection · choose the benefit';content=button('krampusRejection','Draw 1 Reject','data-status="draw"')+button('krampusRejection','Activate a Reject without discarding','data-status="free"');}
   } else if(!state.response&&state.alchemistTask&&state.stage==='alchemistChoices'){
     const task=state.alchemistTask, h=task.queue[0], choices=alchemist.taskChoices(state);
+    const reward=alchemist.removalReward(state);
     if(task.resume==='upkeep') labSeat=task.seat;
     phase='Alchemist';
     if (h.kind==='attach') {
@@ -2638,6 +2734,10 @@ function arena(seat, responding, decisionSeat) {
       if(h.kind==='remove')detail='Removing a Potion leaves its effect unused.';
       if(h.kind==='status')content=heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('alchemistChoice',choice,i));
       else if(h.kind==='target')content=playerPair(choices.map((choice,i)=>button('alchemistChoice',choice.label,`data-choice="${i}"`)));
+      else if(reward){
+        heading=reward==='mutation'?'Mutation!':'Potion Explosion!';
+        content=potionRemovalPicker(task,choices,reward);
+      }
       else content=`<div class="controls">${choices.map((choice,i)=>button('alchemistChoice',
         tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`)).join('')}
         ${allowed.alchemistDone?button('alchemistDone','Finish removing Potions'):''}</div>`;
@@ -2699,7 +2799,13 @@ function arena(seat, responding, decisionSeat) {
       content=button('iceStoreDone','Keep the stored five · discard the excess','class="primary"');
     } else if(h.kind==='transfer'){
       heading='Transfer tokens from The Freezer';detail='Take any permitted amount, in any order. You may convert five board shards into Glide between transfers. You may also leave tokens stored.';
-      content=iceman.transferOptions(state).map((choice,i)=>button('iceTransfer',choice.label,`data-choice="${i}"`)).join('')+button('iceTransferDone','Finish transferring','class="primary"');
+      const options=iceman.transferOptions(state);
+      const shards=options.filter(choice=>choice.key==='shards');
+      const glide=options.findIndex(choice=>choice.key==='glide');
+      content=indexedAmountEffect({action:'iceTransfer',title:'Ice Shards',token:'iceShard',seat:t.seat,choices:shards,value:c=>c.amount,
+        label:c=>`${c.label} · board ${(player.iceShard??0)+c.amount}/5 · Freezer ${player.freezer.shards-c.amount}/5`})+
+        (glide<0?'':button('iceTransfer',options[glide].label,`data-choice="${glide}"`))+
+        button('iceTransferDone','Finish transferring','class="primary"');
     } else if(h.kind==='chill'){
       heading='Everybody Chill · choose the bonus';detail=`Damage counts board shards, including this ability’s gain. Converting shards after activation does not reduce the saved damage bonus; stored Freezer shards do not count.`;
       content=button('iceChill',`Add ${Math.max(p.iceman.shardSnapshot??0,player.iceShard??0)} damage`,'data-status="damage"')+button('iceChill','Gain 2 Ice Shards and draw 1','data-status="draw"');
@@ -2815,7 +2921,7 @@ function arena(seat, responding, decisionSeat) {
     if(t.kind==='choose'){
       detail='Choose the normal draw or spend Premonition. After spending tokens, return one of the drawn cards to your deck.';
       addAmounts(t.seat,'choosePremonition','Premonition','premonition',[1,3].filter(amount=>player.premonition>=amount),
-        amount=>`Spend ${amount} Premonition · draw ${amount===1?2:3}`, amount=>`Draw ${amount===1?2:3}`);
+        amount=>`Spend ${amount} Premonition · draw ${amount===1?2:3} and return 1`, undefined,true);
       content=button('choosePremonition','Normal Income · draw 1','class="primary" data-amount="0"');
     } else if(t.kind==='return'){
       detail='Return one of these newly drawn cards. Other cards in your hand cannot be returned.';
@@ -2954,7 +3060,7 @@ function arena(seat, responding, decisionSeat) {
     detail=fields.length>1 ? 'Complete each choice, then confirm.' : 'Choose a target.';
     content=cardRollReference({seat,id},heading) +
       (fields.length ? recipientPanel(seat,id,choices,fields,state.mainChoice)
-        : cardChoiceButtons(seat,choices,'resolveMainChoice')) +
+        : cardSpendPicker(seat,id,choices,'resolveMainChoice') || cardChoiceButtons(seat,choices,'resolveMainChoice')) +
       backToCardHand(seat);
   } else if(state.stage==='blind'&&!state.cardRoll) {
     phase='Status effect roll'; heading='Blind';
@@ -3119,7 +3225,7 @@ function arena(seat, responding, decisionSeat) {
       const player=state.players[state.active];
       if(p.explosion){
         addAmounts(seat,'necroChoice','Corpses','corpseDial',effectAmounts(Math.min(p.explosion,player.corpses)),
-          amount=>`Spend ${amount} ${amount===1?'Corpse':'Corpses'}`,undefined,true);
+          amount=>`Spend ${amount} ${amount===1?'Corpse':'Corpses'} · roll ${amount} ${amount===1?'die':'dice'}`,undefined,true);
         content=button('necroChoice','Continue without spending Corpses','class="primary" data-amount="0"');
       }else if(p.shroud){
         const kinds=necromancer.types(player);
@@ -3346,8 +3452,9 @@ function arena(seat, responding, decisionSeat) {
     }
     case 'artSpanner':
       phase='Ability roll'; heading=pendingAbility;
-      if(state.players[seat].synth)addEffect('chooseSpanner','Spend 1 Synth to roll three dice','data-choice="1"');
-      content=button('chooseSpanner','Roll one die','class="primary" data-choice="0"');
+      content=amountEffect({action:'chooseSpanner',title:'Synth',token:'synth',seat,
+        amounts:state.players[seat].synth?[0,1]:[0],choice:amount=>amount,
+        label:amount=>amount?'Spend 1 Synth · roll 3 dice':'Roll one die'});
       break;
     case 'artBuild':
       phase='Ability choice'; heading=pendingAbility;
@@ -3370,8 +3477,14 @@ function arena(seat, responding, decisionSeat) {
         detail='';
         content=revealedCardRows(1-chooser,state.players[1-chooser].hand);
       }
+      if(kind==='remove'){
+        const choices=cursedPirate.choices(state),total=choices.length-1;
+        content=amountEffect({action:'resolvePirateChoice',title:'Cursed Doubloons',token:'doubloon',seat:chooser,
+          amounts:choices.map((_,amount)=>amount),choice:amount=>amount,
+          label:amount=>`${choices[amount]} · ${total-amount} remaining`});
+        break;
+      }
       content+=cursedPirate.choices(state).map((label,i)=>{
-        if(kind==='remove')label=tokenChoiceLabel(state,{key:'doubloon',label},chooser);
         const select=button('resolvePirateChoice',label,`data-choice="${i}"`);
         const card=state.players[chooser].hand[i];
         return kind==='discard'&&card!==undefined?previewableOption(state,chooser,card,select):select;
@@ -3386,14 +3499,15 @@ function arena(seat, responding, decisionSeat) {
       phase='Combustion';heading='Spend Fire Mastery';
       const max=Math.min(4,state.players[state.active].fireMastery??0);
       addAmounts(seat,'chooseMastery','Fire Mastery','fireMastery',effectAmounts(max),
-        amount=>`Spend ${amount} Fire Mastery · ${amount*p.combustRate} damage`);
+        amount=>`Spend ${amount} Fire Mastery · deal ${amount*p.combustRate} undefendable damage`,undefined,true);
       content=button('chooseMastery','Continue without spending Fire Mastery','class="primary" data-amount="0"');
       break;
     }
     case 'pickpocket': {
       phase='Pickpocket';heading='Choose opponent CP loss';
-      const max=Math.min(p.pickLimit,state.players[1-seat].cp);
-      content=`<div class="controls">${Array.from({length:max+1},(_,i)=>button('chooseStolenCP',`${i} CP`,`data-amount="${i}"`)).join('')}</div>`;
+      const opponent=1-seat, cp=state.players[opponent].cp, max=Math.min(p.pickLimit,cp);
+      content=amountEffect({action:'chooseStolenCP',title:'CP to remove',seat,amounts:[0,...effectAmounts(max)],
+        label:amount=>`${names[opponent]} loses ${amount} CP · ${cp-amount} remaining`});
       break;
     }
     case 'sneakOffer':
@@ -3412,12 +3526,13 @@ function arena(seat, responding, decisionSeat) {
     case 'spiritPayment':
       phase='Ability choice'; heading=pendingAbility;
       {
-        const spends = [];
-        for(const [index,choice] of spiritDiscards(state.players[seat],p.spiritCost).entries()){
-          if(spiritTotal(choice))spends.push(button('paySpirits',`Spend ${discardLabel(choice)}`,`data-choice="${index}"`,seat));
-          else content=button('paySpirits',discardLabel(choice),`class="primary" data-choice="${index}"`);
+        const choices=spiritDiscards(state.players[seat],p.spiritCost);
+        content=button('paySpirits','Keep Spirits','class="primary" data-choice="0"');
+        if (choices.length>1) {
+          const outcome=n=>p.overgrowth?`Add ${n*4} damage`:n?'Inflict Barbed Vine':'Keep Spirits';
+          const picker=spiritSpendPicker(seat,choices,stageQuantities(),'paySpirits',outcome);
+          stageEffects[seat].push(effectChoiceRow('spirits','Spirits',[picker],'decision',undefined,true));
         }
-        if (spends.length) stageEffects[seat].push(effectChoiceRow('spirits','Spirits',spends,'decision'));
       }
       break;
     case 'overgrowthWells':
@@ -3808,18 +3923,27 @@ function quantityEffectRow(options) {
   return effectChoiceRow(id,title,[amountEffect({...options,hideLegend:showHeading})],category,token,showHeading);
 }
 
-function amountEffect({action,title,token,amounts,label,seat,outcome,hideLegend=false,renderButton = (type,text,attrs)=>button(type,text,attrs,seat)}) {
+function amountEffect({action,title,token,amounts,label,seat,outcome,choice,hideLegend=false,renderButton = (type,text,attrs)=>button(type,text,attrs,seat)}) {
   if (!amounts.length) return '';
-  if (amounts.length===1) return renderButton(action,label(amounts[0]),`data-amount="${amounts[0]}"`);
+  const commit=(amount,attrs='')=>renderButton(action,tokenChoiceLabel(state,{key:token,label:label(amount)},seat),
+    `data-amount="${amount}"${choice?` data-choice="${choice(amount)}"`:''}${attrs}`);
+  if (amounts.length===1) return commit(amounts[0]);
   const name = `effect-amount-${seat}-${action}`;
   return `<fieldset class="effect-amount" data-effect-quantity>
     ${hideLegend?`<legend class="effect-amount-legend-hidden">${title}</legend>`:
       `<legend>${tokenChoiceLabel(state,{key:token,label:title},seat)}</legend>`}
     <div class="effect-amount-picks">${amounts.map((amount,index)=>`<label>
-      <input type="radio" name="${name}" value="${amount}" ${index===0?'checked':''}><span>${amount}${outcome?` <small>${outcome(amount)}</small>`:''}</span>
+      <input type="radio" name="${name}" value="${amount}" ${index===0?'checked':''}><span>${amount}${outcome&&amounts.length<=5?` <small>${outcome(amount)}</small>`:''}</span>
       </label>`).join('')}</div>
-    ${amounts.map((amount,index)=>renderButton(action,label(amount),`data-amount="${amount}" data-effect-commit ${index===0?'':'hidden'}`)).join('')}
+    ${amounts.map((amount,index)=>commit(amount,` data-effect-commit ${index===0?'':'hidden'}`)).join('')}
+    <output class="effect-amount-legend-hidden" data-quantity-announcement aria-live="polite"></output>
   </fieldset>`;
+}
+
+function indexedAmountEffect({choices,value,label=c=>c.label,...options}) {
+  const indexByAmount=new Map(choices.map((choice,index)=>[value(choice),index]));
+  return amountEffect({...options,amounts:[...indexByAmount.keys()],choice:amount=>indexByAmount.get(amount),
+    label:amount=>label(choices[indexByAmount.get(amount)])});
 }
 
 function effectTargets(title, choices, controls, ownerOf) {
@@ -3994,7 +4118,11 @@ function matchEffects(state, responding, renderButton) {
   const acuity = jeanGrey.acuityChoices(state,responding);
   group('acuity','Acuity', [pickDice('spendAcuity','Spend 1 Acuity · reroll a die',acuity),
     ...indexed('spendAcuity',acuity).filter((_,i)=>acuity[i].kind!=='reroll')], 'other','acuity');
-  group('flame-blast','Flame Blast · add attack damage',indexed('spendFlameBlast',jeanGrey.flameChoices(state,responding)),'damage','flameBlast');
+  const flame=jeanGrey.flameChoices(state,responding);
+  if(flame.length&&allowed({type:'spendFlameBlast'}))group('flame-blast','Flame Blast · add attack damage',[
+    indexedAmountEffect({action:'spendFlameBlast',title:'Flame Blast',token:'flameBlast',seat:responding,
+      choices:flame,value:c=>c.cost,hideLegend:true,renderButton})
+  ],'damage','flameBlast',true);
   const forceField = jeanGrey.fieldChoices(state,responding);
   const fieldButtons = indexed('spendForceField',forceField);
   const fieldTargets = new Set(forceField.map(choice=>choice.target)).size>1;
@@ -4110,7 +4238,7 @@ function matchEffects(state, responding, renderButton) {
   for(const {key,label} of artificerActions(state,responding))direct('artificerAction',label,`data-status="${key}"`,'other',`artificer-${key}`);
   if(canBackStrike(state,responding))direct('backStrike','Spend Back Strike','','damage');
   quantity(amountOptions('honor','spendHonor','Honor · add damage','honor',effectAmounts(honorChoices(state,responding)),
-    n=>`Spend ${n} Honor · +${n===1?1:3} damage`,'damage',n=>`+${n===1?1:3} damage`));
+    n=>`Spend ${n} Honor · +${n===1?1:3} damage`,'damage',n=>`+${n===1?1:3} damage`),true);
   if(canReload(state,responding))direct('spendReload','Spend Reload','','damage');
   if(canMesmerize(state,responding))direct('mesmerize','Spend Mesmerize','','dice');
   const bloodPower = bloodPowerChoices(state,responding);
@@ -4148,8 +4276,8 @@ function matchEffects(state, responding, renderButton) {
     amountOptions('chi','boostChi','Chi · add damage','chi',effectAmounts(tokens.boost),n=>`Spend ${n} Chi · +${n} damage`,'damage'),
     amountOptions('chi','preventChi','Chi · prevent damage','chi',effectAmounts(tokens.prevent),n=>`Spend ${n} Chi · prevent ${n} damage`,'damage')
   ].filter(options=>options.amounts.length);
-  if (chi.length===1) quantity(chi[0]);
-  if (chi.length===2) group('chi','Chi · add or prevent damage',chi.map(amountEffect),'damage','chi');
+  if (chi.length===1) quantity(chi[0],true);
+  if (chi.length===2) group('chi','Chi · add or prevent damage',chi.map(amountEffect),'damage','chi',true);
   const tithe = titheChoices(state,responding);
   group('tithe',abilityName(player.upgrades?.Tithe?'Tithe II':'Tithe'),[
     tithe.draw&&renderButton('titheDraw',`Tithe · draw 1 card for ${titheDrawCost(player)} CP`),
@@ -4667,6 +4795,8 @@ function handleAction(event) {
   }
   dicePicks.clear();
   if(target.dataset.effectSeat!==undefined)action.effectSeat=Number(target.dataset.effectSeat);
+  if(type==='alchemistDone'&&target.dataset.potionIds!==undefined)
+    action.potionIds=target.dataset.potionIds?target.dataset.potionIds.split(',').map(Number):[];
   if(type==='playCard') {
     if(!canPlayFromHand(state, handSeat))return;
     action.seat=handSeat;
@@ -4747,11 +4877,46 @@ match.addEventListener('change', event => {
     match.querySelector(`select[data-bone-armor="${kind}"]`)?.focus();
     return;
   }
+  const spirit = event.target.closest('select[data-spirit-amount]');
+  if (spirit) {
+    const kind=spirit.dataset.spiritAmount, amount=Number(spirit.value);
+    if (!spiritTypes.includes(kind)) return;
+    const draft=cardChoiceDraft??stageQuantities();
+    let choices;
+    if (cardChoiceDraft && seatCard(state,draft.seat,draft.id).name==='Harvest!') {
+      choices=draft.choices.map(choice=>choice.spirits);
+    } else if (state.mainChoice && seatCard(state,state.mainChoice.seat,state.mainChoice.id).name==='Harvest!') {
+      const {seat,id,paid}=state.mainChoice;
+      choices=mainTargets(state,seat,id,paid).map(choice=>choice.spirits);
+    } else if (state.stage==='spiritPayment') {
+      choices=spiritDiscards(state.players[state.active],state.pending.spiritCost);
+    }
+    if (!choices || !allocationOptions(choices,spiritTypes,spiritCount,draft.spirits,kind).some(choice=>choice[kind]===amount)) return;
+    (draft.spirits??={})[kind]=amount;
+    render();
+    match.querySelector(`select[data-spirit-amount="${kind}"]`)?.focus({preventScroll:true});
+    return;
+  }
+  const potion = event.target.closest('input[data-discard-potion]');
+  if (potion) {
+    const id=Number(potion.dataset.discardPotion);
+    if (state.stage!=='alchemistChoices'||!alchemist.removalReward(state)||
+        !alchemist.taskChoices(state).some(choice=>choice.tokenId===id)) return;
+    const draft=stageQuantities(), picked=draft.potions??[];
+    const next=potion.checked?[...new Set([...picked,id])]:picked.filter(token=>token!==id);
+    if (next.length>state.alchemistTask.queue[0].left) return;
+    draft.potions=next;
+    render();
+    match.querySelector(`input[data-discard-potion="${id}"]`)?.focus({preventScroll:true});
+    return;
+  }
   const quantity = event.target.closest('input[type="radio"]');
   const picker = quantity?.closest('[data-effect-quantity]');
   if (!picker) return;
+  const announcement = picker.querySelector?.('[data-quantity-announcement]');
   for (const commit of picker.querySelectorAll('[data-effect-commit]')) {
     commit.hidden = commit.dataset.amount!==quantity.value;
+    if (!commit.hidden && announcement) announcement.textContent=commit.textContent.trim();
   }
 });
 match.addEventListener('click', event => {
@@ -5087,7 +5252,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.104'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.105'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

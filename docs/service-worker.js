@@ -1,14 +1,14 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.104';
+const version = '0.53.105';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","3a926142d18f0f34f1fe58bd2e491891024168935642291ad686a4debc962131",19031],
+  ["index.html","5952f5ffa2cdece3c63710e73623b66c0df5bed4f46c3b0151c2542af3a179a9",19031],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
-  ["match-ui.css","61f39de7e70ed4ff847df673489ac1e9309d850d6188d0d663fffff80fb4bbf9",35658],
+  ["match-ui.css","493030db0e5c7afca4bd86d8812228e6a41028031f4b8f4f9a63023c6b03aefc",36017],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
   ["install.js","688916931141e6542c3c2949081a05e927aa1b924e6a24a90a9cdadcbbc7fc97",8444],
   ["heroes/barbarian.js","0affe57c8f576f8f56ab40384bc67207e679e118a1d5063cd7346f24bc4fbe7a",4977],
@@ -51,7 +51,7 @@ const manifest = /* manifest:start */
   ["heroes/rogue.js","9a115d4a5990850aa9da27be9a9b18cd4a8f4fad0ae3ebe9d173156dfd7abace",12673],
   ["heroes/storm.js","f717a937213ae7243cfec74d51f0234f20b0e3f3469617bf964af1e35ce1564d",12837],
   ["heroes/wolverine.js","766016fd9dfb51c8e5d6b101bed086d715459009a310ce21570b212d6ada3da2",13094],
-  ["heroes/alchemist.js","0dc7f456562c6281b1a3e9b226ae34a2214f05b0f95ad0ba3173eec4e060741d",15959],
+  ["heroes/alchemist.js","03b11e697809649746f9396c4e802669f8e1ab132fce14cd17d1e3cf96bf65de",16674],
   ["heroes/krampus.js","b344aba07407c600a7e601a569ce94aa7c4b49603e077e5835425d1a5ce57099",13726],
   ["heroes/mystic-brawler.js","0868a1288e661064fc1dd2d4dd1db1982a09275fc020989ab6327f5dad3b4ede",12896],
   ["heroes/santa.js","fec828dd95a52def3639d016a0854653c6069a00668f2605277872471ecc87a5",15370],
@@ -61,7 +61,7 @@ const manifest = /* manifest:start */
   ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
   ["engine.js","09d0c74ea435bcb0ced877f4d4ca4fa41d68263c7eed7bd95627406a184a8fdc",248074],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","549c2aab40a1302fbb35650a39821e056aa3369e5fb7affdaeac6be9a7605e86",328919],
+  ["app.js","6f2c1738c74517995971d9c53f3b303c91eea41d636f8c7f6544abc738721b97",338343],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],

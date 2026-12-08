@@ -1256,6 +1256,20 @@ button.card-preview:hover:not(:disabled) {
 .effect-amount button { width: 100%; min-height: 44px; text-align: start; }
 .effect-amount button[hidden] { display: none; }
 
+.potion-removal-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.potion-removal-choice input { accent-color: var(--gold); }
+.potion-removal-choice:has(:checked) { border-color: var(--gold); }
+.potion-removal-choice:has(:disabled) { opacity: .6; }
+
 .action-log {
   margin-top: 15px;
 }
