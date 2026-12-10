@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.108
+# Dice Throne Offline — Playtest 0.53.109
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.108
+## Latest update — 0.53.109
 
-- Vengeful can finish when Wolverine is defending at the Rage stack limit.
-- Token overflow buttons show how many incoming tokens fit and offer **Accept 0 · continue** when the stack is full.
+- Krampus’s **Resolve Reject effect** button appears below the card image.
 
-Apply this patch over 0.53.107.
+Apply this patch over 0.53.108.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.108 | Fixed Wolverine’s Vengeful lock and added a clear way to continue at the token stack limit. |
 | 0.53.107 | Moved token icons above long button labels when space is tight. |
 | 0.53.106 | Grouped effects with several legal prices in a shared number picker. |
 | 0.53.105 | Added live previews to quantity pickers, including Treant’s Spirit selection and Alchemist’s Potion removal. |

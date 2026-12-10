@@ -804,6 +804,13 @@ button.draw-count:hover {
   margin: 2px 4px 4px 0;
 }
 
+.reject-activation-card {
+  display: block;
+  width: 100%;
+  max-width: 240px;
+  margin-block-end: 8px;
+}
+
 .decision-actions .dice {
   max-width: 400px;
 }

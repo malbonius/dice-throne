@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.108. This patch builds on 0.53.107.
+Current version is Playtest 0.53.109. This patch builds on 0.53.108.
+
+## Krampus Reject layout — Playtest 0.53.109
+
+The Reject activation screen places **Resolve Reject effect** on its own line below the card image.
 
 ## Token overflow — Playtest 0.53.108
 
