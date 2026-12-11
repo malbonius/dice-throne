@@ -517,7 +517,11 @@ body:has(#hero-sheet[open]) {
   flex: 0 1 auto;
 }
 
-#board-sections[hidden], #viewer-zoom[hidden] { display: none; }
+#board-sections[hidden], #board-forms[hidden], #viewer-zoom[hidden] { display: none; }
+
+#board-forms button[aria-pressed="true"] {
+  background: #665132;
+}
 
 #board-upgrades-panel {
   max-height: 65dvh;

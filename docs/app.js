@@ -151,20 +151,31 @@ function aceAllocation(view, seat, suit, allocated = 0) {
   const count = view.players[seat].aces[suit].charge + allocated;
   return `<span class="token-choice">${count}/${gambit.caps[suit]} ${tokenImage(view,seat,'molecularAcceleration')} allocated</span>`;
 }
+const heroBoardForms = {
+  [jeanGrey.id]: [
+    {name:'Jean Grey'},
+    {name:'Dark Phoenix',artKey:'jeanDark',active:p=>p.darkPhoenix,crop:[456,23,148]}
+  ],
+  [paleLady.id]: [
+    {name:'Pale Lady'},
+    {name:'Werewolf',artKey:'werewolf',active:p=>p.werewolf,crop:[424,95,215]}
+  ],
+  [cursedPirate.id]: [
+    {name:'Uncursed form'},
+    {name:'Cursed form',artKey:'cursedPirate',active:p=>p.cursed,crop:[461,98,154]}
+  ],
+  [druid.id]: [
+    {name:'Druid Form'},
+    {name:'Bear Form',artKey:'bearDruid',active:p=>p.druidForm==='bear',crop:[518,48,162]},
+    {name:'Cat Form',artKey:'catDruid',active:p=>p.druidForm==='cat',crop:[473,65,161]}
+  ]
+};
 function alternateHeroForm(view, seat) {
-  const id = heroId(view, seat);
-  const player = view.players[seat];
-  if (id===jeanGrey.id && player.darkPhoenix) return {name:'Dark Phoenix',artKey:'jeanDark',crop:[456,23,148]};
-  if (id===paleLady.id && player.werewolf) return {name:'Werewolf',artKey:'werewolf',crop:[424,95,215]};
-  if (id===cursedPirate.id && player.cursed) return {name:'Cursed form',artKey:'cursedPirate',crop:[461,98,154]};
-  if (id===druid.id && player.druidForm==='bear') return {name:'Bear Form',artKey:'bearDruid',crop:[518,48,162]};
-  if (id===druid.id && player.druidForm==='cat') return {name:'Cat Form',artKey:'catDruid',crop:[473,65,161]};
-  return null;
+  return heroBoardForms[heroId(view,seat)]?.find(form=>form.active?.(view.players[seat])) ?? null;
 }
 
-function boardImage(view, seat, full = false) {
-  const form = alternateHeroForm(view, seat);
-  return form ? art[form.artKey+(full?'FullBoard':'Board')] : (full?art.fullBoards:art.boards)[heroId(view,seat)];
+function boardImage(view, seat, full = false, form = alternateHeroForm(view,seat)) {
+  return form?.artKey ? art[form.artKey+(full?'FullBoard':'Board')] : (full?art.fullBoards:art.boards)[heroId(view,seat)];
 }
 function heroComponents(seat) {
   return `${heroId(state,seat)===alchemist.id?attachedPotions(seat):''}
@@ -5032,6 +5043,7 @@ const viewerImage = document.getElementById('viewer-image');
 const viewerScroll = document.getElementById('viewer-scroll');
 const viewerZoom = document.getElementById('viewer-zoom');
 const boardSections = document.getElementById('board-sections');
+const boardForms = document.getElementById('board-forms');
 const boardScanButton = document.getElementById('board-scan');
 const boardUpgradesButton = document.getElementById('board-upgrades-tab');
 const boardUpgradesPanel = document.getElementById('board-upgrades-panel');
@@ -5043,7 +5055,7 @@ const aidPages = [
   ['quick-reference','Quick reference'],
   ['damage-cheat-sheet','Damage cheat sheet']
 ].map(([key, title]) => ({key, title, button: document.getElementById(`aid-${key}`)}));
-let viewerSeat, viewerMode, zoom=1, pinch=null;
+let viewerSeat, viewerMode, viewerBoardForm, zoom=1, pinch=null;
 const desktopViewer = window.matchMedia('(hover: hover) and (pointer: fine)');
 function setZoom(value) {
   zoom=bounded(value-1,3)+1;
@@ -5073,18 +5085,28 @@ function showViewerImage(source, title) {
   viewerScroll.scrollTo(0,0);
 }
 function showScan(side) {
-  const leaflet=viewerMode==='leaflet';
-  const reference=leaflet?`leaflet, ${side?'back':'front'}`:'board';
   front.setAttribute('aria-pressed',String(side===0));
   back.setAttribute('aria-pressed',String(side===1));
-  showViewerImage(leaflet?art.leaflets[heroId(state,viewerSeat)][side]:boardImage(state,viewerSeat,true),
-    `${names[viewerSeat]} ${reference}`);
+  showViewerImage(art.leaflets[heroId(state,viewerSeat)][side],`${names[viewerSeat]} leaflet, ${side?'back':'front'}`);
+}
+function showBoardForm(form) {
+  const id=heroId(state,viewerSeat), forms=heroBoardForms[id]??[];
+  const active=alternateHeroForm(state,viewerSeat)??forms[0];
+  viewerBoardForm=form??active;
+  boardForms.hidden=!forms.length;
+  boardForms.innerHTML=forms.map((option,index)=>button('preview-board-form',
+    option.name+(option===active?' · In play':''),`data-index="${index}" aria-pressed="${option===viewerBoardForm}"`)).join('');
+  const label=viewerBoardForm?.name;
+  const title=label && label!==HEROES[id].name ? `${names[viewerSeat]} · ${label}` : `${names[viewerSeat]} board`;
+  const suffix=label ? (viewerBoardForm===active?' · In play':' · Preview') : '';
+  showViewerImage(boardImage(state,viewerSeat,true,viewerBoardForm),title+suffix);
 }
 function openImageViewer(mode) {
   viewerMode=mode;
   front.hidden=back.hidden=mode!=='leaflet';
   aidSections.hidden=mode!=='aid';
   boardSections.hidden=mode!=='board';
+  boardForms.hidden=true;
   boardUpgradesPanel.hidden=true;
   viewerScroll.hidden=viewerZoom.hidden=false;
   viewer.showModal();
@@ -5104,6 +5126,7 @@ function openViewer(seat,leaflet,card=null) {
   else openBoardScan(seat);
 }
 function openBoardScan(seat) {
+  viewerBoardForm=null;
   const upgrades = equippedUpgrades(seat);
   boardUpgradesButton.textContent = `Upgrades (${upgrades.length})`;
   boardUpgradesPanel.innerHTML = upgrades.length
@@ -5121,16 +5144,25 @@ function showBoardPage(page, cardId) {
   const showList = page==='upgrades';
   viewerScroll.hidden=viewerZoom.hidden=showList;
   boardUpgradesPanel.hidden=!showList;
+  boardForms.hidden=true;
   if(showList) {
     document.getElementById('viewer-title').textContent=`${names[viewerSeat]} · Equipped upgrades`;
     return;
   }
   viewerMode = page==='board' ? 'board' : 'card';
-  if(page==='board')showScan(0);
+  if(page==='board')showBoardForm(viewerBoardForm);
   else showViewerImage(cardArtwork(state,viewerSeat,cardId),seatCard(state,viewerSeat,cardId).name);
 }
 boardScanButton.addEventListener('click',()=>showBoardPage('board'));
 boardUpgradesButton.addEventListener('click',()=>showBoardPage('upgrades'));
+boardForms.addEventListener('click',event=>{
+  const target=event.target.closest('button[data-action="preview-board-form"]');
+  if(!target||viewerMode!=='board')return;
+  const form=heroBoardForms[heroId(state,viewerSeat)]?.[Number(target.dataset.index)];
+  if(!form)return;
+  showBoardForm(form);
+  boardForms.querySelector('button[aria-pressed="true"]')?.focus();
+});
 boardUpgradesPanel.addEventListener('click',event=>{
   const target=event.target.closest('button[data-action="preview-equipped-upgrade"]');
   if(!target)return;
@@ -5337,7 +5369,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.111'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.112'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}
