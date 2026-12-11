@@ -715,6 +715,10 @@ function checkMatchInterface() {
         burn: 'burn.webp',
         phoenixBurn: 'phoenix-burn.webp',
         poison: 'poison.webp',
+        barbed: 'barbed.webp',
+        seedling: 'seedling.webp',
+        sapling: 'sapling.webp',
+        dryad: 'dryad.webp',
         delayedPoison: 'delayed-poison.webp',
         evasive: 'evasive.webp',
         flight: 'flight.webp',
@@ -1888,9 +1892,11 @@ function checkMatchInterface() {
   assert.match(match.innerHTML,/<details[^>]*data-disclosure="rejects-0"[\s\S]*?<div class="reject-piles">/);
   assert.match(match.innerHTML,rejectDrawMarkup);
   assert.match(match.innerHTML,/<span>Discard: 0<\/span>/);
+  const rejectCount=()=>match.innerHTML.match(/class="hero-permanent-tokens">([^]*?)<\/div>/)?.[1]??'';
+  assert.match(rejectCount(),/aria-label="Rejects · 1\/3 in play/);
 
   const beforeRejectView = savedMatch();
-  match.click('open-deck',0,'data-location="rejects"');
+  match.click('open-deck',0,'class="hero-resource-summary" data-index="0" data-location="rejects"');
   assert.equal(element('deck-title').textContent,'Krampus’s Reject deck');
   assert.ok(element('view-all-deck').hidden);
   const rejectList = element('deck-content');
@@ -1913,9 +1919,11 @@ function checkMatchInterface() {
   element('hero-sheet').close();
 
   vm.runInContext('state.players[0].rejects.push(state.players[0].rejectDeck.pop()); render();',context);
+  assert.match(rejectCount(),/aria-label="Rejects · 2\/3 in play/);
   assert.match(match.innerHTML,/>Draw pile: 4<\/button>/);
   const discardedReject = vm.runInContext('const discarded = state.players[0].rejects.pop(); state.players[0].rejectDiscard.push(discarded); render(); krampus.names[discarded]',context);
   assert.ok(match.innerHTML.includes(`<span>Discard: ${discardedReject}</span>`));
+  assert.match(rejectCount(),/aria-label="Rejects · 1\/3 in play/);
   match.click('open-deck',0,'data-location="rejects"');
   assert.ok(rejectList.innerHTML.includes(`${discardedReject}<small>In discard</small>`));
   element('deck-dialog').close();
@@ -4240,15 +4248,32 @@ function checkMatchInterface() {
   Object.assign(overgrowth.players[0],{seedling:2,sapling:1,dryad:1});
   redrawUiScenario();
   assert.match(arenaMarkup(),/data-effect-row="spirits"/);
+  assert.match(arenaMarkup(),/Discard up to 2 Spirits to add 4 damage per Spirit/);
+  const selectedSpiritButton=()=>arenaMarkup().match(/<button[^>]*data-action="paySpirits"[^>]*data-choice="[1-9]\d*"[^>]*>[^]*?<\/button>/)?.[0]??'';
   chooseSpirit('seedling',1);
+  assert.match(selectedSpiritButton(),/Discard 1 Seedling · Add 4 damage/);
   chooseSpirit('sapling',1);
-  assert.match(arenaMarkup(),/Add 8 damage/);
+  assert.match(selectedSpiritButton(),/Discard 1 Seedling \+ 1 Sapling · Add 8 damage/);
   assert.equal(savedMatch().players[0].seedling,2);
   const spendSpirits=arenaMarkup().match(/data-action="paySpirits"[^>]*data-choice="([1-9]\d*)"/)[1];
   match.click('paySpirits',undefined,`data-choice="${spendSpirits}"`);
   assert.equal(savedMatch().players[0].seedling,1);
   assert.equal(savedMatch().players[0].sapling,0);
   assert.equal(savedMatch().pending.abilityDamage,10);
+
+  const splinter=showUiScenario([7,0],'spiritPayment',{
+    pending:{...pendingSpend,name:'Splinter',damage:5,abilityDamage:5,spiritCost:1}
+  });
+  Object.assign(splinter.players[0],{seedling:1,sapling:1});
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/Discard one Spirit to inflict Barbed Vine/);
+  chooseSpirit('sapling',1);
+  assert.match(selectedSpiritButton(),/Discard 1 Sapling · Inflict Barbed Vine/);
+  assert.match(selectedSpiritButton(),/src="barbed\.webp"/);
+  const splinterChoice=selectedSpiritButton().match(/data-choice="(\d+)"/)[1];
+  match.click('paySpirits',undefined,`data-choice="${splinterChoice}"`);
+  assert.equal(savedMatch().players[0].sapling,0);
+  assert.equal(savedMatch().pending.barbed,true);
 
   const spanner=showUiScenario([9,0],'artSpanner',{
     pending:{...pendingSpend,name:'Spanner Strike',effect:'spanner',effectCount:1}

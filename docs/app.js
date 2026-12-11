@@ -633,10 +633,12 @@ function tokenSymbol(label, icon) {
 
 function heroTokenStrip(seat, statuses) {
   const {freezer,forgeOre} = state.players[seat];
-  if (!statuses.length && !freezer && !forgeOre) return '';
+  const hasRejects = heroId(state,seat)===krampus.id;
+  if (!statuses.length && !freezer && !forgeOre && !hasRejects) return '';
   const permanent = [
     freezer ? mobileFreezer(seat,freezer) : '',
-    forgeOre ? forgeSummary(seat) : ''
+    forgeOre ? forgeSummary(seat) : '',
+    hasRejects ? rejectSummary(seat) : ''
   ];
   const attached = [];
   statuses.forEach(({key,icon,label,count,note,resourceTitle},index)=>{
@@ -665,6 +667,12 @@ function mobileFreezer(seat, {shards, glide}) {
   return button('inspect-freezer',`<span aria-hidden="true">Freezer</span>
     <span class="freezer-tokens" aria-hidden="true">${stored('iceShard',shards)}${stored('glide',Number(glide))}</span>`,
     `class="freezer-summary" data-index="${seat}" aria-label="The Freezer · ${shards} of 5 Ice Shards · ${glide?'Glide stored':'No Glide'}" aria-haspopup="dialog"`);
+}
+
+function rejectSummary(seat) {
+  const count = state.players[seat].rejects?.length??0;
+  return button('open-deck',`<span>Rejects</span><span class="hero-resource-count" aria-hidden="true"><img src="${art.krampusRejectsBack}" alt=""><strong>${count}/3</strong></span>`,
+    `class="hero-resource-summary" data-index="${seat}" data-location="rejects" aria-label="Rejects · ${count}/3 in play. View the Reject deck" aria-haspopup="dialog"`);
 }
 
 function oreInventory(seat) {
@@ -1006,17 +1014,20 @@ function boneArmorPicker(draft) {
 
 const spiritCount = (choice,kind) => choice[kind];
 
-function spiritSpendPicker(seat,choices,draft,action,outcome) {
+function spiritSpendPicker(seat,choices,draft,action,outcome,outcomeToken) {
   const choice = allocationOptions(choices,spiritTypes,spiritCount,draft.spirits)[0];
   const total = spiritTotal(choice);
   const rows = allocationRows({choices,kinds:spiritTypes,count:spiritCount,picks:draft.spirits,seat,
     name:statusLabel,token:kind=>kind,field:'data-spirit-amount',limitId:'spirit-spend-limit'});
   const tokens = spiritTypes.filter(kind=>choice[kind]);
-  const actionLabel = total ? (action==='paySpirits'?'Spend ':'Remove ')+discardLabel(choice)
-    : action==='paySpirits'?'Spend Spirits':'Keep Spirits and play Harvest!';
+  const attackPayment = action==='paySpirits';
+  if (total && outcomeToken) tokens.push(outcomeToken);
+  const actionLabel = attackPayment
+    ? total ? `Discard ${discardLabel(choice)} · ${outcome(total)}` : 'Select Spirits to discard'
+    : total ? `Remove ${discardLabel(choice)}` : 'Keep Spirits and play Harvest!';
   return `<div class="card-recipient-list">
     <p id="spirit-spend-limit">${rows?`Choose up to ${Math.max(...choices.map(spiritTotal))} Spirits.`:'You have no Spirits to remove.'}</p>
-    ${rows}<p role="status">${outcome(total)}</p>
+    ${rows}${attackPayment?'':`<p role="status">${outcome(total)}</p>`}
     ${button(action,tokenChoiceLabel(state,{tokens,label:actionLabel},seat),
       `class="primary" data-choice="${choices.indexOf(choice)}" ${action==='paySpirits'&&!total?'disabled':''}`)}
   </div>`;
@@ -3572,12 +3583,13 @@ function arena(seat, responding, decisionSeat) {
       break;
     case 'spiritPayment':
       phase='Ability choice'; heading=pendingAbility;
+      detail=p.overgrowth?`Discard up to ${p.spiritCost} Spirits to add 4 damage per Spirit.`:'Discard one Spirit to inflict Barbed Vine.';
       {
         const choices=spiritDiscards(state.players[seat],p.spiritCost);
         content=button('paySpirits','Keep Spirits','class="primary" data-choice="0"');
         if (choices.length>1) {
           const outcome=n=>p.overgrowth?`Add ${n*4} damage`:n?'Inflict Barbed Vine':'Keep Spirits';
-          const picker=spiritSpendPicker(seat,choices,stageQuantities(),'paySpirits',outcome);
+          const picker=spiritSpendPicker(seat,choices,stageQuantities(),'paySpirits',outcome,p.overgrowth?undefined:'barbed');
           stageEffects[seat].push(effectChoiceRow('spirits','Spirits',[picker],'decision',undefined,true));
         }
       }
@@ -5369,7 +5381,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.112'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.113'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

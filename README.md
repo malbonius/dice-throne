@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.112
+# Dice Throne Offline — Playtest 0.53.113
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,18 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.112
+## Latest update — 0.53.113
 
-- The Board viewer lets you inspect every form of Jean Grey, Pale Lady, Cursed Pirate and Druid independently of the current gameplay form.
+- Krampus’s Reject count is always visible in his permanent hero resources.
+- Treant’s Splinter and Overgrowth Spirit discard buttons show the resulting Barbed Vine or added damage.
 
-Apply this patch over 0.53.111.
+Apply this patch over 0.53.112.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.112 | Added previews of alternate hero boards and forms. |
 | 0.53.111 | Made Support rerolls optional for the chosen opponent. |
 | 0.53.110 | Added Artificer’s Scrap Collector II reference to the upkeep roll screens. |
 | 0.53.109 | Placed Krampus’s Resolve Reject effect button below the card image. |

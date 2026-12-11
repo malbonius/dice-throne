@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.112. This patch builds on 0.53.111.
+Current version is Playtest 0.53.113. This patch builds on 0.53.112.
+
+## Reject count and Spirit discard previews — Playtest 0.53.113
+
+Krampus has a permanent Reject count, including zero, above attached tokens. The count opens the existing Reject deck viewer. Treant's optional Spirit payment screen explains the ability's benefit and updates the discard button with the selected Spirits and resulting damage or Barbed Vine.
 
 ## Alternate board previews — Playtest 0.53.112
 

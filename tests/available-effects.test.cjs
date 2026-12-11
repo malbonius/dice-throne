@@ -209,6 +209,26 @@ test('Freezer and Forge each sit in a dedicated row above attached tokens', () =
   assert.deepEqual(Object.keys(heroTokenRows(0)),['permanent']);
 });
 
+test('Krampus has a permanent Reject count even with no Rejects or attached tokens', () => {
+  for (const seat of [0,1]) {
+    const match=start(seat?[0,41]:[41,0]);
+    const player=match.players[seat];
+    player.rejects=[];
+    render();
+    assert.deepEqual(Object.keys(heroTokenRows(seat)),['permanent']);
+    const permanent=()=>heroTokenRows(seat).permanent;
+    assert.match(permanent(),/data-action="open-deck"[^>]+data-location="rejects"[^>]+aria-label="Rejects · 0\/3 in play/);
+    assert.match(permanent(),/krampus-rejects\.webp[^>]*><strong>0\/3<\/strong>/);
+    player.gift=1;
+    player.rejects=[0,1,2];
+    render();
+    assert.deepEqual(Object.keys(heroTokenRows(seat)),['permanent','attached']);
+    assert.match(permanent(),/<strong>3\/3<\/strong>/);
+    assert.match(heroTokenRows(seat).attached,/aria-label="Gift 1\/3"/);
+    assert.doesNotMatch(heroTokenStrip(1-seat),/data-location="rejects"/);
+  }
+});
+
 test('Corpses remain visible at zero and Nevermore follows its holder with live Vitality', () => {
   const match = start([19, 17]);
   match.stage = 'main1';
