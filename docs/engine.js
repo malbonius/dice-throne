@@ -254,6 +254,7 @@ function januarySpecialEffect(s,seat,type) {
 }
 
 function januaryEffectAllowed(s,seat,a) {
+ if(s.supportReroll)return false;
  if(!january2027(s))return true;
  if(s.stage==='discard'||s.stage==='turnEnd'||s.stage==='finished'||s.response?.january&&s.response.seat!==seat)return false;
  if(s.stage==='defenceException'||['spendInvisibility','cyclopsRecourse'].includes(a.type))return januarySpecialEffect(s,seat,a.type)&&!attackLocked(s);
@@ -341,7 +342,7 @@ function januaryCanRespond(s,seat,kind) {
 }
 
 function canPlayFromHand(state, seat) {
-  return [0,1].includes(seat) && (!state.response || state.response.seat === seat);
+  return !state.supportReroll && [0,1].includes(seat) && (!state.response || state.response.seat === seat);
 }
 
 function canPlayOffensiveModifier(state, seat) {
@@ -362,6 +363,7 @@ function beforeDefenceChoice(state) {
 }
 
 function cardChoices(s,seat,id) {
+ if(s.supportReroll)return [];
  if(january2027(s)){
   if(s.stage==='defenceException'||s.stage==='turnEnd')return [];
   if(!canPlayFromHand(s,seat)||seat!==s.active&&(!s.response?.january||attackLocked(s)))return [];
@@ -1114,6 +1116,7 @@ const ninjutsuOutcomes=s=>['two','delayedPoison',...(!s.pending.undefendable&&!s
   ['ninjaGain','targeting','sneakOffer','defence'].includes(s.ninjutsuReturnStage)?['undefendable']:[])];
 const canRerollMaul=s=>s.pending?.effect==='druidMaul'&&!s.pending.maulRerolled&&s.players[s.active].druidForm==='bear';
 function legal(state) {
+ if(state.supportReroll)return {resolveSupportReroll:cyclops.supportRerollIndices(state,state.supportReroll.seat).length>0,declineSupportReroll:true};
  if(state.response?.january){
    const {seat}=state.response;
    const actions=legal({...state,response:null});
@@ -1397,7 +1400,7 @@ function transition(previous, action, roll, random=Math.random, responseMode=fal
  try{return transitionStep(previous,action,roll,random,responseMode);}finally{psylocke.leave(context);}
 }
 function inlineEffectSeat(view) {
- if(view.response||!view.cards||attackLocked(view)||view.retry)return null;
+ if(view.supportReroll||view.response||!view.cards||attackLocked(view)||view.retry)return null;
  if(view.stage==='jeanBurnRoll'&&!view.jeanBurnRoll?.dice)return null;
  if(['income','discard','finished','nyraDamage'].includes(view.stage)||view.psyReveal||
     view.tacticalRemoval||view.tacticalOverflow||view.grimOverflow||view.honorOverflow||view.bloodOverflow)return null;
@@ -1405,6 +1408,7 @@ function inlineEffectSeat(view) {
  return 1-cardActor(view);
 }
 function transitionStep(previous, action, roll, random, responseMode){
+ if(previous.supportReroll&&!['resolveSupportReroll','declineSupportReroll'].includes(action.type))return previous;
  const january=january2027(previous);
  const handoff=previous.response?.january;
  if(previous.rollPowderExplosions?.length&&!previous.sideDamage&&previous.stage!=='finished'){
@@ -1446,6 +1450,8 @@ function transitionStep(previous, action, roll, random, responseMode){
  }
  psylocke.setState(next,true);if(next!==previous)psylocke.flush(next);
  if(next!==previous&&action.type!=='manifestSwap'&&!iceman.permitted(previous,next))return previous;
+ // Keep the originating roll and its queued effects in place while the recipient decides.
+ if(next.supportReroll)return next;
  if(next!==previous&&previous.resurrectNotices)delete next.resurrectNotices;
  if(next!==previous)next.players.forEach((player,seat)=>{
    if(next.stage==='finished'&&player.nevermoreSeat!==undefined){
@@ -1504,6 +1510,7 @@ function transitionStep(previous, action, roll, random, responseMode){
  return next;
 }
 function transitionCore(previous, action, roll, random, bypassResponse) {
+  if(previous.supportReroll)return cyclops.resolveSupportOffer(previous,action,roll);
   if(!previous.psyReveal){const result=deadpool.handle(previous,action,roll,random,bypassResponse);if(result!==undefined)return result;}
   if(previous.deadpoolRps||previous.deadpoolTask&&previous.stage==='deadpoolChoices')return previous;
   if(!previous.psyReveal){const result=santa.handle(previous,action,roll,random,bypassResponse);if(result!==undefined)return result;}

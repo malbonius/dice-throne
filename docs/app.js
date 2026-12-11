@@ -220,7 +220,7 @@ const statusNotes = {
   dissolution:'Positive, stack limit 2. In your own Main Phase spend one to heal a chosen player 2, or remove one Negative Status Effect from that player.',
   disruption:'Negative, stack limit 1. During Upkeep choose to lose 1 CP or receive 2 damage. If you cannot pay CP, take the damage. Then remove the token. Damage joins the other Upkeep damage.', 
   battlePlan:'Positive, stack limit 4. Each option once per turn: spend 1 to examine an opponent’s hand; spend 3 to inspect your top 3, take up to 1 Leadership card and discard/order the rest; spend 3 to inflict Focus Fire. Incoming gains arrive as one batch; spend existing tokens before collecting excess.',
-  support:'Positive, stack limit 3. Spend 1 to give any player 1 CP or reroll one of their dice; spend 3 to let any player draw 1. No turn limit. Incoming gains arrive as one batch; existing tokens may be spent before collecting excess. Ultimate dice cannot be altered.',
+  support:'Positive, stack limit 3. Spend 1 to give any player 1 CP or let them choose whether to reroll one of their dice; spend 3 to let any player draw 1. No turn limit. Incoming gains arrive as one batch; existing tokens may be spent before collecting excess. Ultimate dice cannot be altered.',
   focusFire:'Negative, persistent, stack limit 2. Each token adds +1 incoming Attack damage as an Attack Modifier. Cannot increase pure damage or non-Attack damage.', 
   electrokinesis:'Stack limit 4. Once per turn in your own Main Phase, spend 4 to draw a card. If gaining beyond the limit in that window, you may draw before adding the excess tokens.',
   mjolnir:'Companion. Discard one card when allowed to act to throw or retrieve your own Mjölnir. Throw: move to an opponent and deal 1 isolated undefendable damage. Retrieve: move back to Thor and gain Electrokinesis. Ability movements do not require a discard.',
@@ -1992,7 +1992,7 @@ function rollRequestPanel(request) {
 }
 
 const rerollActions = new Set([
-  'rerollDuel', 'rerollSkyward', 'gambitMagicReroll', 'mysticWildReroll',
+  'rerollDuel', 'rerollSkyward', 'gambitMagicReroll', 'mysticWildReroll','resolveSupportReroll',
   'spiderSenseReroll', 'widowDefenceReroll', 'abilityReroll', 'effectRetry',
   'retryDie', 'extraDefence', 'stormOppReroll', 'rerollUndead', 'rerollReload',
   'rerollMesmerized', 'nyraReroll', 'titheReroll'
@@ -2046,7 +2046,7 @@ function effectRollOnCurrentScreen(view, type) {
 }
 
 function rollsOnCurrentScreen(view, type) {
-  if (['roll','defend','retryDie','gambitMagicReroll','rerollUndead','rerollMesmerized','stormOppReroll'].includes(type) ||
+  if (['roll','defend','retryDie','gambitMagicReroll','rerollUndead','rerollMesmerized','stormOppReroll','resolveSupportReroll'].includes(type) ||
       effectRollOnCurrentScreen(view,type)) return true;
   if (type==='effectRetry' && view.pending?.tempestChi) return true;
   if (!rerollActions.has(type)) return false;
@@ -2648,7 +2648,15 @@ function arena(seat, responding, decisionSeat) {
       rerolls.push({type:'widowDefenceReroll',limit:state.defenceDice.length,label:'Reroll with Sabotage'});
     return rerolls;
   };
-  if(state.deadpoolRps){
+  if(state.supportReroll){
+    const offer=state.supportReroll;
+    phase='Support';heading=`${names[offer.seat]} may reroll one die`;
+    detail='Choose one of your dice, or keep the current roll. The Support token has already been spent.';
+    const indices=cyclops.supportRerollIndices(state,offer.seat);
+    content=(indices.length?chooseDiceTray(rollContext(state),'resolveSupportReroll','Reroll selected die',{
+      canPick:(_,index)=>indices.includes(index)
+    }):'')+button('declineSupportReroll','Keep current roll');
+  } else if(state.deadpoolRps){
     const r=state.deadpoolRps;phase='Rock, Paper, Scissors';
     if(['first','second'].includes(r.step)){
       heading=`${names[responding]} · choose privately`;
@@ -3893,7 +3901,8 @@ function arena(seat, responding, decisionSeat) {
   effectPanels[otherSeat] = effectPanel(otherEffects, otherSeat, otherEffectsTitle);
   const playing = state.stage !== 'finished';
   const decisionName = names[decisionSeat];
-  const tokenRoll = testRoll ? testRoll.token : state.stage==='undeadReady'?{token:'undead',seat:state.active}:preparedToken ?? currentTokenRoll(state,allowed);
+  const tokenRoll = state.supportReroll ? {token:'support',seat:state.supportReroll.source} :
+    testRoll ? testRoll.token : state.stage==='undeadReady'?{token:'undead',seat:state.active}:preparedToken ?? currentTokenRoll(state,allowed);
   const recentTokenResult = !testRoll && !['defence','defenceResponse'].includes(state.stage) &&
     state.gunContest?.kind!=='duel' && lastTokenResult?.next === state
     ? tokenRollReference(lastTokenResult.token) + rollResultTray(lastTokenResult) : '';
@@ -4066,6 +4075,7 @@ function effectPanel(rows, seat, title, initiallyOpen = false) {
 }
 
 function matchEffects(state, responding, renderButton) {
+  if(state.supportReroll)return [];
   const rows = [];
   const allowed = action => januaryEffectAllowed(state,responding,action);
   if(january2027(state)){
@@ -4194,7 +4204,8 @@ function matchEffects(state, responding, renderButton) {
   const supportButtons = indexed('spendSupport',support);
   const supportCost = kind=>support.find(choice=>choice.kind===kind)?.cost;
   fixedCosts('support','Support','support', [
-    [supportCost('reroll'),pickDice('spendSupport','Spend Support · reroll a die',support)],
+    [supportCost('reroll'),pickDice('spendSupport','Spend Support · reroll one of your dice',support)],
+    ...support.flatMap(({kind,cost,index},i)=>kind==='reroll'&&!Number.isInteger(index)?[[cost,supportButtons[i]]]:[]),
     ...['cp','draw'].map(kind=>[supportCost(kind),heroChoiceGroups(support,(choice,i)=>choice.kind===kind?supportButtons[i]:'')])
   ]);
   const recourse=cyclops.canRecourse(state,responding);
@@ -5326,7 +5337,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.110'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.111'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

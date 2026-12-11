@@ -12,8 +12,8 @@ for (const [, file] of html.matchAll(/<script src="\.\/((?:heroes\/[^"]+|damage|
 }
 const app = fs.readFileSync(path.join(docs, 'app.js'), 'utf8');
 vm.runInContext(app.slice(app.indexOf('function effectPriorityView('), app.indexOf('function transitionWithRerolls(')), match);
-const {createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus, forgemaster} = vm.runInContext(
-  '({createMatch, transitionOnMatchScreen, cardChoices, cardActor, legal, startSideDamage, upkeepIncoming, grantStatus, forgemaster})', match);
+const {createMatch, transitionOnMatchScreen, cardChoices, cardActor, actor, legal, startSideDamage, upkeepIncoming, grantStatus, forgemaster, cyclops} = vm.runInContext(
+  '({createMatch, transitionOnMatchScreen, cardChoices, cardActor, actor, legal, startSideDamage, upkeepIncoming, grantStatus, forgemaster, cyclops})', match);
 const random = () => 0.37;
 const plain = value => JSON.parse(JSON.stringify(value));
 
@@ -42,6 +42,68 @@ function announce(state, ability, faces) {
   assert.equal(state.stage, 'announce', ability);
   return state;
 }
+
+test('Support gives the chosen opponent control of their optional reroll', () => {
+  for (const rules of ['jan2027','classic']) for (const owner of [0,1]) {
+    const heroes=owner?[0,32]:[32,0];
+    let state=begin(heroes,rules,1-owner);
+    state.players[owner].support=1;
+    state=announce(state,'Smack',[1,1,1,2,4]);
+    if(rules==='jan2027'){
+      state=step(state,'accept');
+      assert.equal(state.response.seat,owner);
+    }
+    const choice=cyclops.supportChoices(state,owner).findIndex(c=>c.kind==='reroll'&&c.target===1-owner);
+    assert.ok(choice>=0);
+    const original=plain(state.dice);
+    const offer=step(state,'spendSupport',{choice,effectSeat:state.response?undefined:cardActor(state)===owner?undefined:owner},[6]);
+    assert.deepEqual(plain(offer.dice),original,'Making an offer cannot change the roll');
+    assert.equal(offer.players[owner].support,0);
+    assert.equal(actor(offer),1-owner);
+    assert.equal(cardActor(offer),1-owner);
+    assert.equal(legal(offer).declineSupportReroll,true);
+    assert.equal(step(offer,'accept'),offer);
+    assert.equal(step(offer,'resolveSupportReroll',{index:5}),offer);
+    const declined=step(plain(offer),'declineSupportReroll');
+    assert.deepEqual(plain(declined.dice),original);
+    assert.equal(declined.players[owner].support,0);
+    assert.equal(declined.stage,'announce');
+    assert.equal(declined.supportReroll,undefined);
+    const rerolled=step(plain(offer),'resolveSupportReroll',{index:2},[6]);
+    assert.deepEqual(plain(rerolled.dice),[1,1,6,2,4]);
+    assert.equal(rerolled.players[owner].support,0);
+    assert.equal(rerolled.stage,'offence');
+    assert.equal(rerolled.pending,null);
+    assert.equal(rerolled.supportReroll,undefined);
+  }
+});
+
+test('Support may reroll the spender’s own die, and an opposed-roll recipient can select only their die', () => {
+  for (const rules of ['jan2027','classic']) {
+    let state=begin([32,37],rules);
+    state.players[0].support=2;
+    state=step(state,'begin');
+    state=step(state,'roll',{},[1,2,3,4,5]);
+    const own=cyclops.supportChoices(state,0).findIndex(c=>c.kind==='reroll'&&c.index===3);
+    state=step(state,'spendSupport',{choice:own},[6]);
+    assert.deepEqual(plain(state.dice),[1,2,3,6,5]);
+    assert.equal(state.players[0].support,1);
+    assert.equal(state.supportReroll,undefined);
+
+    state.pending={attack:true,name:'Hand to Hand',damage:5,grossDamage:5,returnDamage:0};
+    state.stage='rogueSkyward';
+    state.rogueRoll={kind:'skyward',seat:1,dice:[4,2],resume:'defence'};
+    const choice=cyclops.supportChoices(state,0).findIndex(c=>c.kind==='reroll'&&c.target===1);
+    const offer=step(state,'spendSupport',{choice,effectSeat:cardActor(state)===0?undefined:0},[5]);
+    assert.ok(offer.supportReroll);
+    assert.deepEqual(plain(offer.rogueRoll.dice),[4,2]);
+    assert.equal(step(offer,'resolveSupportReroll',{index:1}),offer);
+    const result=step(offer,'resolveSupportReroll',{index:0},[5]);
+    assert.deepEqual(plain(result.rogueRoll.dice),[5,2]);
+    assert.equal(result.stage,'rogueSkyward');
+    assert.equal(result.players[0].support,0);
+  }
+});
 
 test('Quick Footwork can change Duelist’s Guard Break roll before it resolves', () => {
   for (const rules of ['jan2027','classic']) {

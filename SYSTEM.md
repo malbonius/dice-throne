@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.110. This patch builds on 0.53.109.
+Current version is Playtest 0.53.111. This patch builds on 0.53.110.
+
+## Optional Support reroll — Playtest 0.53.111
+
+Spending Support on another player's dice creates a saved recipient decision. The recipient selects one of their own unlocked dice or keeps the current roll. The token is spent on making the offer, and the original roll and timing window are preserved until the recipient decides. Self-rerolls retain the existing dice picker. An accepted reroll uses normal announcement invalidation and dice tracking.
 
 ## Artificer upkeep reference — Playtest 0.53.110
 

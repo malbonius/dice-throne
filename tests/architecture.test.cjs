@@ -2477,6 +2477,44 @@ function checkMatchInterface() {
   }
 
   const incomingSmack = () => ({name:'Smack',attack:true,damage:6,grossDamage:6,returnDamage:0});
+  for(const [accept,testMode] of [[false,false],[true,false],[true,true]]){
+    const offered=showUiScenario([32,0],'defenceResponse',{
+      pending:incomingSmack(),defenceDice:[1,2,3]
+    });
+    offered.players[0].support=1;
+    vm.runInContext('Math.random=()=>.9;',context);
+    redrawUiScenario();
+    const choice=engine.supportChoices(offered,0).findIndex(option=>option.kind==='reroll'&&option.target===1);
+    assert.match(arenaMarkup(),/Offer Barbarian a reroll/);
+    match.click('spendSupport',undefined,`data-choice="${choice}"`);
+    assert.deepEqual(savedMatch().defenceDice,[1,2,3]);
+    assert.equal(savedMatch().players[0].support,0);
+    context=mount();
+    assert.match(arenaMarkup(),/decision-owner" data-player="1"/);
+    assert.match(arenaMarkup(),/Barbarian may reroll one die/);
+    assert.match(arenaMarkup(),/data-action="resolveSupportReroll"[^>]*disabled/);
+    assert.match(arenaMarkup(),/data-action="declineSupportReroll"/);
+    assert.doesNotMatch(arenaMarkup(),/data-action="resolveDefence"|data-action="spendSupport"/);
+    if(accept){
+      match.click('pick-match-die',1);
+      vm.runInContext(`Math.random=()=>.9; testToggle.checked=${testMode};`,context);
+      match.click('resolveSupportReroll');
+      if(testMode){
+        match.click('test-die-slot',0);
+        match.click('test-die-face',6);
+        match.click('test-dice-confirm');
+        vm.runInContext('testToggle.checked=false; render();',context);
+      }
+      assert.deepEqual(savedMatch().defenceDice,[1,6,3]);
+    } else {
+      match.click('declineSupportReroll');
+      assert.deepEqual(savedMatch().defenceDice,[1,2,3]);
+    }
+    assert.equal(savedMatch().supportReroll,undefined);
+    assert.equal(savedMatch().stage,'defenceResponse');
+    assert.equal(savedMatch().players[0].support,0);
+    assert.match(arenaMarkup(),/data-action="resolveDefence"/);
+  }
   const vengeful = showUiScenario([0,39],'defenceResponse',{
     pending:incomingSmack(),
     defenceDice:[6,1,1]
@@ -3029,11 +3067,25 @@ function checkMatchInterface() {
   support.players.forEach(player => {player.hand = [];});
   context.testMatch = plain(support);
   vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .9; render();', context);
-  match.click('open-effect-dice', undefined, 'data-effect-seat="1"');
-  match.click('pick-card-die', 1);
-  match.click('confirm-card-dice');
+  const supportOffer=engine.supportChoices(support,1).findIndex(option=>option.kind==='reroll'&&option.target===0);
+  match.click('spendSupport', undefined, `data-choice="${supportOffer}"`);
+  assert.deepEqual(savedMatch().dice,[1,2,3,5,6]);
+  match.click('pick-match-die',1);
+  match.click('resolveSupportReroll');
   assert.deepEqual(savedMatch().dice, [1,6,3,5,6]);
   assert.equal(savedMatch().players[1].support, 0);
+
+  const ownSupport=start(engine,[32,0]);
+  Object.assign(ownSupport,{stage:'offence',attempts:1,dice:[1,2,3,5,6]});
+  ownSupport.players[0].support=1;
+  ownSupport.players.forEach(player=>player.hand=[]);
+  context.testMatch=ownSupport;
+  redrawUiScenario();
+  match.click('open-effect-dice');
+  match.click('pick-card-die',1);
+  match.click('confirm-card-dice');
+  assert.deepEqual(savedMatch().dice,[1,6,3,5,6]);
+  assert.equal(savedMatch().players[0].support,0);
 
   const probability = start(engine, [29, 0]);
   Object.assign(probability,{stage:'offence',attempts:1,dice:[1,2,3,5,6]});

@@ -32,14 +32,39 @@ const cyclops=(()=>{
  function busy(s){return !!(s.cardRoll||s.retry||s.conjureTask||s.scarletJinx||s.lokiTask||s.lokiIllusion||s.lokiBag||s.strangeTask||s.premonitionTask||s.widowTask||s.widowReveal||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.growth||s.mainChoice||s.mainAction||s.forgeTask||s.shapeOverflow||s.ravenFeathers||s.grimOverflow||s.tacticalOverflow||s.tacticalRemoval||s.honorOverflow||s.bloodOverflow||s.mesmerizeRoll);}
  function choosing(s){return !!(s.cyclopsTask&&s.stage==='cyclopsSequence'&&['hand','scout','defence'].includes(s.cyclopsTask.queue[0]?.kind));}
  function canSpend(s,seat){return !!(s.cards&&!busy(s)&&!choosing(s)&&s.stage!=='finished'&&s.stage!=='discard'&&!s.sideDamage&&(!attackLocked(s)||seat===s.active));}
+ function supportRerollIndices(s,seat){
+  const ctx=rollContext(s);
+  if(!ctx||attackLocked(s))return [];
+  return ctx.dice.flatMap((_,index)=>dieOwner(ctx,index)===seat&&!iceman.contextLocked(s,ctx,index)?[index]:[]);
+ }
  function supportChoices(s,seat){
-  const p=s.players[seat];if(!s.cards||!p.support||s.stage==='finished'||s.stage==='discard'||choosing(s)||seat!==s.active&&attackLocked(s)||s.sideDamage&&!(s.widowAgility||s.stage==='evasion'))return [];
+  const p=s.players[seat];if(!s.cards||!p.support||s.supportReroll||s.stage==='finished'||s.stage==='discard'||choosing(s)||seat!==s.active&&attackLocked(s)||s.sideDamage&&!(s.widowAgility||s.stage==='evasion'))return [];
   if(busy(s)&&!s.cardRoll&&!s.widowAgility&&!s.widowBombRoll&&!s.cosmicRayRoll&&!s.scarletJinx&&!s.lokiBag)return [];
-  const ctx=rollContext(s),locked=!!attackLocked(s),result=[];
+  const ctx=rollContext(s),result=[];
   if(!busy(s)&&!s.sideDamage)for(let target=0;target<2;target++)result.push({kind:'cp',cost:1,target,label:`Gain 1 CP · ${heroNames(s)[target]}`});
-  if(ctx&&!locked)ctx.dice.forEach((value,index)=>{if(!iceman.contextLocked(s,ctx,index))result.push({kind:'reroll',cost:1,index,target:dieOwner(ctx,index),label:`Reroll ${heroNames(s)[dieOwner(ctx,index)]}’s die ${index+1} (${value})`});});
+  for(const index of supportRerollIndices(s,seat))result.push({kind:'reroll',cost:1,index,target:seat,label:`Reroll your die ${index+1} (${ctx.dice[index]})`});
+  const opponent=1-seat;
+  if(supportRerollIndices(s,opponent).length)result.push({kind:'reroll',cost:1,target:opponent,label:`Offer ${heroNames(s)[opponent]} a reroll`});
   if(p.support>=3&&!busy(s)&&!s.sideDamage)for(let target=0;target<2;target++)result.push({kind:'draw',cost:3,target,label:`Spend 3 Support · ${heroNames(s)[target]} draws 1`});
   return result;
+ }
+ function rerollSupport(s,index,roll){
+  const ctx=rollContext(s),before=ctx.dice.slice();
+  ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar);
+  if(ctx.scalar)s.effectDie=ctx.dice[0];
+  releaseChangedAnnouncement(s,ctx,before);
+ }
+ function resolveSupportOffer(previous,action,roll){
+  const offer=previous.supportReroll,reroll=action.type==='resolveSupportReroll';
+  if(!offer||!reroll&&action.type!=='declineSupportReroll')return previous;
+  if(reroll&&!supportRerollIndices(previous,offer.seat).includes(action.index))return previous;
+  const s=structuredClone(previous);
+  delete s.supportReroll;
+  if(reroll)rerollSupport(s,action.index,roll);
+  s.log.unshift(reroll
+    ?`${heroNames(s)[offer.seat]} accepts Support and rerolls die ${action.index+1}.`
+    :`${heroNames(s)[offer.seat]} declines the Support reroll.`);
+  return s;
  }
  function battleChoices(s,seat){
   const p=s.players[seat];if(!p.battlePlan||!canSpend(s,seat))return [];
@@ -96,7 +121,7 @@ const cyclops=(()=>{
    battlePlan: (state, seat) => gain(state, seat, 'battlePlan'),
    support: (state, seat) => gain(state, seat, 'support')
   },
-  id,board,upgrades,cards,promoId:34,leadershipIds,isLeadership,count,other,onCardPlayed,stage,begin,gain,focus,pump,ability,refresh,supportChoices,battleChoices,canRecourse,choosing,
+  id,board,upgrades,cards,promoId:34,leadershipIds,isLeadership,count,other,onCardPlayed,stage,begin,gain,focus,pump,ability,refresh,supportChoices,supportRerollIndices,resolveSupportOffer,battleChoices,canRecourse,choosing,
   initialize(s,seat){Object.assign(s.players[seat],{support:0,battlePlan:0});},
   complexity: 4,
   defenceDiceCount:()=>3,
@@ -153,7 +178,10 @@ const cyclops=(()=>{
      const taskCard=task?.seat===target?task.exclude:undefined;
      drawCards(s.players[target],1,random,taskCard??pendingRollCard(s,target));
     }
-    if(option.kind==='reroll'){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[option.index]=rerollDie(roll,ctx.dice,option.index,ctx.scalar);if(ctx.scalar)s.effectDie=ctx.dice[0];releaseChangedAnnouncement(s,ctx,before);}
+    if(option.kind==='reroll'){
+     if(option.target===seat)rerollSupport(s,option.index,roll);
+     else s.supportReroll={seat:option.target,source:seat};
+    }
     s.log.unshift(`${heroNames(s)[seat]} spends Support: ${option.label}.`);
    }
    if(a.type==='spendBattlePlan'){

@@ -1,12 +1,12 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.110';
+const version = '0.53.111';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","ecf475a7acdfebb8c0a7ca31f6a385c5cd055b986fa15bd3ba31aa0c411fe9b9",19031],
+  ["index.html","8850c8f8be9b02931b130047af65449ebd757b6c23b061da85599088e0e5dc96",19031],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
   ["match-ui.css","b91afad5a2cc53eac314a4c84a951f4ad5bb562b3419f100ad0dfd757fd0bab3",36450],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
@@ -43,7 +43,7 @@ const manifest = /* manifest:start */
   ["heroes/scarlet-witch.js","5ba4d40842822685c3856c4d6905b17f83e8128743343fa75538c9b74786b695",12849],
   ["heroes/spider-man.js","a33d20cbb86bb6f77b34dffcc68336081dd0ef9cc20ea7417ed9ebaae050d87f",8333],
   ["heroes/thor.js","f47b6150bc0f9188a2881749d1ffdb583f3ee6f1db0fbf244e6c731e8a2c5e6e",15196],
-  ["heroes/cyclops.js","5030faed595fde90a83db2fd898798d7e0e48900fd2a893b7c0f4fdc9017c8f1",17954],
+  ["heroes/cyclops.js","b7a951d9c32ea04a69b9a9498d3bb607c4e4c6aaaf921804617c3cde897484e2",19076],
   ["heroes/gambit.js","c690eadd0eed6802e06bd4dc2b9c33dab489932beecd58ed91f60a88d032391d",19026],
   ["heroes/iceman.js","b1e2ffb3d24d6515d5a9a5ae43c062a19467a4eb4c95f5b23295edae06529470",13982],
   ["heroes/jean-grey.js","2ddc7e40c228805cefad0204964c578a3aa683f5f2ce0e0cac519ded4075a2f7",14574],
@@ -58,10 +58,10 @@ const manifest = /* manifest:start */
   ["heroes/deadpool.js","c023f3545a8dd345fb4d8f3f172363ecef8f98892b8f5bd4c9555e5dbf4c998a",17411],
   ["damage.js","c9dbea82ea98cb2efe0c348e8e7603e00846bb17faa972571fdc66cc51b54b80",8395],
   ["turn.js","01567c4337643b58d79fbebe4ed745d2ae9ce5f58963e8c60daf8d4516a7b7fa",17733],
-  ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
-  ["engine.js","938a5df67332949c439942d074f977138724dced7083d71f7e8ac7de7ab2292e",247917],
+  ["rolls.js","fef172fefe916486d7d28409929b7681a5d4223d3970d0047741d9251d4023a9",16369],
+  ["engine.js","39ce548149409e6c03a9fd6608bd34570075ea68388552658622797234bdeba1",248506],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","067e9e54407d9f7c7fed0f5cbafab58035f22aa30a271b8931d06528f1952cc7",341712],
+  ["app.js","9122846009f471d55bc9a5782f0a1555fa8835c34296166a7974c06c305c881e",342566],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],

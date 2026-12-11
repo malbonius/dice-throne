@@ -184,6 +184,7 @@ function pendingActionSeat(state, forCards = false) {
 
 
 function actor(state) {
+  if(state.supportReroll)return state.supportReroll.seat;
   const seat = pendingActionSeat(state);
   if (seat !== undefined) return seat;
   if(state.stage==='sunMarked'&&!attackLocked(state))return 1-state.active;
@@ -224,6 +225,7 @@ function actor(state) {
 }
 
 function cardActor(state) {
+  if(state.supportReroll)return state.supportReroll.seat;
   if (state.response?.seat != null) return state.response.seat;
   if(january2027(state)&&!state.retry&&(
     ['announce','defenceResponse','damage','sideDamage'].includes(state.stage)||
