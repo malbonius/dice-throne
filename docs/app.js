@@ -1634,16 +1634,24 @@ function tokenRollReference(source, heading) {
   </div>`;
 }
 
-function cardRollReference(source, heading) {
+function cardRollReference(source, heading, crop) {
   if (!Number.isInteger(source?.id)) return '';
   const {seat,id} = source;
   const {name} = seatCard(state,seat,id);
-  const bounds = heroId(state,seat)===wolverine.id && [27,28,29].includes(id)
-    ? [6,74,96,98] : cardEffectBounds;
+  const bounds = crop ?? (heroId(state,seat)===wolverine.id && [27,28,29].includes(id)
+    ? [6,74,96,98] : cardEffectBounds);
   return `<div class="ability-reference" role="group" aria-label="Card roll effects"><div>
     ${heading===name?'':`<div><strong>${name}</strong></div>`}
     ${printedAbility(seat,name,bounds,id)}
   </div></div>`;
+}
+
+function scrapCollectorRollReference(heading, action) {
+  const scrap = state.artRoll?.kind==='scrap' ? state.artRoll : null;
+  if (!scrap && action?.type!=='collectSynth') return '';
+  const seat = scrap?.seat ?? state.active;
+  const id = state.players[seat].upgrades?.['Scrap Collector'];
+  return cardRollReference({seat,id},heading,[10,17,94,43]);
 }
 
 function alchemistLabReference(seat, heading) {
@@ -1971,7 +1979,8 @@ function rollRequestPanel(request) {
     <h2 tabindex="-1" id="action-title">${heading}</h2>
     ${setup ? '' : damageStrip(request.next ?? state)}
     ${tied ? '<p>Tied initiative. Roll again to break the tie.</p>' : ''}
-    ${setup ? '' : tokenRollReference(token,heading) || cardRollReference(card,heading) || aceRollReference(ace,heading) ||
+    ${setup ? '' : tokenRollReference(token,heading) || cardRollReference(card,heading) ||
+      scrapCollectorRollReference(heading,request.action) || aceRollReference(ace,heading) ||
       (request.rollType==='alchemistUpkeep' ? alchemistLabReference(state.active,heading) : '') ||
       (request.rollType==='gambitHighStakes' ? highStakesReference(state.active,request.count) : '') ||
       defenceReference() + (abilityRollActions.has(request.rollType) || rerollActions.has(request.rollType)
@@ -3910,6 +3919,7 @@ function arena(seat, responding, decisionSeat) {
     ${tokenRollReference(tokenRoll,heading) ||
       (labSeat!==undefined ? alchemistLabReference(labSeat,heading) : '') ||
       cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action),heading) ||
+      scrapCollectorRollReference(heading,testRoll?.action) ||
       aceRollReference(testRoll?.ace ?? gambitAceForRoll(state),heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
@@ -5316,7 +5326,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.109'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.110'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

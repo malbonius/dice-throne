@@ -2436,6 +2436,46 @@ function checkMatchInterface() {
   };
   const redrawUiScenario = () => vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
 
+  for (const [seat,testMode] of [[0,false],[1,true]]) {
+    const collector=start(engine,seat?[0,9]:[9,0],seat);
+    collector.rules='jan2027';
+    collector.players.forEach(player=>player.hand=[]);
+    collector.players[seat].upgrades['Scrap Collector']=23;
+    context.testMatch=collector;
+    vm.runInContext(`Math.random=()=>.9; testToggle.checked=${testMode};`,context);
+    redrawUiScenario();
+    match.click('collectSynth');
+    const assertScrapReference=()=>{
+      assert.match(arenaMarkup(),new RegExp(`data-seat="${seat}" data-card="23" alt="Printed Scrap Collector II effects"`));
+      assert.equal(match.abilityScans.find(scan=>scan.dataset.card==='23')?.src,'hero-9-card-23.webp');
+      assert.equal((arenaMarkup().match(/alt="Printed Scrap Collector II effects"/g)??[]).length,1);
+      assert.doesNotMatch(arenaMarkup(),/>Back to hand<\/button>/);
+    };
+    assertScrapReference();
+    match.click('inspect-card',23,`data-seat="${seat}"`);
+    assert.equal(viewerImage.src,'hero-9-card-23.webp');
+    element('viewer').close();
+    if(testMode){
+      match.click('test-die-slot',0);
+      match.click('test-die-face',4);
+      match.click('test-dice-confirm');
+    } else {
+      assert.match(arenaMarkup(),/aria-label="Unrolled dice"/);
+      match.click('roll-request');
+    }
+    assertScrapReference();
+    context=mount();
+    assertScrapReference();
+    match.click('advance-roll');
+    assertScrapReference();
+    match.click('resolveArtRoll');
+    if(savedMatch().response)match.click('passResponse');
+    assert.equal(savedMatch().players[seat].synth,5);
+    assert.equal(savedMatch().stage,'upkeep');
+    assert.doesNotMatch(arenaMarkup(),/alt="Printed Scrap Collector II effects"/);
+    vm.runInContext('testToggle.checked=false;',context);
+  }
+
   const incomingSmack = () => ({name:'Smack',attack:true,damage:6,grossDamage:6,returnDamage:0});
   const vengeful = showUiScenario([0,39],'defenceResponse',{
     pending:incomingSmack(),

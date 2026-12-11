@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.109. This patch builds on 0.53.108.
+Current version is Playtest 0.53.110. This patch builds on 0.53.109.
+
+## Artificer upkeep reference — Playtest 0.53.110
+
+Scrap Collector II displays the equipped upgrade card’s printed roll effect in the pending roll, result and resolution screens. The reference opens the full upgrade for inspection.
 
 ## Krampus Reject layout — Playtest 0.53.109
 

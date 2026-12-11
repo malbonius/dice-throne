@@ -1,12 +1,12 @@
 // Generated manifest: run node tools/build-offline-manifest.cjs after changing runtime files.
 const scope = self.registration.scope;
 const cachePrefix = 'dice-throne:' + scope + ':';
-const version = '0.53.109';
+const version = '0.53.110';
 const assetCacheName = cachePrefix + 'verified-assets-v1';
 const manifest = /* manifest:start */
 [
   ["game-session.js","5276701f0a0c55990fc6da86a3241327ed4820159ef0091a9d13e29131b6b7dd",3615],
-  ["index.html","ae69719df00a8dd172bbb8bdc98c6ba2d5debc23f67913a21641562dbc7ab49c",19031],
+  ["index.html","ecf475a7acdfebb8c0a7ca31f6a385c5cd055b986fa15bd3ba31aa0c411fe9b9",19031],
   ["dice-throne-logo.png","65d89b6a2a74f0b707d8ee6adc88ed95a22d6ee3984483ea491a8a92872f9894",428199],
   ["match-ui.css","b91afad5a2cc53eac314a4c84a951f4ad5bb562b3419f100ad0dfd757fd0bab3",36450],
   ["manifest.webmanifest","ea66b091678850f7fc7583f107d7638f59481325adf743fb970a9f63b5db87a4",542],
@@ -61,7 +61,7 @@ const manifest = /* manifest:start */
   ["rolls.js","598ee8e0da14f5d242d6cfec9697d421032267240ee56408d843e02c41306510",16253],
   ["engine.js","938a5df67332949c439942d074f977138724dced7083d71f7e8ac7de7ab2292e",247917],
   ["integration.js","4dfae0ca0759527cff37419a2c1f969f8f1eae883943ac028a831a7a56165f47",7706],
-  ["app.js","927c4a931537abaa0b1e4c308b15ea9dc3161bbcb786227d8fd747cb244b10f6",341216],
+  ["app.js","067e9e54407d9f7c7fed0f5cbafab58035f22aa30a271b8931d06528f1952cc7",341712],
   ["art-shared.js","472bc21bf3f6573b26eb914cf9b42ac1a71d9e36a2ed36f023cf9429eb0c377e",1449],
   ["art-shared-marvel.js","6a922d0e94040a06f4b3ef198a0676590f45bc6ef1a22bb39455917047474d5d",648],
   ["art-hero-1.js","29f4ad016c12c3a91359f6c4b7080432d89461f0a16c75e455ab7ba13146f86d",864],
