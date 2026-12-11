@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.111. This patch builds on 0.53.110.
+Current version is Playtest 0.53.112. This patch builds on 0.53.111.
+
+## Alternate board previews — Playtest 0.53.112
+
+The Board viewer shares form metadata with the active hero portraits and opens on the form in play. Named buttons select the full-board scans for Jean Grey/Dark Phoenix, Pale Lady/Werewolf, the two Cursed Pirate sides and all three Druid forms. The selected form is local to the viewer, with a separate in-play marker. The preview remains selected when browsing equipped upgrades and resets to the actual form each time the viewer opens.
 
 ## Optional Support reroll — Playtest 0.53.111
 

@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.111
+# Dice Throne Offline — Playtest 0.53.112
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.111
+## Latest update — 0.53.112
 
-- Cyclops’s Support offers the opponent a choice to reroll one of their own dice or keep their current result.
+- The Board viewer lets you inspect every form of Jean Grey, Pale Lady, Cursed Pirate and Druid independently of the current gameplay form.
 
-Apply this patch over 0.53.110.
+Apply this patch over 0.53.111.
 
 ## Previous releases
 
 | Version | Summary |
 |---|---|
+| 0.53.111 | Made Support rerolls optional for the chosen opponent. |
 | 0.53.110 | Added Artificer’s Scrap Collector II reference to the upkeep roll screens. |
 | 0.53.109 | Placed Krampus’s Resolve Reject effect button below the card image. |
 | 0.53.108 | Fixed Wolverine’s Vengeful lock and added a clear way to continue at the token stack limit. |
