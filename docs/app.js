@@ -1566,6 +1566,8 @@ function currentTokenRoll(view, allowed = {}) {
   const {active, stage} = view;
   if (view.retry || view.cardRoll?.id != null) return null;
   if (view.cardRoll) return {token:'wellspring', seat:view.cardRoll.seat};
+  // Mesmerize interrupts another player's roll, which remains pending underneath it.
+  if (view.mesmerizeRoll) return {token:'mesmerize',seat:view.mesmerizeRoll.seat};
   if (view.seraphRoll) {
     const {kind, seat} = view.seraphRoll;
     return {token:kind==='blinding'?'blindingLight':'flight', seat};
@@ -1590,7 +1592,7 @@ function currentTokenRoll(view, allowed = {}) {
   const roll = [
     ['deadpoolDonutRoll','donut'], ['santaNogRoll','eggNog'], ['alphaRoll','alpha'],
     ['jeanBurnRoll','phoenixBurn'], ['cosmicRayRoll','cosmicRay'], ['widowAgility','agility'],
-    ['sunGemRoll','chargedGem'], ['mesmerizeRoll','mesmerize'], ['guardBreakRoll','guardBreak'],
+    ['sunGemRoll','chargedGem'], ['guardBreakRoll','guardBreak'],
     ['woundRoll','wound'], ['gunReload','reload'], ['samuraiRoll','backStrike'], ['horseRoll','grim'],
     ['undeadRoll','undead']
   ].find(([key]) => view[key]);
@@ -5381,7 +5383,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.113'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.114'},'result');
   }
   DTBridge.queueResult(localStorage,capturedResult);outboxError=false;
  }catch{outboxError=true;}

@@ -1,6 +1,10 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.113. This patch builds on 0.53.112.
+Current version is Playtest 0.53.114. This patch builds on 0.53.113.
+
+## Mesmerize roll display — Playtest 0.53.114
+
+The pending Mesmerize roll takes precedence over its interrupted token roll when selecting the displayed token reference. This prevents the same Mesmerize result from appearing as a separate recent roll while awaiting resolution. The original Bleed dice resume after Mesmerize resolves or its selected die is rerolled.
 
 ## Reject count and Spirit discard previews — Playtest 0.53.113
 

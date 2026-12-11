@@ -1335,6 +1335,58 @@ function checkMatchInterface() {
   match.click('resolveBleed');
   assert.equal(savedMatch().players[0].bleed,1);
 
+  for(const rules of ['classic','jan2027'])for(const face of [2,6]){
+    const nestedBleed=start(engine,[0,11]);
+    nestedBleed.rules=rules;
+    nestedBleed.stage='upkeep';
+    nestedBleed.players[0].bleed=2;
+    nestedBleed.players[1].mesmerize=1;
+    nestedBleed.players.forEach(player=>player.hand=[]);
+    context.testMatch=nestedBleed;
+    vm.runInContext('state=testMatch; names=heroNames(state); Math.random=()=>.20; render();',context);
+    match.click('resolveUpkeep');
+    assert.deepEqual(savedMatch().bleedRoll,[2,2]);
+    if(rules==='jan2027'){
+      match.click('resolveBleed');
+      assert.equal(savedMatch().response?.seat,1);
+    }
+    match.click('mesmerize');
+    const renderedDice=()=> (arenaMarkup().match(/class="die(?: |")/g)??[]).length;
+    assert.equal(renderedDice(),1);
+    context.mesmerizeRandomCalls=0;
+    vm.runInContext(`Math.random=()=>{mesmerizeRandomCalls++;return ${(face-.5)/6};};`,context);
+    match.click('roll-request');
+    assert.equal(context.mesmerizeRandomCalls,1,'One random die for Mesmerize');
+    assert.deepEqual(savedMatch().mesmerizeRoll.dice,[face]);
+    assert.deepEqual(savedMatch().bleedRoll,[2,2]);
+    assert.ok(!savedMatch().players[1].mesmerize);
+    assert.equal(renderedDice(),1,'Only the current Mesmerize die is displayed');
+    assert.equal((arenaMarkup().match(/aria-label="Mesmerize token effect"/g)??[]).length,1);
+    assert.doesNotMatch(arenaMarkup(),/aria-label="Bleed token effect"/);
+    match.click('resolveMesmerize');
+    if(savedMatch().response)match.click('passResponse');
+    assert.equal(renderedDice(),2);
+    if(face===6){
+      assert.match(arenaMarkup(),/Choose one of the opponent’s dice to reroll/);
+      match.click('pick-match-die',1);
+      context.mesmerizeRandomCalls=0;
+      vm.runInContext('Math.random=()=>{mesmerizeRandomCalls++;return .99;};',context);
+      match.click('rerollMesmerized');
+      assert.equal(context.mesmerizeRandomCalls,1,'One selected Bleed die is rerolled');
+    }
+    assert.deepEqual(savedMatch().bleedRoll,face===6?[2,6]:[2,2]);
+    assert.equal(savedMatch().mesmerizeRoll,undefined);
+    assert.equal(renderedDice(),2);
+    assert.match(arenaMarkup(),/aria-label="Bleed token effect"/);
+    match.click('resolveBleed');
+    assert.equal(savedMatch().players[0].bleed,face===6?1:2);
+    assert.equal(engine.upkeepIncoming(savedMatch(),0),face===6?1:2);
+    const beforeDamage=savedMatch().players[0].hp;
+    match.click('resolveUpkeep');
+    if(savedMatch().response)match.click('passResponse');
+    assert.equal(savedMatch().players[0].hp,beforeDamage-(face===6?1:2));
+  }
+
   const iceStorage = start(engine, [34, 0]);
   iceStorage.stage = 'main1';
   Object.assign(iceStorage.players[0], {iceShard:0, glide:false, freezer:{shards:5, glide:false}});
