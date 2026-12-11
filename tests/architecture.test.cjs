@@ -697,9 +697,13 @@ function checkMatchInterface() {
         werewolfFullBoard: 'werewolf-board.webp',
         werewolfBoard: 'werewolf-scan.webp',
         cursedPirateBoard: 'cursed-pirate-scan.webp',
+        cursedPirateFullBoard: 'cursed-pirate-board.webp',
         jeanDarkBoard: 'dark-phoenix-scan.webp',
+        jeanDarkFullBoard: 'dark-phoenix-board.webp',
         bearDruidBoard: 'druid-bear-scan.webp',
+        bearDruidFullBoard: 'druid-bear-board.webp',
         catDruidBoard: 'druid-cat-scan.webp',
+        catDruidFullBoard: 'druid-cat-board.webp',
         leaflets: [['barbarian-front.webp', 'barbarian-back.webp']],
         back: 'card-back.webp',
         heroCardBacks: {barbarian:'barbarian-deck.webp','moon-elf':'moon-elf-deck.webp'},
@@ -1359,6 +1363,40 @@ function checkMatchInterface() {
     const portraits = () => [...match.innerHTML.matchAll(/class="hero-identity">\s*(?:<span[^>]*>)?<img[^>]*src="([^"]*)" alt="([^"]*)"/g)]
       .map(([, src, alt]) => [src, alt]);
     assert.deepEqual(portraits(), [[`./portraits/${base}.webp`, ''], [`${artwork}-scan.webp`, label]]);
+    const forms=element('board-forms'), image=element('viewer-image'), title=element('viewer-title');
+    const before=savedMatch();
+    const alternateIndex=active==='cat'?2:1;
+    const count=id===20?3:2;
+    match.click('inspect-board',0);
+    assert.equal(forms.hidden,false);
+    assert.equal(image.src,`hero-${id}-board.webp`);
+    assert.equal((forms.innerHTML.match(/data-action="preview-board-form"/g)??[]).length,count);
+    assert.match(forms.innerHTML,/data-index="0" aria-pressed="true"[^>]*>[^<]+ · In play/);
+    forms.click('preview-board-form',alternateIndex);
+    assert.equal(image.src,`${artwork}-board.webp`);
+    assert.match(title.textContent,/ · Preview$/);
+    assert.match(forms.innerHTML,new RegExp(`data-index="${alternateIndex}" aria-pressed="true"[^>]*>${label}<`));
+    assert.deepEqual(savedMatch(),before);
+    element('board-upgrades-tab').activate();
+    assert.equal(forms.hidden,true);
+    element('board-scan').activate();
+    assert.equal(image.src,`${artwork}-board.webp`);
+    element('viewer').close();
+    match.click('inspect-board',0);
+    assert.equal(image.src,`hero-${id}-board.webp`);
+    element('viewer').close();
+    match.click('inspect-board',1);
+    assert.equal(image.src,`${artwork}-board.webp`);
+    assert.match(forms.innerHTML,new RegExp(`data-index="${alternateIndex}" aria-pressed="true"[^>]*>${label} · In play<`));
+    forms.click('preview-board-form',0);
+    assert.equal(image.src,`hero-${id}-board.webp`);
+    assert.match(title.textContent,/ · Preview$/);
+    assert.deepEqual(savedMatch(),before);
+    assert.deepEqual(portraits(), [[`./portraits/${base}.webp`, ''], [`${artwork}-scan.webp`, label]]);
+    element('viewer').close();
+    match.click('inspect-board',1);
+    assert.equal(image.src,`${artwork}-board.webp`);
+    element('viewer').close();
     vm.runInContext(`state.players[1][${JSON.stringify(property)}] = ${JSON.stringify(reset)}; render();`, context);
     assert.deepEqual(portraits(), Array(2).fill([`./portraits/${base}.webp`, '']));
   }
@@ -1377,6 +1415,7 @@ function checkMatchInterface() {
     assert.ok(match.abilityScans.some(image=>image.src===`hero-39-card-${id}.webp`));
     match.click('inspect-card',id);
     assert.equal(element('viewer-image').src,`hero-39-card-${id}.webp`);
+    assert.equal(element('board-forms').hidden,true);
     element('viewer').close();
     vm.runInContext(`Math.random = () => ${(face-.5)/6}`,context);
     match.click('roll-request');
@@ -3797,6 +3836,7 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /class="board-button quick-board" data-index="0"[^>]*><span>Board<\/span><small>1 upgrade<\/small>/);
   match.click('inspect-board', 0);
   assert.equal(element('board-upgrades-tab').textContent, 'Upgrades (1)');
+  assert.equal(element('board-forms').hidden,true);
   element('board-upgrades-tab').activate();
   const boardUpgrades = element('board-upgrades-panel');
   assert.match(boardUpgrades.innerHTML, /Transmute II/);
