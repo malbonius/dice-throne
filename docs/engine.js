@@ -124,6 +124,7 @@ function drawCards(p,count,random,excluded) {
    p.discard=p.discard.filter(id=>id===excluded);
   }
   p.hand.push(p.deck.pop());
+  telemetryAdd(p,'drawn');
  }
 }
 function deckCardIds(hero, includePromo) {
@@ -845,7 +846,7 @@ function completeCardRoll(s,roll,random,add){
  s.cardRoll=null;
  if(id===null){
   const heal=Math.ceil(dice[0]/2);
-  p.hp=bounded(p.hp+heal,60);
+  setTrackedHealth(p, bounded(p.hp+heal,60));
   add(`Wellspring rolls ${dice[0]} and heals ${heal}.`);
   return;
  }
@@ -1006,7 +1007,7 @@ function mainTargets(s,seat,id,paid) {
  // The card has already been paid for and committed to play.
  const p=probe.players[seat];
  p.hand.push(id);
- p.cp=paid===undefined?seatCard(s,seat,id).cost:p.cp+paid;
+ setTrackedCP(p, paid===undefined?seatCard(s,seat,id).cost:p.cp+paid);
  return cardChoices(probe,seat,id);
 }
 function sameCardChoice(first,second){
@@ -1017,7 +1018,8 @@ function sameCardChoice(first,second){
 function playOneCard(s,seat,id,choice,roll,random,add,chooseRecipient,confirmedChoice){
  const names=heroNames(s),p=s.players[seat],c=seatCard(s,seat,id);
  const paid=price(s,seat,id);
- p.cp-=paid;
+ setTrackedCP(p, p.cp-(paid),'card');
+ telemetryAdd(p,'played');telemetryAdd(p,'cardCP',paid);if(c.phase==='upgrade')telemetryAdd(p,'upgrades');
  heroRoster[heroId(s,seat)].onCardPlayed?.(s,seat,id);
  p.hand.splice(p.hand.indexOf(id),1);
  if(c.phase!=='upgrade')p.discard.push(id);
@@ -1032,7 +1034,7 @@ const bounded = (v, cap) => Math.min(cap, Math.max(0, v));
 function gainCP(player,amount){
  const before=player.cp;
  if(amount>0&&before<15&&player.coal===4&&!player.resurrected){player.coal=0;amount=Math.max(0,amount-1);}
- player.cp=bounded(before+amount,15);
+ setTrackedCP(player, bounded(before+amount,15));
  return player.cp-before;
 }
 const sets=[{name:'Season One ReRolled',heroes:[0,1,2,3,4,5,6,7]},{name:'Season Two',heroes:[cursedPirate.id,artificer.id,seraph.id,vampireLord.id,gunslinger.id,samurai.id,tactician.id,huntress.id]},{name:'Marvel',heroes:[blackPanther.id,blackWidow.id,captainMarvel.id,doctorStrange.id,loki.id,scarletWitch.id,spiderMan.id,thor.id]},{name:'X-Men',heroes:[cyclops.id,gambit.id,iceman.id,jeanGrey.id,psylocke.id,rogue.id,storm.id,wolverine.id]},{name:'Outcasts',heroes:[headlessHorseman.id,necromancer.id,paleLady.id,raveness.id]},{name:'Vanguard',heroes:[druid.id,duelist.id,forgemaster.id,sunElf.id]},{name:'Singles',heroes:[alchemist.id,krampus.id,mysticBrawler.id,santa.id,deadpool.id]}];
@@ -1085,6 +1087,7 @@ function createMatch(roll, options) {
     });
   }
   if(options){jeanGrey.startTurn(state,active);if(state.stage==='main1')jeanGrey.main1(state,options.random??Math.random);}
+  if(options?.trackStatistics)startMatchTelemetry(state);
   return state;
 }
 const dieValue=(value,player)=>value===6&&player.hex?0:value;
@@ -1397,7 +1400,7 @@ function commitAttackShame(state) {
 
 function transition(previous, action, roll, random=Math.random, responseMode=false){
  const context=psylocke.enter(previous,action);
- try{return transitionStep(previous,action,roll,random,responseMode);}finally{psylocke.leave(context);}
+ try{return observeMatchTelemetry(previous,transitionStep(previous,action,roll,random,responseMode));}finally{psylocke.leave(context);}
 }
 function inlineEffectSeat(view) {
  if(view.supportReroll||view.response||!view.cards||attackLocked(view)||view.retry)return null;
@@ -1459,7 +1462,7 @@ function transitionStep(previous, action, roll, random, responseMode){
      else if(!next.players[player.nevermoreSeat].hp)raveness.move(next,seat,seat);
    }
    if(!player.resurrected)return;
-   player.cp=0;
+   setTrackedCP(player, 0);
    if(previous.players[seat].resurrect&&!player.resurrect){
      const message=`${heroNames(next)[seat]} returns with 5 Health through Resurrect.`;
      next.log.unshift(message);
@@ -1638,7 +1641,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       s.response=null;
       const {kind,card}=option;
       if(kind==='draw'){
-        p.cp-=3;
+        setTrackedCP(p, p.cp-(3),'effect');
         p.minesDrawTurn=s.turn;
         drawCards(p,1,random);
       } else if(kind==='deposit'){
@@ -1651,7 +1654,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       } else {
         p.forgeOre.splice(p.forgeOre.indexOf(card),1);
         p.discard.push(card);
-        if(kind==='heal')p.hp=bounded(p.hp+1,60);
+        if(kind==='heal')setTrackedHealth(p, bounded(p.hp+1,60));
         if(kind==='cp')gainCP(p,1);
         if(kind==='oreDraw')drawCards(p,2,random,card);
         if(kind==='reroll'||kind==='six'){
@@ -1845,10 +1848,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(draw?!choices.draw:!Number.isInteger(action.index)||!choices.dice?.[action.index])return previous;
       const s=structuredClone(previous),p=s.players[seat];
       if(draw){
-        p.cp-=titheDrawCost(p);
+        setTrackedCP(p, p.cp-(titheDrawCost(p)),'effect');
         drawCards(p,1,random,pendingRollCard(s,seat));
       } else {
-        p.cp--;
+        setTrackedCP(p, p.cp-1,'effect');
         const ctx=rollContext(s),before=ctx.dice.slice();
         ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar);
         if(ctx.scalar)s.effectDie=ctx.dice[0];
@@ -1884,8 +1887,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         s.cardRoll={seat,id:null,dice:[roll()]};
       } else {
         spendSpirit(p,'sapling');
-        if(action.type==='saplingDraw'){p.cp--;drawCards(p,1,random,pendingRollCard(s,seat));}
-        else {p.hp=bounded(p.hp+1,60);gainCP(p,1);}
+        if(action.type==='saplingDraw'){setTrackedCP(p, p.cp-1,'effect');drawCards(p,1,random,pendingRollCard(s,seat));}
+        else {setTrackedHealth(p, bounded(p.hp+1,60));gainCP(p,1);}
       }
       const label=action.type==='saplingDraw'?'sapling':action.type==='dryadPrevent'?'dryad':action.type;
       s.log.unshift(`${heroNames(s)[seat]} spends ${statusLabel(label)}${action.type==='dryadPrevent'?` to prevent ${statusLabel(action.status)}`:''}.`);
@@ -1983,7 +1986,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(action.type==='sell'){
       if(!isSelling(previous)||!previous.players[previous.active].hand.includes(action.id))return previous;
       const state=structuredClone(previous),p=state.players[state.active];
-      p.hand.splice(p.hand.indexOf(action.id),1);p.discard.push(action.id);gainCP(p,1);
+      p.hand.splice(p.hand.indexOf(action.id),1);p.discard.push(action.id);gainCP(p,1);telemetryAdd(p,'sold');
       state.log.unshift(`${heroNames(state)[state.active]} sells ${seatCard(state,state.active,action.id).name} for 1 CP.`);
       return state;
     }
@@ -2204,7 +2207,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.draw&&!p.afterShadows&&state.cards)drawCards(attacker,p.draw,random);
     if (p.cpLoss) {
       const loss=Math.min(defender.cp,p.cpLoss);
-      defender.cp-=loss;
+      setTrackedCP(defender, defender.cp-(loss));
       add(`${names[1-state.active]} loses ${loss} CP.`);
     }
     if (p.attack && !p.pure && defender.targeted) {
@@ -2294,7 +2297,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.blessing){grantStatus(attacker,'blessing');p.blessing=false;}
     if(p.heal){
       const health=attacker.hp;
-      attacker.hp=bounded(health+p.heal,60);
+      setTrackedHealth(attacker, bounded(health+p.heal,60));
       p.heal=0;
       add(`${names[state.active]} heals ${attacker.hp-health}.`);
     }
@@ -2374,6 +2377,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     const p=state.pending;
     commitAttackShame(state);
     if(p.ultimate)p.rollLock='ultimate';
+    if(attacker.matchTelemetry&&!p.telemetryActivated){p.telemetryActivated=true;telemetryAdd(attacker,'activated');telemetryAbility(attacker,p.telemetryName??p.name,2);const n=state.attempts;attacker.matchTelemetry.activationAttempts[n>=1&&n<=3?n-1:3]++;}
     // Count successful activation once, including abilities that resume here after choices.
     if(p.ultimate && state.ultimateCounts && !p.ultimateCounted){state.ultimateCounts[state.active]++;p.ultimateCounted=true;}
     if(deadpool.ability(state))return;
@@ -2539,6 +2543,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     resolveAbility();
   }
   function failOffence(){
+    telemetryAdd(attacker,'failed');telemetryAbility(attacker,state.pending?.telemetryName??state.pending?.name,3);
     state.pending=null;
     finishRoll(false);
   }
@@ -2820,7 +2825,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(face===1)grantStatus(attacker,'hex');
       if(face===2||face===3)raveness.activate(state,owner,4-face);
       if(face===4&&attacker.hand.length)state.stage='ravenDiscard';
-      if(face===5){attacker.cp=Math.max(0,attacker.cp-1);gainCP(p,1);}
+      if(face===5){setTrackedCP(attacker, Math.max(0,attacker.cp-1));gainCP(p,1);}
       if(face===6){p.nevermoreVitality=0;raveness.move(state,owner,owner);}
       break;
     }
@@ -2852,7 +2857,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!['heal','damage'].includes(action.status))return previous;
       delete state.ravenAttackChoice;
       state.stage=resume;
-      if(action.status==='heal')state.players[target].hp=bounded(state.players[target].hp+2,60);
+      if(action.status==='heal')setTrackedHealth(state.players[target], bounded(state.players[target].hp+2,60));
       else startSideDamage(state,target,2,'Nevermore Attack!',false,{keepPending:true});
       break;
     }
@@ -2937,7 +2942,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'chooseStolenCP': {
       const amount=action.amount;
       if(!Number.isInteger(amount)||amount<0||amount>Math.min(state.pending.pickLimit,defender.cp))return previous;
-      defender.cp-=amount;
+      setTrackedCP(defender, defender.cp-(amount));
       if(amount)add(`${names[1-state.active]} loses ${amount} CP to Pickpocket.`);
       activate();break;
     }
@@ -2957,7 +2962,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(state.pending.ultimate||state.pending.stun)activate();
       else enterTargeting(state.pending);
       break;
-    case 'payKnockdown': attacker.cp-=2;attacker.knockdown=false;startOffensiveRoll(state,roll);break;
+    case 'payKnockdown': setTrackedCP(attacker, attacker.cp-(2),'effect');attacker.knockdown=false;startOffensiveRoll(state,roll);break;
     case 'skipKnockdown':
       attacker.knockdown=false;
       delete state.iceGlideTarget;
@@ -2989,7 +2994,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       } else {
         const healing=!dice[0]?0:counts.Wrench?1:2;
         const health=player.hp;
-        player.hp=bounded(health+healing,60);
+        setTrackedHealth(player, bounded(health+healing,60));
         add(`Heal Bot rolls ${result.dice[0]} and heals ${player.hp-health}.`);
       }
       break;
@@ -3035,7 +3040,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(p.ultimate){
           const die=dieValue(roll(),attacker),healing=!die?0:die<=3?1:2;
           const health=attacker.hp;
-          attacker.hp=bounded(health+healing,60);
+          setTrackedHealth(attacker, bounded(health+healing,60));
           add(`Heal Bot rolls ${die} and heals ${attacker.hp-health}.`);
         } else startArtRoll(state,state.active,'freeHeal',1,roll);
       }
@@ -3349,7 +3354,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'resolvePetulant': {
       const {seat,resume}=state.petulant, player=state.players[seat], target=state.players[1-seat];
       if(![0,1].includes(action.choice)||action.choice===1&&target.cp<1)return previous;
-      if(action.choice===1){target.cp--;gainCP(player,1);}
+      if(action.choice===1){setTrackedCP(target, target.cp-1);gainCP(player,1);}
       else player.werewolf=true;
       state.stage=resume;
       delete state.petulant;
@@ -3550,14 +3555,15 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       activate();break;
     }
     case 'roll': {
-      if(constrictCost(state)){
-        attacker.cp--;
+      telemetryAdd(attacker,'offensiveAttempts');if(constrictCost(state)){
+        setTrackedCP(attacker, attacker.cp-1,'effect');
         add(`${names[state.active]} pays 1 CP to reroll under Constrict.`);
       }
       const dice = Array.from({length:5+(state.stormDice?.count??0)}, (_,i) => state.dice[i]);
       for (let index = 0; index < dice.length; index++) {
         if (state.held[index] || iceman.locked(state,state.active,index)) continue;
         dice[index] = state.attempts ? rerollDie(roll,dice,index) : roll();
+        if(attacker.matchTelemetry&&Number.isInteger(dice[index])&&dice[index]>=1&&dice[index]<=6){attacker.matchTelemetry.offensiveFaces[dice[index]-1]++;if(state.attempts)telemetryAdd(attacker,'offensiveRerolls');}
       }
       state.dice = dice;
       state.held = state.dice.map((_,i)=>Boolean(state.held[i]));
@@ -3572,6 +3578,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.held[action.index] = !state.held[action.index];
       break;
     case 'declare': {
+      telemetryAdd(attacker,'declared');telemetryAbility(attacker,action.ability,1);
       const ability = abilitiesFor(state,state.active).find(a=>a.name === action.ability);
       const dice=effectiveDice(state.dice,attacker);
       const counts = tally(scarletWitch.symbols(state,state.active,dice),heroId(state,state.active));
@@ -3579,7 +3586,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const matching=matchingNumbers(dice);
       const usesPrayer=ability.straight?
         hasStraight(dice,ability.straight,[7-ability.straight]):!!ability.symbols?.Prayer;
-      state.pending = {name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, damageOpen:true, heal:ability.heal?.(counts) ?? 0,
+      state.pending = {...(attacker.matchTelemetry?{telemetryName:action.ability}:{}),name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, damageOpen:true, heal:ability.heal?.(counts) ?? 0,
         evasive:Number(ability.evasive??0), blind:!!ability.blind, entangle:!!ability.entangle||matching>=ability.matchEntangle,
         cleanse:matching>=ability.cleanseMatch, grantEvasive:ability.grantEvasive, concussion:ability.concussion,
         paladinGain:ability.paladinGain,paladinAfter:ability.paladinAfter,paladinAfterChoice:ability.paladinAfterChoice,
@@ -3712,6 +3719,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'end':
+      telemetryAdd(attacker,'emptyRolls');
       attacker.blind = false;
       if(attacker.blindingLight)removeStatus(attacker,'blindingLight');
       add(`${names[state.active]} ends the roll without an ability.`);
@@ -3907,6 +3915,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'defend': {
+      telemetryAdd(defender,'defenceAttempts');
       if(january2027(state))state.pending.defenceStarted=true;
       const seat = 1-state.active;
       const hero=heroId(state,seat);
@@ -3917,12 +3926,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(hero===gunslinger.id){
         state.defenceKind='defence';
         state.gunContest={seat,kind:'duel',dice:rollBatch(roll,2,[seat,1-seat])};
+        for(const [i,face] of state.gunContest.dice.entries()){const p=state.players[i===0?seat:1-seat];if(p.matchTelemetry&&Number.isInteger(face)&&face>=1&&face<=6)p.matchTelemetry.defensiveFaces[face-1]++;}
         state.stage='gunContest';
         break;
       }
       state.defenceKind=hero===spiderMan.id?(action.defence??'counterpunch'):hero===3?(action.defence??'shadowDefence'):'defence';
       const diceCount = heroRoster[hero].defenceDiceCount(defender,state.defenceKind);
       state.defenceDice = rollBatch(roll,diceCount);
+      if(defender.matchTelemetry)for(const face of state.defenceDice)if(Number.isInteger(face)&&face>=1&&face<=6)defender.matchTelemetry.defensiveFaces[face-1]++;
       if(hero===seraph.id&&defender.upgrades?.defence===28)state.pending.seraphDefenceReroll=1;
       if(hero===6)state.pending.ninjaDefenceRerolls=defender.upgrades?.defence?2:1;
       if(state.cards){state.stage='defenceResponse';break;}
@@ -4077,14 +4088,16 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const attackDamage=p.attack?Math.max(0,damage-(p.collateral??0)):0;
       if(attackDamage&&defender.bleed===2&&(heroId(state,state.active)===vampireLord.id||attacker.bloodPower))state.bloodReward=true;
       const defenderDamage=damage-toNyra;
+      telemetryAdd(attacker,'primaryDealt',defenderDamage);telemetryAdd(defender,'primaryReceived',defenderDamage);
       if(p.focusBonus!==undefined)p.focusSettled=true;
       if(p.kineticBonus!==undefined)p.kineticSettled=true;
       const thorSaved=!!(p.thorWill&&p.attack&&defenderDamage>=defender.hp);
       const defenderSaved=thorSaved?false:takeDamage(defender,defenderDamage,!p.stun&&!p.ultimate&&!attackLocked(state));
-      if(thorSaved)defender.hp=1;
+      if(thorSaved)setTrackedHealth(defender, 1);
       rogue.drive(state,1-state.active,defenderDamage);
       const returnDamage=returnDamageFor(state);
       const returnGross=returnDamageFor(state,true);
+      telemetryAdd(attacker,'returnReceived',returnDamage);
       const vine=consumeVine();
       if(vine)add(`Barbed Vine adds ${vine} to ${names[state.active]}’s incoming damage.`);
       psylocke.useAbility(state);
@@ -4117,7 +4130,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(p.quenched&&attacker.hp&&attackDamage)paleLady.heal(attacker,p.quenched*attacker.moonShard);
       if(state.bloodHealPlanned&&attacker.hp&&attackDamage){
         const before=attacker.hp;
-        attacker.hp=bounded(attacker.hp+attackDamage,60);
+        setTrackedHealth(attacker, bounded(attacker.hp+attackDamage,60));
         add(`${names[state.active]} heals ${attacker.hp-before} with Blood Power.`);
       }
       if (!finishMatchIfDefeated(state)) {
@@ -4178,6 +4191,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         state.stage=event.resume;
         break;
       }
+      telemetryAdd(receiver,'sideReceived',damage);
       const saved=takeDamage(receiver,damage,!event.suppressPassives&&!(event.seat!==state.active&&attackLocked(state)));
       add(`${names[event.seat]} takes ${damage} damage from ${event.source}.`);
       if(saved)add(`${names[event.seat]} survives through Blessing of Divinity.`);

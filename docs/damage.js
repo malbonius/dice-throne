@@ -160,6 +160,7 @@ function logDamageTotal(state, seat, source, gross, damage, {base, reduction = 0
   const starting = Math.min(gross, Math.max(0, base ?? gross));
   const added = gross - starting;
   const prevented = Math.max(0, gross - reduction - damage - toNyra);
+  telemetryAdd(state.players[seat],'prevented',prevented);
   if (!added && !reduction && !prevented && !toNyra) return;
   const parts = [
     `${starting} ${base===undefined?'incoming':'base'}`,
@@ -186,16 +187,16 @@ function startSideDamage(state, seat, amount, source, endTurn = false, extra = {
 
 function reviveNecromancer(p) {
  if(!p.resurrect||p.hp>0)return false;
- p.hp=5;
+ setTrackedHealth(p, 5);
  p.resurrect=false;
  p.resurrected=true;
- p.cp=0;
+ setTrackedCP(p, 0);
  if(Array.isArray(p.hand)){p.discard.push(...p.hand);p.hand=[];}
  return true;
 }
 function takeDamage(player,damage,absorb=true) {
  const saved=damage>=player.hp&&player.blessing;
- player.hp=saved?1:bounded(player.hp-damage,60);
+ setTrackedHealth(player, saved?1:bounded(player.hp-damage,60));
  if(saved)removeStatus(player,'blessing');
  else reviveNecromancer(player);
  if(absorb&&damage>0&&player.hp>0&&player.hero===blackPanther.id)blackPanther.gain(player,1);
@@ -206,7 +207,7 @@ function stealNecroHealth(s,seat,amount) {
  const victim=s.players[1-seat], thief=s.players[seat], names=heroNames(s);
  const stolen=Math.min(victim.hp,amount);
  takeDamage(victim,stolen,false);
- thief.hp=bounded(thief.hp+stolen,60);
+ setTrackedHealth(thief, bounded(thief.hp+stolen,60));
  s.log.unshift(`${names[seat]} steals ${stolen} Health.`);
  if(victim.hp)return false;
  s.stage='finished';
@@ -223,4 +224,51 @@ function finishMatchIfDefeated(state) {
   state.winner = !left.hp && !right.hp ? 'Draw' : `${heroNames(state)[left.hp ? 0 : 1]} wins`;
   state.log.unshift(state.winner);
   return true;
+}
+
+// Statistics are optional and travel with the cloned engine state. No observer,
+// logging side effect or global counter: discarded preview transitions cannot count.
+function setTrackedHealth(player,value){
+ const stats=player.matchTelemetry;
+ if(stats){const change=value-player.hp;if(change>0)stats.hpGained+=change;else stats.hpLost-=change;stats.lowestHp=Math.min(stats.lowestHp,value);}
+ player.hp=value;
+}
+function setTrackedCP(player,value,kind){const stats=player.matchTelemetry;if(stats){const change=value-player.cp;if(change>0)stats.cpGained+=change;else {stats.cpLost-=change;if(kind==='card'||kind==='effect'){stats.cpSpent-=change;if(kind==='effect')stats.effectCP-=change;}}}player.cp=value;}
+function startMatchTelemetry(state){
+ state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
+ for(const [i,p] of state.players.entries()){
+  p.matchTelemetry={hpLost:0,hpGained:0,lowestHp:p.hp,prevented:0,primaryDealt:0,primaryReceived:0,returnReceived:0,sideReceived:0,upkeepReceived:0,drawn:0,played:0,sold:0,cardCP:0,cpGained:0,cpLost:0,cpSpent:0,effectCP:0,upgrades:0,activationAttempts:[0,0,0,0],defensiveFaces:[0,0,0,0,0,0],turnsTaken:Number(state.active===i),defenceAttempts:0,activated:0,failed:0,abilities:[],offensiveAttempts:0,offensiveRerolls:0,offensiveFaces:[0,0,0,0,0,0],declared:0,emptyRolls:0};
+  state.telemetry.maxDeficit[i]=Math.max(0,state.players[1-i].hp-p.hp);
+ }
+}
+function telemetryAdd(player,key,amount=1){if(player.matchTelemetry&&Number.isSafeInteger(amount)&&amount>=0)player.matchTelemetry[key]+=amount;}
+function telemetryAbility(player,name,kind){
+ const rows=player.matchTelemetry?.abilities;if(!rows)return;
+ const key=String(name??'Unknown').slice(0,40);
+ let row=rows.find(r=>r[0]===key);
+ if(!row){if(rows.length>=15){row=rows.find(r=>r[0]==='Other abilities');if(!row){row=['Other abilities',0,0,0];rows.push(row);}}else{row=[key,0,0,0];rows.push(row);}}
+ row[kind]++;
+}
+function observeMatchTelemetry(previous,next){
+ if(next===previous||!next.telemetry)return next;
+ const t=next.telemetry;
+ // A response handoff may shallow-copy the state; do not mutate the earlier save.
+ if(t===previous.telemetry)next.telemetry=structuredClone(t);
+ const current=next.telemetry;
+ for(let i=0;i<2;i++)current.maxDeficit[i]=Math.max(current.maxDeficit[i],next.players[1-i].hp-next.players[i].hp);
+ if(next.turn!==previous.turn)telemetryAdd(next.players[next.active],'turnsTaken');
+ if(next.turn!==previous.turn||next.stage==='finished'&&previous.stage!=='finished'){
+  const point=[next.stage==='finished'?next.turn:previous.turn,...next.players.map(p=>p.hp)];
+  const last=current.timeline.at(-1);
+  if(last[0]===point[0])current.timeline[current.timeline.length-1]=point;
+  else if(current.timeline.length<64)current.timeline.push(point);
+  else {current.timeline[current.timeline.length-1]=point;current.truncated=true;}
+ }
+ return next;
+}
+function matchTelemetryPacket(state){
+ if(!state.telemetry||state.players.some(p=>!p.matchTelemetry))return undefined;
+ const t={v:1,players:state.players.map(p=>structuredClone(p.matchTelemetry)),maxDeficit:[...state.telemetry.maxDeficit],timeline:structuredClone(state.telemetry.timeline),truncated:state.telemetry.truncated};
+ if(state.stage==='finished'){const point=[state.turn,...state.players.map(p=>p.hp)];if(t.timeline.at(-1)[0]===point[0])t.timeline[t.timeline.length-1]=point;else if(t.timeline.length<64)t.timeline.push(point);else{t.timeline[t.timeline.length-1]=point;t.truncated=true;}}
+ return t;
 }

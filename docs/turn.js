@@ -342,7 +342,7 @@ function finishUpkeep(state, roll, random) {
   for (const [field, source] of [['upkeepBagHeal', 'Bag of Tricks'], ['upkeepDonutHeal', 'Donut'], ['upkeepOceanHeal', 'Strength of the Ocean']]) {
     if (state[field]) {
       const before = player.hp;
-      player.hp = bounded(player.hp + state[field], 60);
+      setTrackedHealth(player, bounded(player.hp + state[field], 60));
       add(`${names[state.active]} heals ${player.hp - before} from ${source}.`);
     }
     delete state[field];
@@ -362,6 +362,7 @@ function finishUpkeep(state, roll, random) {
   for (const [seat, {amount, gross, sources}] of settlements.entries()) {
     logDamageTotal(state, seat, `Upkeep (${sources.join(', ')})`, gross, amount);
     if (!amount) continue;
+    telemetryAdd(state.players[seat],'upkeepReceived',amount);
     const saved = takeDamage(state.players[seat], amount);
     add(`${names[seat]} takes ${amount} Upkeep damage from ${sources.join(', ')}.`);
     if (saved) add(`${names[seat]} survives through Blessing of Divinity.`);
