@@ -4975,11 +4975,11 @@ function checkMatchInterface() {
   vm.runInContext('acceptBridgeLaunch()',context);
   vm.runInContext('Math.random=(()=>{let n=0;return ()=>++n%2?.1:.9})()',context);
   match.click('roll-request');match.click('advance-roll');
-  vm.runInContext("state.players[0].hp=0;state.players[1].hp=7;state.players[0].cp=2;state.players[1].cp=4;state.turn=17;state.active=0;state.stage='finished';state.winner='Samurai wins';render()",context);
+  vm.runInContext("setTrackedHealth(state.players[0],0);setTrackedHealth(state.players[1],7);setTrackedCP(state.players[0],2);setTrackedCP(state.players[1],4);state.turn=17;state.active=0;state.stage='finished';state.winner='Samurai wins';render()",context);
   const outbox=()=>JSON.parse(storage.get('dt-offline-result-outbox-v1'));
   const captured=outbox().pending.at(-1);
   assert.equal(captured.link.ticketId,'ticket-result');assert.equal(captured.outcome,'samurai');
-  assert.equal(captured.starterId,'samurai');assert.deepEqual(captured.health,[0,7]);assert.deepEqual(captured.cp,[2,4]);assert.equal(captured.turns,17);assert.equal(captured.testUsed,false);
+  assert.equal(captured.starterId,'samurai');assert.deepEqual(captured.health,[0,7]);assert.deepEqual(captured.cp,[2,4]);assert.equal(captured.turns,17);assert.equal(captured.testUsed,false);assert.equal(captured.telemetry.v,1);assert.deepEqual(captured.telemetry.timeline.at(-1),[17,0,7]);assert.deepEqual(captured.telemetry.players.map(p=>p.hpLost),linked.health.map((hp,i)=>hp-[0,7][i]));
   const count=outbox().pending.length;
   vm.runInContext('render()',context);assert.equal(outbox().pending.length,count);
   context=mount();assert.equal(outbox().pending.length,count);
@@ -4992,7 +4992,7 @@ function checkMatchInterface() {
   match.click('roll-request');match.click('advance-roll');
   toggle.checked=true;toggle.activate('change');toggle.checked=false;toggle.activate('change');
   vm.runInContext("state.players[0].hp=0;state.players[1].hp=0;state.stage='finished';state.winner='Draw';render()",context);
-  const standalone=outbox().pending.at(-1);assert.equal(standalone.link,null);assert.equal(standalone.outcome,'draw');assert.equal(standalone.testUsed,true);
+  const standalone=outbox().pending.at(-1);assert.equal(standalone.link,null);assert.equal(standalone.outcome,'draw');assert.equal(standalone.testUsed,true);assert.equal(standalone.telemetry,undefined);
   element('reset').activate();context=mount();assert.ok(outbox().pending.some(r=>r.resultId===standalone.resultId));
   // Autosave failure on an ordinary game is visible and retryable; never overwrite unreadable data on startup.
   const realSet=globals.localStorage.setItem;
