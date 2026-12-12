@@ -55,7 +55,7 @@ const deadpool=(()=>{
   initialize(s,seat){Object.assign(s.players[seat],{donut:0,onomatopoeia:0,rps:0,shootActive:true,curmudgeon:false});},
   complexity: 3,
   defenceDiceCount:()=>4,
-  resolveDefence({state:s,seat,defender:p,counts:c,random}){p.hp=bounded(p.hp+(p.upgrades?.defence?2:1),60);s.pending.returnDamage+=c.Knife??0;if(c.Joke)begin(s,seat,[{kind:'gain',key:'onomatopoeia',amount:p.upgrades?.defence?c.Joke:1}],'damage',random);return s.stage==='deadpoolChoices'?s.stage:'damage';},
+  resolveDefence({state:s,seat,defender:p,counts:c,random}){setTrackedHealth(p, bounded(p.hp+(p.upgrades?.defence?2:1),60));s.pending.returnDamage+=c.Knife??0;if(c.Joke)begin(s,seat,[{kind:'gain',key:'onomatopoeia',amount:p.upgrades?.defence?c.Joke:1}],'damage',random);return s.stage==='deadpoolChoices'?s.stage:'damage';},
   cardChoices(card,{s,seat,one}){const p=s.players[seat];if(card===28)return p.hand.length===1?['donut','rps','onomatopoeia'].map(key=>({key,label:`Gain ${statusLabel(key)}`})):[];if([29,30].includes(card))return attack(s,seat)?one:[];return one;},
   applyCard({id:card,s,seat,p,choice,random}){
    if(card===25){begin(s,seat,[{kind:'gain',key:'onomatopoeia',amount:1}],s.stage,random);return true;}
@@ -103,13 +103,13 @@ const deadpool=(()=>{
    if(a.type==='spendDonut'){removeStatus(p,'donut');s.deadpoolDonutRoll={seat,dice:[roll()]};}
    if(a.type==='resolveDonut'){
     const q=s.deadpoolDonutRoll,holder=s.players[q.seat],amount=Math.ceil(dieValue(q.dice[0],holder)/2);
-    if(january2027(s))holder.hp=bounded(holder.hp+amount,60);
+    if(january2027(s))setTrackedHealth(holder, bounded(holder.hp+amount,60));
     else s.upkeepDonutHeal=(s.upkeepDonutHeal??0)+amount;
     delete s.deadpoolDonutRoll;
    }
    if(a.type==='deadpoolLuckyHope'){s.deadpoolLucky.hope=a.amount;s.deadpoolLucky.step='ready';}
    if(a.type==='deadpoolLuckyRoll'){s.deadpoolLucky.dice=[roll()];s.deadpoolLucky.step='roll';}
-   if(a.type==='deadpoolLuckyResolve'){const q=s.deadpoolLucky,win=dieValue(q.dice[0],s.players[q.target])===q.hope;s.stage=q.resume;delete s.deadpoolLucky;if(win)s.players[q.target].hp=bounded(s.players[q.target].hp+3,60);else startSideDamage(s,q.target,3,'Do You Feel Lucky?!',false,{keepPending:true});}
+   if(a.type==='deadpoolLuckyResolve'){const q=s.deadpoolLucky,win=dieValue(q.dice[0],s.players[q.target])===q.hope;s.stage=q.resume;delete s.deadpoolLucky;if(win)setTrackedHealth(s.players[q.target], bounded(s.players[q.target].hp+3,60));else startSideDamage(s,q.target,3,'Do You Feel Lucky?!',false,{keepPending:true});}
    if(a.type==='toggleCurmudgeon')p.curmudgeon=!p.curmudgeon;
    pump(s,random);return s;
   }

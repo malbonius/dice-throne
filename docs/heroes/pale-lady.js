@@ -36,7 +36,7 @@ const paleLady = (() => {
     ['Trick of the Light!',1,'main'],['Waning Moon!',1,'main'],['Apogee of the Moon!',0,'main']
   ];
   const gain = (p,n=1)=>{if(psylocke.blockDirect(p,'moonShard',n))return;p.moonShard=Math.min(3,p.moonShard+n);};
-  const heal = (p,n)=>{p.hp=Math.min(60,p.hp+n);};
+  const heal = (p,n)=>{setTrackedHealth(p, Math.min(60,p.hp+n));};
   const cp = (p,n)=>{gainCP(p,n);};
   return {
     turnStartUpkeep: 'every-turn',
@@ -74,7 +74,7 @@ const paleLady = (() => {
         case 21:s.pending.quenched=(s.pending.quenched??0)+1;break;
         case 22:heal(p,2);gain(p);break;
         case 23:if(!p.werewolf)startSideDamage(s,seat,1,'New Moon!',false,{keepPending:true});gain(p);break;
-        case 26:p.cp-=2*(choice.amount-1);grantStatus(opponent,'prey',choice.amount);break;
+        case 26:setTrackedCP(p, p.cp-(2*(choice.amount-1)),'effect');grantStatus(opponent,'prey',choice.amount);break;
         case 27:s.petulant={seat,resume:s.stage};s.stage='petulant';break;
         case 28:gain(p);p.werewolf=true;break;
         case 30:startSideDamage(s,seat,choice.amount,'Life Trade!');cp(p,choice.amount);break;

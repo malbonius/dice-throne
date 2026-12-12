@@ -62,7 +62,7 @@ const gambit=(()=>{
    if(r.dice.length===5&&dice.includes(1)){s.log.unshift('High Stakes busts: no acceleration is gained.');begin(s,r.seat,[{kind:'loseCharge'}],r.resume);}
    else {const q=[];if(counts[superCharge])q.push(accel(counts[superCharge]));if(counts[black])q.push(accel(counts[black],['club','spade']));if(counts[red])q.push(accel(counts[red],['heart','diamond']));if(q.length)begin(s,r.seat,q,r.resume);}
   }
-  if(r.kind==='heartRoll')p.hp=bounded(p.hp+Math.ceil(dice[0]/2),60);
+  if(r.kind==='heartRoll')setTrackedHealth(p, bounded(p.hp+Math.ceil(dice[0]/2),60));
   if(r.kind==='clubRoll')changeDamage(s,Math.ceil(dice[0]/2));
  }
  function pump(s,roll,random){
@@ -126,7 +126,7 @@ const gambit=(()=>{
   complexity: 5,
   defenceDiceCount:p=>p.upgrades?.defence?4:3,
   resolveDefence({state:s,seat,defender:p,counts:c}){
-   s.pending.returnDamage+=c.Staff??0;if(c[red])p.hp=bounded(p.hp+2,60);
+   s.pending.returnDamage+=c.Staff??0;if(c[red])setTrackedHealth(p, bounded(p.hp+2,60));
    if(c[superCharge]){begin(s,seat,[accel(1)],'damage');return 'gambitSequence';}return 'damage';
   },
   cardChoices(card,{s,seat,one,pos,d}){
@@ -146,7 +146,7 @@ const gambit=(()=>{
   },
   cardRollSize:card=>card===26?5:card===30?4:card===33?1:0,
   resolveCardRoll({id:card,s,seat,p,counts,drawCards,random}){
-   if(card===26){p.hp=bounded(p.hp+(counts[red]??0),60);if(counts[superCharge])gainDissolution(s,seat,1,card);return true;}
+   if(card===26){setTrackedHealth(p, bounded(p.hp+(counts[red]??0),60));if(counts[superCharge])gainDissolution(s,seat,1,card);return true;}
    if(card===30){changeDamage(s,counts.Staff??0);if(counts[superCharge])grantAttackStatus(s,s.players[1-seat],'disruption');return true;}
    if(card===33){if(counts[superCharge])begin(s,seat,[{kind:'dissolution',amount:2},accel(2)],s.stage,{exclude:card});else drawCards(p,1,random,card);return true;}
    return false;
@@ -165,7 +165,7 @@ const gambit=(()=>{
    if(['gambitContinue','gambitResolveRoll'].includes(a.type)&&!bypass&&!attackLocked(previous)&&hasResponse(previous,1-seat))return {...previous,response:{seat:1-seat,action:a}};
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='gambitExplode')explode(s,seat,a.status);
-   if(a.type==='spendDissolution'){removeStatus(p,'dissolution');if(option.kind==='heal')s.players[option.target].hp=bounded(s.players[option.target].hp+2,60);else if(option.key==='timeBomb')blackWidow.removeBomb(s.players[option.target],option.bombId);else removeMatchStatus(s,option.target,option.key);}
+   if(a.type==='spendDissolution'){removeStatus(p,'dissolution');if(option.kind==='heal')setTrackedHealth(s.players[option.target], bounded(s.players[option.target].hp+2,60));else if(option.key==='timeBomb')blackWidow.removeBomb(s.players[option.target],option.bombId);else removeMatchStatus(s,option.target,option.key);}
    if(a.type==='gambitCharge'){const head=s.gambitTask.queue[0];head.allocation[a.status]=(head.allocation[a.status]??0)+1;head.left--;}
    if(a.type==='gambitChargeSkip')s.gambitTask.queue[0].left=0;
    if(a.type==='gambitRegain'){p.aces[a.status]={up:true,charge:0};s.gambitTask.queue[0].left--;}
@@ -179,7 +179,7 @@ const gambit=(()=>{
    if(a.type==='gambitHighStakes'){const owner=s.active;s.players[owner].highStakesTurn=s.turn;s.gambitRoll={seat:owner,kind:'high',dice:rollBatch(roll,a.amount),resume:'upkeep'};s.stage='gambitRoll';}
    if(a.type==='gambitResolveRoll')resolveRoll(s,roll,random);
    if(a.type==='gambitMagicReroll'){s.gambitRoll.dice[a.index]=rerollDie(roll,s.gambitRoll.dice,a.index);s.gambitRoll.magicLeft--;}
-   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')owner.cp--;else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption');}
+   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect');else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption');}
    return s;
   }
  };

@@ -64,7 +64,7 @@ const doctorStrange=(()=>{
    st.queue.shift();
    if(t.kind==='gain')grantStatus(p,t.status,t.amount);
    if(t.kind==='bands')grantStatus(s.players[1-st.seat],'crimsonBands');
-   if(t.kind==='loseCP')s.players[1-st.seat].cp=Math.max(0,s.players[1-st.seat].cp-1);
+   if(t.kind==='loseCP')setTrackedCP(s.players[1-st.seat], Math.max(0,s.players[1-st.seat].cp-1));
    if(t.kind==='cp')gainCP(p,t.amount);
    if(t.kind==='bonus')bonus(s,t.amount);
    if(t.kind==='undefendable'){
@@ -148,7 +148,7 @@ const doctorStrange=(()=>{
       (t.ordered??=[]).push(choice.card);st.peek.splice(st.peek.indexOf(choice.card),1);
      } else {
       st.queue.shift();
-      if(t.kind==='heal')s.players[choice.target].hp=bounded(s.players[choice.target].hp+t.amount,60);
+      if(t.kind==='heal')setTrackedHealth(s.players[choice.target], bounded(s.players[choice.target].hp+t.amount,60));
       if(t.kind==='dejaTarget')grantStatus(s.players[choice.target],'dejaVu');
       if(t.kind==='remove'){
        if(choice.status==='timeBomb')blackWidow.removeBomb(s.players[choice.target],choice.bombId);

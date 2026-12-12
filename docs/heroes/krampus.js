@@ -53,7 +53,7 @@ const krampus=(()=>{
    }
    if(h.kind==='cp')gainCP(p,h.amount);
    if(h.kind==='cards')drawCards(p,h.amount,random);
-   if(h.kind==='heal')p.hp=bounded(p.hp+h.amount,60);
+   if(h.kind==='heal')setTrackedHealth(p, bounded(p.hp+h.amount,60));
    if(h.kind==='bad')s.pending.damage=2*(s.players[1-t.seat].coal??0);
   }};
   if(t.offensiveSource!==undefined)psylocke.withAbility(s,body);else psylocke.withoutAbility(s,body);
@@ -68,7 +68,7 @@ const krampus=(()=>{
   if(a.reject===1){h.prevention=(h.prevention??0)+3;updateDamage(h);}
   if(a.reject===2)damage(s,1+a.bonus);
   if(a.reject===3){h.undefendable=true;if(s.stage==='defence')s.stage='damage';}
-  if(a.reject===4){p.hp=bounded(p.hp+2*a.multiplier,60);damage(s,2*a.multiplier);}
+  if(a.reject===4){setTrackedHealth(p, bounded(p.hp+2*a.multiplier,60));damage(s,2*a.multiplier);}
   if(a.reject===5){s.budget++;if(s.stage==='announce'){s.pending=null;s.stage='offence';}}
   if(!a.free){p.rejects.splice(p.rejects.indexOf(a.reject),1);p.rejectDiscard.push(a.reject);}delete s.krampusActivation;
  }
@@ -76,7 +76,7 @@ const krampus=(()=>{
   initialize(s,seat,random=Math.random){const p=s.players[seat];Object.assign(p,{gift:0,coal:0,rejectDeck:shuffle([0,1,2,3,4,5],random),rejectDiscard:[],rejects:[],rejectUsed:{}});rawDraw(s,seat,1,random);},
   complexity: 4,
   defenceDiceCount:p=>p.upgrades?.defence?4:3,
-  resolveDefence({state:s,seat,defender:p,counts:c}){if((c.Switch??0)>=2)grantStatus(s.players[1-seat],'coal');if(p.upgrades?.defence&&c.Jingle)p.hp=bounded(p.hp+1,60);if(c.Horns)s.pending.returnDamage+=p.rejects.length;if(c.Present)grantStatus(p,'gift');return 'damage';},
+  resolveDefence({state:s,seat,defender:p,counts:c}){if((c.Switch??0)>=2)grantStatus(s.players[1-seat],'coal');if(p.upgrades?.defence&&c.Jingle)setTrackedHealth(p, bounded(p.hp+1,60));if(c.Horns)s.pending.returnDamage+=p.rejects.length;if(c.Present)grantStatus(p,'gift');return 'damage';},
   cardChoices(card,{s,seat,one}){const a=s.krampusActivation;if(card===27)return s.players[seat].gift?one:[];
    if([28,29,30,31].includes(card)){if(!a||a.seat!==seat)return [];if(card===28)return a.reject===4?one:[];if(card===29)return a.reject===2?one:[];if(card===30)return a.reject===0&&(s.players[1-seat].coal??0)>=2?one:[];return !a.free?one:[];}return one;
   },

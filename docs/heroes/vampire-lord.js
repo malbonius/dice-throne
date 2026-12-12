@@ -94,12 +94,12 @@ const vampireLord = (() => {
       if(counts.Gaze>=2)gainBloodPower(state,seat,1);
       if(!counts.Droplet)return;
       const stolen=Math.min(attacker.hp,counts.Droplet), names=heroNames(state);
-      attacker.hp-=stolen;
-      defender.hp=bounded(defender.hp+stolen,60);
+      setTrackedHealth(attacker, attacker.hp-(stolen));
+      setTrackedHealth(defender, bounded(defender.hp+stolen,60));
       add(`${names[seat]} steals ${stolen} Health with Immortal Flesh.`);
       if(!attacker.hp&&attacker.blessing){
         removeStatus(attacker,'blessing');
-        attacker.hp=1;
+        setTrackedHealth(attacker, 1);
         add(`${names[1-seat]} survives through Blessing of Divinity.`);
       }
       reviveNecromancer(attacker);

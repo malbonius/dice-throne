@@ -55,7 +55,7 @@ const pyromancer = (() => {
     },
 
     applyCard({id, s, p, choice, grantStatus, statusCap}) {
-      if(id===29){p.cp-=Math.min(p.cp,choice.spend);grantStatus(p,'fireMastery',1+choice.spend);return true;}
+      if(id===29){setTrackedCP(p, p.cp-(Math.min(p.cp,choice.spend)),'effect');grantStatus(p,'fireMastery',1+choice.spend);return true;}
       if(id===30){p.masteryCap=statusCap(p,'fireMastery')+1;grantStatus(p,'fireMastery',2);return true;}
       if(id===31){addAttackDamage(s.pending,p.fireMastery??0);return true;}
     },

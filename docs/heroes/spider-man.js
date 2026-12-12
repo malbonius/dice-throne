@@ -59,7 +59,7 @@ const spiderMan=(()=>{
    return one;
   },
   applyCard({id:card,s,seat,p}){
-   if(card===23){p.hp=bounded(p.hp+3,60);return true;}
+   if(card===23){setTrackedHealth(p, bounded(p.hp+3,60));return true;}
    if(card===24){gainCP(p,2);return true;}
    if(card===25){inflict(s,1-seat,seat);return true;}
    if(card===26){grantStatus(p,'combo');return true;}

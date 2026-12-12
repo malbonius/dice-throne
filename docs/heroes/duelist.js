@@ -75,7 +75,7 @@ const duelist=(()=>{
         case 24:
           move(p,choice.steps);
           if(choice.steps>0)startSideDamage(s,1-seat,2,'Sashay!');
-          else p.hp=Math.min(60,p.hp+2);
+          else setTrackedHealth(p, Math.min(60,p.hp+2));
           break;
         case 25:grantStatus(p,'guardBreak',2);break;
         case 26:case 31:move(p,choice.steps);break;

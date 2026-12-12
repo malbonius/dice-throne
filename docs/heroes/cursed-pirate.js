@@ -53,7 +53,7 @@ const cursedPirate = (() => {
 
   function steal(p, opponent) {
     if (!opponent.cp) return;
-    opponent.cp--;
+    setTrackedCP(opponent, opponent.cp-1);
     gainCP(p,1);
   }
 
@@ -119,7 +119,7 @@ const cursedPirate = (() => {
           break;
         case 'ransom':
           if (p.cp>=2 && selection===0) {
-            p.cp-=2;
+            setTrackedCP(p, p.cp-(2),'effect');
             gainCP(opponent,2);
           } else {
             const ctx=rollContext(state), before=ctx.dice.slice();
@@ -194,7 +194,7 @@ const cursedPirate = (() => {
       switch (card) {
         case 19: choose(s,1-seat,'yoHo'); return true;
         case 22:
-          if (p.cursed) p.hp=bounded(p.hp+3,60);
+          if (p.cursed) setTrackedHealth(p, bounded(p.hp+3,60));
           else this.coinOptions(s,seat,1);
           return true;
         case 26: steal(p,opponent); return true;

@@ -57,7 +57,7 @@ const paladin = (() => {
     resolveCardRoll({id, p, counts, hit, bounded, updateDamage, drawCards, random}) {
       if(id===31){
        if(counts.Sword)drawCards(p,2,random,id);
-       if(counts.Helmet||counts.Heart)p.hp=bounded(p.hp+(counts.Heart?4:3),60);
+       if(counts.Helmet||counts.Heart)setTrackedHealth(p, bounded(p.hp+(counts.Heart?4:3),60));
        if(counts.Prayer)gainCP(p,3);
       }
       if(id===32){

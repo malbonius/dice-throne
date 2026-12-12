@@ -67,11 +67,11 @@ const barbarian = (() => {
         addAttackDamage(hit, counts.Sword ?? 0);
         grantAttackStatus(s, opponent, 'concussion');
       }
-      if (id === feelinGoodId) p.hp = bounded(p.hp + 1 + 2 * (counts.Life ?? 0), 60);
+      if (id === feelinGoodId) setTrackedHealth(p, bounded(p.hp + 1 + 2 * (counts.Life ?? 0), 60));
     },
 
     resolvePromo({p, opponent, bounded, grantStatus}) {
-      p.hp = bounded(p.hp + 2, 60);
+      setTrackedHealth(p, bounded(p.hp + 2, 60));
       grantStatus(opponent, 'concussion');
     },
 
@@ -90,7 +90,7 @@ const barbarian = (() => {
 
     resolveDefence({state, defender, counts, bounded, add}) {
       const old = defender.hp;
-      defender.hp = bounded(old + 2 * (counts.Life ?? 0), 60);
+      setTrackedHealth(defender, bounded(old + 2 * (counts.Life ?? 0), 60));
       if (defender.hp > old) add(`Thick Skin heals ${defender.hp - old}.`);
       if (defender.upgrades?.defence && (counts.Life ?? 0) >= 2 &&
           state.pending.incomingStatus?.length) return 'preventStatus';

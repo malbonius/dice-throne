@@ -93,7 +93,7 @@ const psylocke=(()=>{
    if(card===26){s.psyReveal={seat,cards:s.players[1-seat].hand.slice()};return true;}
    if(card===constructId){p.manifestDie=rerollDie(roll,[p.manifestDie],0);return true;}
    if(card===29){removeStatus(p,'agility');blackWidow.half(s,'attack');return true;}
-   if(card===30){if(s.pending.manifestBonus)p.hp=bounded(p.hp+s.pending.manifestBonus,60);else s.pending.manifestHeal=true;return true;}
+   if(card===30){if(s.pending.manifestBonus)setTrackedHealth(p, bounded(p.hp+s.pending.manifestBonus,60));else s.pending.manifestHeal=true;return true;}
    if(card===31){s.pending.forcedUsed=true;gainCopiedStatus(s,seat,choice.key,s.active);return true;}
    if(card===32){grantStatus(p,'agility');return false;}return false;
   },
@@ -117,7 +117,7 @@ const psylocke=(()=>{
    if(a.type==='manifestBoost'){
     const n=Math.ceil(dieValue(p.manifestDie,p)/2);
     p.manifestUsedTurn=s.turn;p.manifestReady=false;s.pending.manifestBonus=n;damage(s,n);
-    if(s.pending.manifestHeal)p.hp=bounded(p.hp+n,60);
+    if(s.pending.manifestHeal)setTrackedHealth(p, bounded(p.hp+n,60));
     s.log.unshift(`Manifest adds ${n} attack damage for ${heroNames(s)[seat]}.`);
    }
    if(a.type==='spendInfiltration'){

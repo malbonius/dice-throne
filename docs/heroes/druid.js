@@ -25,7 +25,7 @@ const druid=(()=>{
   ];
   const formName=form=>({druid:'Druid',bear:'Bear',cat:'Cat'})[form];
   const regenTotal=p=>(p.regenerate??0)+(p.regenerate1??0);
-  const heal=(p,amount)=>{p.hp=Math.min(60,p.hp+amount);};
+  const heal=(p,amount)=>{setTrackedHealth(p, Math.min(60,p.hp+amount));};
   function regenerate(p,amount=1){if(psylocke.blockDirect(p,'regenerate',amount))return;
     for(let i=0;i<amount;i++){
       if(regenTotal(p)<2)p.regenerate=(p.regenerate??0)+1;

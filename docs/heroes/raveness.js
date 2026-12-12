@@ -32,7 +32,7 @@ const raveness = (() => {
     if(p.nevermoreSeat===target)return;
     p.nevermoreSeat=target;
     if(owner===target){
-      p.hp=Math.min(60,p.hp+p.nevermoreVitality);
+      setTrackedHealth(p, Math.min(60,p.hp+p.nevermoreVitality));
       p.nevermoreVitality=0;
     }
   }

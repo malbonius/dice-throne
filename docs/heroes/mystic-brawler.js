@@ -35,7 +35,7 @@ const mysticBrawler=(()=>{
    if(h.kind==='tectonic')return;
    t.queue.shift();
    if(h.kind==='gain')grantStatus(p,h.key,h.amount);
-   if(h.kind==='heal')p.hp=bounded(p.hp+h.amount,60);
+   if(h.kind==='heal')setTrackedHealth(p, bounded(p.hp+h.amount,60));
    if(h.kind==='cards')drawCards(p,h.amount,random,h.exclude);
   }};
   if(t.offensiveSource!==undefined)psylocke.withAbility(s,body);else psylocke.withoutAbility(s,body);
@@ -52,7 +52,7 @@ const mysticBrawler=(()=>{
   initialize(s,seat){Object.assign(s.players[seat],{strengthOcean:0,strengthMountain:0,strengthSky:0});},
   complexity: 3,
   defenceDiceCount:p=>(p.upgrades?.defence?3:2)+(p.strengthSky??0),
-  resolveDefence({state:s,seat,defender:p,counts:c,random}){s.pending.returnDamage+=c.Fist??0;p.hp=bounded(p.hp+(c.Spirit??0),60);if(c.Peak)begin(s,seat,[{kind:'strengths',left:1}],'damage',random);return s.stage==='mysticChoices'?s.stage:'damage';},
+  resolveDefence({state:s,seat,defender:p,counts:c,random}){s.pending.returnDamage+=c.Fist??0;setTrackedHealth(p, bounded(p.hp+(c.Spirit??0),60));if(c.Peak)begin(s,seat,[{kind:'strengths',left:1}],'damage',random);return s.stage==='mysticChoices'?s.stage:'damage';},
   cardChoices(card,{s,seat,one}){const p=s.players[seat],h=s.pending,d=rollContext(s);
    if(card===26)return [{kind:'mountain',label:'Gain Strength of the Mountain'},{kind:'damage',label:'Deal 2 isolated damage to the opponent'}];
    if(card===27)return [{kind:'sky',label:'Gain Strength of the Sky'},{kind:'heal',label:'Heal 2'}];
@@ -65,11 +65,11 @@ const mysticBrawler=(()=>{
   },
   applyCard({id:card,s,seat,p,choice,random}){
    if(card===26){if(choice.kind==='mountain')grantStatus(p,'strengthMountain');else startSideDamage(s,1-seat,2,'Explosive Flex!',false,{keepPending:true});return true;}
-   if(card===27){if(choice.kind==='sky')grantStatus(p,'strengthSky');else p.hp=bounded(p.hp+2,60);return true;}
+   if(card===27){if(choice.kind==='sky')grantStatus(p,'strengthSky');else setTrackedHealth(p, bounded(p.hp+2,60));return true;}
    if(card===29){removeStatus(p,'strengthSky');s.pending.undefendable=true;if(s.stage==='defence')s.stage='damage';return true;}
    if(card===30){removeStatus(p,'strengthMountain');s.pending.prevention=(s.pending.prevention??0)+4;updateDamage(s.pending);return true;}
    if(card===31){const d=rollContext(s),before=d.dice.slice();d.dice[choice.i]=choice.v;if(d.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,d,before);return true;}
-   if(card===32){p.cp-=choice.extra;begin(s,seat,[{kind:'strengths',left:choice.extra?2:1}],s.stage,random);return true;}
+   if(card===32){setTrackedCP(p, p.cp-(choice.extra),'effect');begin(s,seat,[{kind:'strengths',left:choice.extra?2:1}],s.stage,random);return true;}
    if(card===33){removeStatus(p,'strengthOcean');gainCP(p,2);return true;}return false;
   },
   cardRollSize:card=>({25:1,28:5,34:1})[card]??0,
@@ -94,7 +94,7 @@ const mysticBrawler=(()=>{
    if(a.type==='spendOcean'){
     p.strengthOcean-=a.amount;p.oceanUsedTurn=s.turn;gainCP(p,1);
     if(a.amount===2){
-     if(january2027(s))p.hp=bounded(p.hp+2,60);
+     if(january2027(s))setTrackedHealth(p, bounded(p.hp+2,60));
      else s.upkeepOceanHeal=(s.upkeepOceanHeal??0)+2;
     }
    }

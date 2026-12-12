@@ -30,7 +30,7 @@ const wolverine=(()=>{
  function inflictAlpha(s,target,source,roll,resume=s.stage){const p=s.players[target];if(p.alpha||psylocke.block(s,p,'alpha'))return false;grantStatus(p,'alpha');s.alphaRoll={seat:source,target,dice:rollToken(roll,'alpha',target,2,[source,target]),resume,locked:!!attackLocked(s)};s.stage='alphaRoll';return true;}
  function ability(s){const h=s.pending;if(!h.wolverine||h.wolverine.ready)return false;h.wolverine.ready=true;s.stage='wolverineAbility';return true;}
  function printed(s,roll,random){const r=s.pending.wolverine,p=s.players[s.active];
-  if(!r.healed){r.healed=true;p.hp=bounded(p.hp+(r.heal??0),60);if(r.draw&&!r.drawAfter)drawCards(p,r.draw,random);}
+  if(!r.healed){r.healed=true;setTrackedHealth(p, bounded(p.hp+(r.heal??0),60));if(r.draw&&!r.drawAfter)drawCards(p,r.draw,random);}
   if(r.remove&&!r.removed){s.stage='wolverineRemove';return true;}
   if(r.choice&&!r.chosen){s.stage='wolverineBarrage';return true;}
   if(!r.gained){r.gained=true;gain(s,s.active,r.rage??0);if(s.wolverineGain)return true;}
@@ -45,7 +45,7 @@ const wolverine=(()=>{
  function removalChoices(s){const p=s.players[s.active];return statusKeys.filter(k=>p[k]&&!['covertOps','cosmicRay'].includes(k)).flatMap(key=>key==='timeBomb'?(p.timeBombTimers??[]).map(b=>({key,tokenId:b.id,label:`Time Bomb 0:0${b.ticks}`})):key==='spellbound'?(p.boundAbilities??[]).map(b=>({key,tokenId:b.id,label:`Spellbound · ${b.key}`})):key==='bagOfTricks'?(p.trickBags??[]).map(b=>({key,tokenId:b.id,label:`Bag of Tricks from ${heroNames(s)[b.owner]}`})):[{key,label:statusLabel(key)}]);}
  function resolveRecovery(s,random){const r=s.wolverineRageRoll,p=s.players[r.seat],c=tally(effectiveDice(r.dice,p),heroId(s,r.seat));delete s.wolverineRageRoll;
   if(c.Mask){const at=p.discard.indexOf(r.id);if(at>=0){p.discard.splice(at,1);p.hand.push(r.id);}}
-  else if(r.id===29)p.hp=bounded(p.hp+2,60);
+  else if(r.id===29)setTrackedHealth(p, bounded(p.hp+2,60));
  }
  function pump(s){const f=s.wolverineFastball;if(!f||s.stage==='finished'||s.wolverineGain||s.wolverineRageRoll||s.sideDamage)return;
   if(f.step==='gain'){f.step='damage';startSideDamage(s,f.seat,2,'Fastball Special!',false,{keepPending:true,pantherLocked:f.locked});}

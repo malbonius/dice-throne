@@ -40,7 +40,7 @@ const santa=(()=>{
    if(h.kind==='cp')gainCP(p,h.amount);
    if(h.kind==='allCP')s.players.forEach(p=>gainCP(p,h.amount));
    if(h.kind==='cards')drawCards(p,h.amount,random,h.exclude);
-   if(h.kind==='heal')p.hp=bounded(p.hp+h.amount,60);
+   if(h.kind==='heal')setTrackedHealth(p, bounded(p.hp+h.amount,60));
    if(h.kind==='calculate'){const r=s.pending.santa;let n=0;if(r.festive)n=s.players.length;if(r.rosey)n=p.cheer??0;if(r.reindeer)n=(p.eggNog??0)+r.reindeer*(p.cheer??0);s.pending.damage+=n;}
    if(h.kind==='side'){startSideDamage(s,1-t.seat,h.amount,h.source,false,{keepPending:true,pantherLocked:!!attackLocked(s)});return;}
   }};if(t.offensiveSource!==undefined)psylocke.withAbility(s,body);else psylocke.withoutAbility(s,body);
@@ -96,7 +96,7 @@ const santa=(()=>{
    if(a.type==='santaRemovalReady')s.santaRemoval.choosing=true;
    if(a.type==='spendCheer'){p.cheer-=c.cost;const d=contexts(s).find(v=>v.kind===c.kind).ctx,before=d.dice.slice();d.dice[c.index]=c.value||rerollDie(roll,d.dice,c.index,d.scalar);if(d.scalar)s.effectDie=d.dice[c.index];releaseChangedAnnouncement(s,d,before);}
    if(a.type==='spendEggNog'){p.eggNog-=3;s.santaNogRoll={seat,dice:[roll()],resume:s.stage,locked:!!attackLocked(s)};s.stage='santaNogRoll';}
-   if(a.type==='resolveEggNog'){const r=s.santaNogRoll,n=dieValue(r.dice[0],s.players[r.seat]);delete s.santaNogRoll;s.stage=r.resume;const player=s.players[r.seat];if(n>=1&&n<=3)startSideDamage(s,1-r.seat,2,'Egg Nog',false,{keepPending:true,pantherLocked:r.locked});if(n>=4){player.hp=bounded(player.hp+2,60);if(n<=5)gainCP(player,1);else drawCards(player,1,random);}}
+   if(a.type==='resolveEggNog'){const r=s.santaNogRoll,n=dieValue(r.dice[0],s.players[r.seat]);delete s.santaNogRoll;s.stage=r.resume;const player=s.players[r.seat];if(n>=1&&n<=3)startSideDamage(s,1-r.seat,2,'Egg Nog',false,{keepPending:true,pantherLocked:r.locked});if(n>=4){setTrackedHealth(player, bounded(player.hp+2,60));if(n<=5)gainCP(player,1);else drawCards(player,1,random);}}
    if(a.type==='collectSantaTokens'){const q=s.santaTask.queue.shift();psylocke.withoutAbility(s,()=>grantStatus(s.players[q.target??s.santaTask.seat],q.key,q.amount));}
    if(a.type==='santaMistletoe'){const q=s.santaTask.queue[0];q.targets.push(a.target);q.left--;if(!q.left){s.santaTask.queue.shift();const targets=[0,1].map(target=>({kind:'gain',key:'cheer',amount:q.targets.filter(n=>n===target).length,target})).filter(x=>x.amount);s.santaTask.queue.unshift(...targets);}}
    if(a.type==='santaApology'){s.santaTask.queue.shift();if(a.status==='no')s.santaTask.queue.unshift({kind:'side',amount:2,source:'Extremely Naughty!'});s.log.unshift(`${heroNames(s)[seat]} ${a.status==='yes'?'apologises for being naughty.':'declines to apologise and receives 2 isolated damage.'}`);}

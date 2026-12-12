@@ -32,7 +32,7 @@ const sunElf=(()=>{
     if(p.sunDial===5)p.sunDawn=true;
     if(p.sunDial===0)p.sunDawn=false;
   }
-  function heal(p,amount){p.hp=bounded(p.hp+amount,60);}
+  function heal(p,amount){setTrackedHealth(p, bounded(p.hp+amount,60));}
   function increase(p,amount){
     const value=p.sunDial+amount;
     heal(p,Math.max(0,value-5));

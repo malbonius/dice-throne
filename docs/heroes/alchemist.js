@@ -54,7 +54,7 @@ const alchemist=(()=>{
    if(h.kind==='remove'){if(h.left>0&&tokens(s,t.seat,h.only).length)return;t.queue.shift();continue;}
    if(['status','target'].includes(h.kind)){if(h.kind==='status'&&!s.players.some((_,i)=>statusOptions(s,i).length)){t.queue.shift();continue;}return;}
    t.queue.shift();
-   if(h.kind==='printed'){p.hp=bounded(p.hp+h.heal,60);drawCards(p,h.draw,random);}
+   if(h.kind==='printed'){setTrackedHealth(p, bounded(p.hp+h.heal,60));drawCards(p,h.draw,random);}
    if(h.kind==='mutation')gainCP(p,2*t.removed.length);
    if(h.kind==='chemistry')t.queue.unshift({kind:'attach',left:3,exclude:t.removed[0]?.key});
    if(h.kind==='explosion'&&t.removed.length){startSideDamage(s,1-t.seat,2*t.removed.length,'Potion Explosion!',false,{keepPending:true});return;}
@@ -97,7 +97,7 @@ const alchemist=(()=>{
   },
   cardRollSize:card=>({30:1,32:3,34:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts:c,random}){
-   if(card===32){const n=c.Solution??0;damage(s,n);p.hp=bounded(p.hp+n,60);return true;}
+   if(card===32){const n=c.Solution??0;damage(s,n);setTrackedHealth(p, bounded(p.hp+n,60));return true;}
    if(card===30){begin(s,seat,[{kind:'attach',left:c.Solution?1:c.Composition||c.Crucible?2:0,same:!!c.Composition},...(c.Crucible?[{kind:'printed',heal:1,draw:0}]:[])]);return true;}
    if(card===34){if(c.Crucible)begin(s,seat,[{kind:'attach',left:4}]);else drawCards(p,1,random,card);return true;}return false;
   },
@@ -141,7 +141,7 @@ const alchemist=(()=>{
     remove(p,c.key,c.tokenId);if(c.extra)s.alchemistSpend.extra--;
     if(c.effect==='damage')damage(s,2);
     if(c.effect==='prevent')s.pending.prevention=(s.pending.prevention??0)+2;
-    if(c.effect==='heal')p.hp=bounded(p.hp+1,60);
+    if(c.effect==='heal')setTrackedHealth(p, bounded(p.hp+1,60));
     if(c.effect==='poison')grantStatus(s.players[c.target],'poison');
     if(c.effect==='remove')removeMatchStatus(s,seat,c.status,c.removeId);
    });

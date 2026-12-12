@@ -86,7 +86,7 @@ const captainMarvel=(()=>{
       return one;
     },
     applyCard({id:card,s,seat,p,choice,grantStatus,roll}){
-      if(card===27){p.cp-=choice.spend;grantStatus(p,'cosmicFlare',choice.spend);return true;}
+      if(card===27){setTrackedCP(p, p.cp-(choice.spend),'effect');grantStatus(p,'cosmicFlare',choice.spend);return true;}
       if(card===28){gainRay(s,seat);return true;}
       if(card===29){spendRay(s,seat,roll,true);return true;}
       if(card===31){p.radiance-=choice.amount;prevent(s,seat,choice.amount*3);return true;}
