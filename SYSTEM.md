@@ -1,6 +1,26 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.114. This patch builds on 0.53.113.
+Current version is Playtest 0.53.115. This patch builds on 0.53.114.
+
+## Statistics instrumentation — Playtest 0.53.115
+
+Paired manager 1.0.13; bridge v1 and autosave keys remain unchanged. New
+trackStatistics games initialise purely serialisable counters. Engine HP/CP
+mutations route through tracking-aware setters which preserve the original
+assigned values. Damage categories counted at settlement, not previews.
+Transition observations are attached to returned state, so failed or discarded
+transitions add no persisted statistics; test-mode results omit telemetry.
+Health history bounded to 64 initial/turn/final samples, compacted only if
+necessary for the 8192-character bridge hash. A malformed optional payload
+cannot stop transfer of the base result. Old saves and pending packets stay
+valid without inferred telemetry. Named ability declaration/resolution/failure,
+standard card draw/play/sell/upgrade and CP payments, and main offensive/initial
+defensive dice are recorded. Detailed attribution of all damage, all card/effect
+dice changes and hero-specific resource events remains a later audit. No
+change to gameplay timing, artwork, cache algorithm or local storage keys.
+All 1,584 offline entries verified. Original game architecture and all other
+existing test scripts passed with three additional telemetry tests. Live
+browser/install/Drive acceptance remains to be checked on user's devices.
 
 ## Mesmerize roll display — Playtest 0.53.114
 

@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.114
+# Dice Throne Offline — Playtest 0.53.115
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,7 +9,13 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.114
+## Latest update — 0.53.115
+
+- Optional detailed statistics for newly started non-Test games, paired with Tournament Manager 1.0.13.
+- Actual health and CP changes, resolved damage categories, health progression, ability and standard card usage, offensive and initial defensive natural dice. Legacy saves and result packets remain valid.
+- Apply this changed-files patch over 0.53.114. Update Tournament Manager first; do not clear saved data.
+
+## 0.53.114
 
 - Mesmerize shows a single die and the correct token reference when interrupting a Bleed roll.
 
