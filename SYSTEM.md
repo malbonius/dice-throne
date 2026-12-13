@@ -1,6 +1,18 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.119. This patch builds on 0.53.118.
+Current version is Playtest 0.53.120. This patch builds on 0.53.119.
+
+## Board viewer fit
+
+Audited the alpha bounds of all 45 full boards and five alternative forms.
+Rogue, Gunslinger and both sides of Cursed Pirate have roughly 9–10% unused
+horizontal space. Alchemist has a 112px empty top margin. The viewer uses
+five measured source-specific crop rectangles with a small transparent
+safety margin. Width fit, zoom, pinch and resize apply to the clipped frame;
+its scrollable extent excludes the discarded margins. Other board files
+retain normal width-fit behaviour, and switching to another reference
+clears the crop. Original artwork, ability thumbnails, portraits, game
+rules, telemetry and sync data are unchanged.
 
 ## Reason-specific token removals
 

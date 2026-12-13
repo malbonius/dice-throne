@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.119
+# Dice Throne Offline — Playtest 0.53.120
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,7 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.119 (reason-specific token removals)
+## Latest update — 0.53.120 (board viewer fit)
+
+Apply over 0.53.119. Rogue, Gunslinger and both Cursed Pirate forms now fill
+the board viewer without the excess transparent margins. Alchemist's
+unnecessary top margin is also removed. Fit and zoom use the visible board
+bounds; original board scans, ability crops and other reference images are
+unchanged. No gameplay, statistics, save format or integration changes.
+
+## 0.53.119 (reason-specific token removals)
 
 Apply over 0.53.118 after Tournament Manager 1.0.17. Newly started
 non-Test games record a separate optional removal packet: confirmed token

@@ -5054,6 +5054,7 @@ fullDeckButton.addEventListener('click',()=>{
 });
 const viewer = document.getElementById('viewer');
 const viewerImage = document.getElementById('viewer-image');
+const viewerImageFrame = document.getElementById('viewer-image-frame');
 const viewerScroll = document.getElementById('viewer-scroll');
 const viewerZoom = document.getElementById('viewer-zoom');
 const boardSections = document.getElementById('board-sections');
@@ -5069,29 +5070,55 @@ const aidPages = [
   ['quick-reference','Quick reference'],
   ['damage-cheat-sheet','Damage cheat sheet']
 ].map(([key, title]) => ({key, title, button: document.getElementById(`aid-${key}`)}));
-let viewerSeat, viewerMode, viewerBoardForm, zoom=1, pinch=null;
+// Full-board artwork has a common 2936px-wide canvas. These five scans have
+// substantial empty alpha margins; use measured visible bounds with a small
+// safety margin (left, top, right, bottom). Only the viewer uses these bounds:
+// ability scans, portraits and the original artwork retain their coordinates.
+const boardViewerBounds = {
+  './art/hero-9/002.webp': [138,86,2798,1703], // Cursed Pirate
+  './art/hero-9/028.webp': [143,88,2793,1701], // Cursed form
+  './art/hero-13/002.webp': [129,108,2807,1713], // Gunslinger
+  './art/hero-38/002.webp': [144,94,2792,1700], // Rogue
+  './art/hero-41/002.webp': [0,109,2936,1789] // Alchemist (top margin only)
+};
+let viewerSeat, viewerMode, viewerBoardForm, viewerBounds, zoom=1, pinch=null;
 const desktopViewer = window.matchMedia('(hover: hover) and (pointer: fine)');
 function setZoom(value) {
   zoom=bounded(value-1,3)+1;
   const {width,height}=viewerScroll.getBoundingClientRect();
-  let fit=viewerMode==='card'?Math.min(460,width):width;
+  let fit=viewerMode==='card'?Math.min(460,width):viewerMode==='board'?viewerScroll.clientWidth:width;
   const fitHeight=viewerMode==='card'||desktopViewer.matches&&
     (viewerMode==='leaflet'||viewerMode==='aid'&&viewerImage.naturalWidth<viewerImage.naturalHeight);
   if(fitHeight&&viewerImage.complete&&viewerImage.naturalHeight){
     fit=Math.min(fit,height*viewerImage.naturalWidth/viewerImage.naturalHeight);
   }
-  viewerImage.style.width=`${zoom===1?Math.floor(fit):fit*zoom}px`;
+  const displayWidth=zoom===1?Math.floor(fit):fit*zoom;
+  if(viewerMode==='board'&&viewerBounds){
+    const [left,top,right,bottom]=viewerBounds;
+    const scale=displayWidth/(right-left);
+    // The clipped frame, not the padded source image, defines zoom/scroll size.
+    Object.assign(viewerImageFrame.style,{
+      width:`${displayWidth}px`,height:`${(bottom-top)*scale}px`,overflow:'hidden'
+    });
+    Object.assign(viewerImage.style,{
+      position:'absolute',margin:'0',width:`${2936*scale}px`,left:`${-left*scale}px`,top:`${-top*scale}px`
+    });
+  }else{
+    Object.assign(viewerImageFrame.style,{width:'',height:'',overflow:''});
+    Object.assign(viewerImage.style,{position:'',margin:'',left:'',top:'',width:`${displayWidth}px`});
+  }
 }
 function fitOpenViewer() {
   if (viewer.open && !viewerScroll.hidden) setZoom(zoom);
 }
-viewerImage.addEventListener('load',()=>{
-  if(viewerMode!=='board')fitOpenViewer();
-});
+viewerImage.addEventListener('load',fitOpenViewer);
 if (typeof ResizeObserver==='function') {
-  new ResizeObserver(fitOpenViewer).observe(viewerScroll,{box:'border-box'});
+  new ResizeObserver(fitOpenViewer).observe(viewerScroll);
 }
 function showViewerImage(source, title) {
+  viewerBounds=viewerMode==='board'?boardViewerBounds[source]:undefined;
+  // Keep width-fit stable even if a tall board toggles the vertical scrollbar.
+  viewerScroll.style.scrollbarGutter=viewerMode==='board'?'stable':'';
   viewerImage.alt=title;
   viewerImage.src=source;
   document.getElementById('viewer-title').textContent=title;
@@ -5383,7 +5410,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.119'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.120'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};

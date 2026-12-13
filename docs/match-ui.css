@@ -517,6 +517,13 @@ body:has(#hero-sheet[open]) {
   flex: 0 1 auto;
 }
 
+/* The frame clips only measured empty board margins. When zoomed beyond the
+   viewport its auto margins collapse to zero, keeping the left edge reachable. */
+#viewer-image-frame {
+  position: relative;
+  margin-inline: auto;
+}
+
 #board-sections[hidden], #board-forms[hidden], #viewer-zoom[hidden] { display: none; }
 
 #board-forms button[aria-pressed="true"] {

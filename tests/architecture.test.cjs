@@ -1457,6 +1457,85 @@ function checkMatchInterface() {
     assert.deepEqual(portraits(), Array(2).fill([`./portraits/${base}.webp`, '']));
   }
 
+  // The viewer fits the visible board rather than the transparent canvas, for
+  // both forms and both players. Zoom and resizing must retain that same crop.
+  {
+    const cropFrame=element('viewer-image-frame'), image=element('viewer-image');
+    const viewport=element('viewer-scroll'), originalWidth=viewport.clientWidth;
+    const originalHeight=viewport.clientHeight;
+    const near=(actual,expected)=>assert.ok(Math.abs(parseFloat(actual)-expected)<0.001,
+      `Expected ${expected}px, got ${actual}`);
+    const expectCrop=(bounds,width)=>{
+      const [left,top,right,bottom]=bounds, scale=width/(right-left);
+      near(cropFrame.style.width,width);
+      near(cropFrame.style.height,(bottom-top)*scale);
+      near(image.style.width,2936*scale);
+      near(image.style.left,-left*scale);
+      near(image.style.top,-top*scale);
+      assert.equal(image.style.position,'absolute');
+      assert.equal(cropFrame.style.overflow,'hidden');
+    };
+    const crops=[
+      [37,'./art/hero-38/002.webp',[144,94,2792,1700]],
+      [12,'./art/hero-13/002.webp',[129,108,2807,1713]],
+      [8,'./art/hero-9/002.webp',[138,86,2798,1703]],
+      [40,'./art/hero-41/002.webp',[0,109,2936,1789]]
+    ];
+    vm.runInContext('var originalBoardArt=art.fullBoards.slice(), originalCursedArt=art.cursedPirateFullBoard;',context);
+    for(const [id,path,bounds] of crops){
+      vm.runInContext(`art.fullBoards[${id}]=${JSON.stringify(path)}`,context);
+      context.testMatch=plain(start(engine,[35,id]));
+      vm.runInContext('state=testMatch; names=heroNames(state); render();',context);
+      const before=savedMatch();
+      Object.assign(viewport,{clientWidth:350,clientHeight:440});
+      match.click('inspect-board',1);
+      assert.equal(image.src,path);
+      expectCrop(bounds,350);
+      assert.equal(viewport.style.scrollbarGutter,'stable');
+      image.activate('load');
+      expectCrop(bounds,350);
+      element('zoom-in').activate();
+      expectCrop(bounds,525);
+      viewport.clientWidth=1000;
+      observerFor(viewport).notify();
+      expectCrop(bounds,1500);
+      element('zoom-fit').activate();
+      expectCrop(bounds,1000);
+      assert.equal(viewport.scrollLeft,0);
+      assert.equal(viewport.scrollTop,0);
+      if(id===8){
+        vm.runInContext("art.cursedPirateFullBoard='./art/hero-9/028.webp';",context);
+        element('board-forms').click('preview-board-form',1);
+        assert.equal(image.src,'./art/hero-9/028.webp');
+        expectCrop([143,88,2793,1701],1000);
+        element('board-forms').click('preview-board-form',0);
+        expectCrop(bounds,1000);
+      }
+      element('viewer').close();
+      match.click('inspect-board',0); // Jean Grey already fills the canvas.
+      assert.equal(image.src,'hero-35-board.webp');
+      assert.equal(image.style.width,'1000px');
+      assert.equal(image.style.position,'');
+      assert.equal(cropFrame.style.width,'');
+      assert.equal(cropFrame.style.height,'');
+      assert.equal(cropFrame.style.overflow,'');
+      element('viewer').close();
+      assert.deepEqual(savedMatch(),before);
+    }
+    // Leaving a cropped board for a normal reference must remove every offset.
+    match.click('inspect-board',1);
+    element('viewer').close();
+    element('open-player-aid').activate();
+    assert.equal(image.style.left,'');
+    assert.equal(image.style.top,'');
+    assert.equal(image.style.margin,'');
+    assert.equal(viewport.style.scrollbarGutter,'');
+    assert.equal(cropFrame.style.overflow,'');
+    element('viewer').close();
+    vm.runInContext('art.fullBoards=originalBoardArt; art.cursedPirateFullBoard=originalCursedArt;',context);
+    Object.assign(viewport,{clientWidth:originalWidth,clientHeight:originalHeight});
+  }
+
   for (const [id,label,face] of [[27,'Recovery',6],[28,'Recovery',6],[29,'Astonishing Recovery',1]]) {
     const recovery = start(engine,[39,0]);
     recovery.stage = 'wolverineResolved';
