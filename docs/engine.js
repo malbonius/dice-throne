@@ -2057,6 +2057,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
   }
   function finishRoll(attack=state.pending?.attack, skipCursed=false) {
+    telemetryFailDeclaration(state);
     return psylocke.withoutAbility(state,()=>finishRollBody(attack,skipCursed));
   }
   function restartOffensiveRoll(attack) {
@@ -2382,7 +2383,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     const p=state.pending;
     commitAttackShame(state);
     if(p.ultimate)p.rollLock='ultimate';
-    if(attacker.matchTelemetry&&!p.telemetryActivated){p.telemetryActivated=true;telemetryAdd(attacker,'activated');telemetryAbility(attacker,p.telemetryName??p.name,2);const n=state.attempts;attacker.matchTelemetry.activationAttempts[n>=1&&n<=3?n-1:3]++;}
+    if(attacker.matchTelemetry&&!p.telemetryActivated){p.telemetryActivated=true;telemetryAbilityActivated(state);telemetryAdd(attacker,'activated');telemetryAbility(attacker,p.telemetryName??p.name,2);const n=state.attempts;attacker.matchTelemetry.activationAttempts[n>=1&&n<=3?n-1:3]++;}
     // Count successful activation once, including abilities that resume here after choices.
     if(p.ultimate && state.ultimateCounts && !p.ultimateCounted){state.ultimateCounts[state.active]++;p.ultimateCounted=true;}
     if(deadpool.ability(state))return;
@@ -2548,7 +2549,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     resolveAbility();
   }
   function failOffence(){
-    telemetryAdd(attacker,'failed');telemetryAbility(attacker,state.pending?.telemetryName??state.pending?.name,3);
+    telemetryFailDeclaration(state);
     state.pending=null;
     finishRoll(false);
   }
@@ -3583,7 +3584,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.held[action.index] = !state.held[action.index];
       break;
     case 'declare': {
-      telemetryAdd(attacker,'declared');telemetryAbility(attacker,action.ability,1);
+      telemetryDeclareAbility(state,action.ability);
       const ability = abilitiesFor(state,state.active).find(a=>a.name === action.ability);
       const dice=effectiveDice(state.dice,attacker);
       const counts = tally(scarletWitch.symbols(state,state.active,dice),heroId(state,state.active));

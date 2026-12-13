@@ -254,12 +254,67 @@ function telemetryAbility(player,name,kind){
  if(!row){if(rows.length>=15){row=rows.find(r=>r[0]==='Other abilities');if(!row){row=['Other abilities',0,0,0];rows.push(row);}}else{row=[key,0,0,0];rows.push(row);}}
  row[kind]++;
 }
+// An announcement is a logical attempt, not merely a pass through the
+// announcement screen. Track it outside the wire-format player counters.
+function telemetryPendingDeclaration(s){
+ const p=s.pending;
+ return p?.telemetryName&&!p.telemetryActivated&&!p.telemetryFailed?{seat:s.active,name:p.telemetryName,turn:s.turn}:null;
+}
+function telemetryFailDeclaration(s){
+ const t=s.telemetry;if(!t)return false;
+ const declaration=t.openDeclaration??telemetryPendingDeclaration(s);
+ if(!declaration)return false;
+ const player=s.players[declaration.seat];
+ telemetryAdd(player,'failed');telemetryAbility(player,declaration.name,3);
+ delete t.openDeclaration;
+ if(s.pending?.telemetryName===declaration.name&&!s.pending.telemetryActivated)s.pending.telemetryFailed=true;
+ return true;
+}
+function telemetryDeclareAbility(s,name){
+ const t=s.telemetry,player=s.players[s.active];if(!t||!player.matchTelemetry)return;
+ const existing=t.openDeclaration??telemetryPendingDeclaration(s);
+ if(existing&&existing.seat===s.active&&existing.turn===s.turn&&existing.name===name){
+  // Changing dice can reopen the screen while the same ability still qualifies.
+  // Reannouncing that same legal ability is not a second logical attempt.
+  t.openDeclaration=existing;return;
+ }
+ if(existing){t.openDeclaration=existing;telemetryFailDeclaration(s);}
+ t.openDeclaration={seat:s.active,name,turn:s.turn};
+ telemetryAdd(player,'declared');telemetryAbility(player,name,1);
+}
+function telemetryAbilityActivated(s){
+ if(s.telemetry)delete s.telemetry.openDeclaration;
+}
+function telemetryCheckDeclaration(previous,next){
+ const t=next.telemetry,old=previous.players[previous.active]?.matchTelemetry,newStats=next.players[previous.active]?.matchTelemetry;
+ // A saved announcement from 0.53.115/116 already had its declaration
+ // counted. Recover its identity without adding another declaration.
+ if(!t.openDeclaration&&old&&newStats&&old.failed===newStats.failed&&old.activated===newStats.activated){
+  const pending=telemetryPendingDeclaration(next)??telemetryPendingDeclaration(previous);
+  if(pending)t.openDeclaration=pending;
+ }
+ const open=t.openDeclaration;if(!open)return;
+ let failed=next.stage==='finished'||next.turn!==open.turn||next.active!==open.seat;
+ if(!failed&&!next.pending?.telemetryName&&!next.retry){
+  const dice=effectiveDice(next.dice??[],next.players[open.seat]);
+  const ability=abilitiesFor(next,open.seat).find(a=>a.name===open.name);
+  failed=!dice.length||!ability||loki.blocked(next,open.seat,ability)||!qualifies(ability,dice,heroId(next,open.seat),scarletWitch.symbols(next,open.seat,dice));
+ }
+ if(failed){
+  // Response handoffs may shallow-copy a state. Keep speculative and
+  // previous state counters immutable when recording a committed failure.
+  if(next.players===previous.players)next.players=[...next.players];
+  if(next.players[open.seat]===previous.players[open.seat])next.players[open.seat]=structuredClone(next.players[open.seat]);
+  telemetryFailDeclaration(next);
+ }
+}
 function observeMatchTelemetry(previous,next){
  if(next===previous||!next.telemetry)return next;
  const t=next.telemetry;
  // A response handoff may shallow-copy the state; do not mutate the earlier save.
  if(t===previous.telemetry)next.telemetry=structuredClone(t);
  const current=next.telemetry;
+ telemetryCheckDeclaration(previous,next);
  for(let i=0;i<2;i++)current.maxDeficit[i]=Math.max(current.maxDeficit[i],next.players[1-i].hp-next.players[i].hp);
  if(next.turn!==previous.turn)telemetryAdd(next.players[next.active],'turnsTaken');
  if(next.turn!==previous.turn||next.stage==='finished'&&previous.stage!=='finished'){
