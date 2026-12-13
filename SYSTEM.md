@@ -1,6 +1,26 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.116. This patch builds on 0.53.115.
+Current version is Playtest 0.53.117. This patch builds on 0.53.116.
+
+## Failed ability telemetry correction — Playtest 0.53.117
+
+Manager stays at 1.0.14. The optional local openDeclaration tracker is part of
+the cloned telemetry state, excluded from the exported bridge packet. Count one
+logical declaration while the same selected ability remains eligible; if
+eligible dice are changed, reselecting it is not a new attempt. If the declared
+ability loses eligibility after an announcement is released, another ability
+is chosen, the roll phase is ended, or the match terminates before activation,
+close it as one failure. Subsequent restoration and declaration of a genuinely
+invalidated ability starts another attempt. Existing Blind/Blinding Light
+failures use the same closure; successful activation clears the tracker.
+An already activated ability is not failed merely because its damage is
+prevented. No declaration followed by ending the roll counts an empty roll
+only. A pre-update pending named declaration is recovered without incrementing
+its count again; historical cleared announcements are not inferred. All logic
+is observational; no timing, legal-action or damage changes. Seven dedicated
+regressions test opponent dice changes, still-eligible declarations, restored
+eligibility, switching/ending, Blind/Blinding Light, old in-progress saves
+and speculative replay.
 
 ## Phase 4 event telemetry — Playtest 0.53.116
 

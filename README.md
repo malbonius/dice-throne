@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.116
+# Dice Throne Offline — Playtest 0.53.117
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,7 +9,20 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.116
+## Latest update — 0.53.117
+
+- Correct failed-ability telemetry: a declared ability which loses eligibility
+  before resolution, is replaced with a different declaration, or is abandoned
+  now counts as failed. Reopening the announcement screen while the same
+  ability remains eligible is not a second logical declaration.
+- Blind and Blinding Light failures still count once; activated abilities
+  whose damage is prevented count as activated, not failed.
+- Apply this changed-files patch over 0.53.116. Tournament Manager 1.0.14 remains
+  compatible; no result schema, rules or storage changes. Older recorded results
+  cannot be reliably reconstructed, but compatible saves in progress retain
+  their existing summary and recover any still-pending announcement.
+
+## 0.53.116
 
 - Phase 4 detailed event collection: ordered natural dice, reactive rerolls and non-random changes; source-aware damage settlement, special card movements and CP costs.
 - The optional event packet extends Bridge v1 without changing the existing result, storage or backup schema. For large records, download the full result JSON and import in Tournament Manager 1.0.14 under Settings → Transfers and CSV exports → Import Offline game result.
