@@ -1,6 +1,26 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.120. This patch builds on 0.53.119.
+Current version is Playtest 0.53.121. This patch builds on 0.53.120.
+
+## Offensive ability layout
+
+The display-only offenceBoardLayouts table in app.js records each printed
+offensive panel for all 45 heroes; alternate Cursed Pirate and Werewolf
+boards have their own name mapping. Dark Phoenix and Druid forms retain the
+same panel layout. Left-side DOM order is top-left, top-right, bottom-left,
+bottom-right; right-side order is top-left, bottom-left, top-right,
+bottom-right. Shared straights use the same panel, and extra abilities use
+their installed upgrade's parent slot. Unknown future abilities remain
+visible in a fallback section before the Ultimate. Disabled/Unearthed
+buttons, spellbound indicators, potions and Lightning are unchanged.
+Selectable indices are derived from the original abilitiesFor array rather
+than the presentation order, including for Test mode and covered abilities.
+Desktop CSS uses four physical columns at widths of at least 1200px, with
+passive/defensive slots left empty, and a centred Ultimate beneath the sides.
+Intermediate widths use two readable side lists and mobile stacks the
+groups with dividers. No engine, save, statistics, artwork or integration
+changes. Architecture tests audit coverage, ordering, upgraded and alternate
+forms and actual declaration indices for both rules modes.
 
 ## Board viewer fit
 

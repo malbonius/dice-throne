@@ -847,8 +847,90 @@ button.draw-count:hover {
 
 .abilities {
   --requirement-ink: #ffe6ad;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.ability-board-side,
+.ability-board-panel,
+.ability-board-other,
+.ability-board-ultimate {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  align-content: start;
+}
+
+.ability-board-side[data-board-side="right"],
+.ability-board-other,
+.ability-board-ultimate {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.ability-board-panel > .ability,
+.ability-board-other > .ability,
+.ability-board-ultimate > .ability {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ability-board-ultimate > .ability,
+.ability-board-ultimate > .ability:disabled,
+.ability-board-ultimate > .ability[data-test-ready="false"]:not(:hover) {
+  border-color: #8b7046;
+}
+
+/* Keep both groups side by side on desktop without squeezing the text. */
+@media (min-width: 841px) {
+  .abilities {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  .ability-board-side[data-board-side="left"] { grid-column: 1; grid-row: 1; }
+  .ability-board-side[data-board-side="right"] {
+    grid-column: 2;
+    grid-row: 1;
+    border-top: 0;
+    border-inline-start: 1px solid var(--line);
+    padding-top: 0;
+    padding-inline-start: 10px;
+  }
+  .ability-board-other,
+  .ability-board-ultimate {
+    grid-column: 1 / -1;
+  }
+  .ability-board-ultimate > .ability {
+    max-width: 440px;
+    justify-self: center;
+  }
+}
+
+/* The large-screen match uses the board's two-by-two panels on each side.
+   Left and right share row heights where subgrid is supported. Passives and
+   defence have no offence button, so their printed positions stay empty. */
+@media (min-width: 1200px) {
+  header > div, .install-strip, main { max-width: 1840px; }
+  main {
+    grid-template-columns: clamp(185px, 14vw, 258px) minmax(0, 1fr) clamp(185px, 14vw, 258px);
+  }
+  .abilities {
+    grid-template-rows: auto auto;
+  }
+  .ability-board-side[data-board-side] {
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+  }
+  @supports (grid-template-rows: subgrid) {
+    .ability-board-side[data-board-side] { grid-template-rows: subgrid; }
+  }
+  .ability-board-panel[data-board-panel="top-left"] { grid-column: 1; grid-row: 1; }
+  .ability-board-panel[data-board-panel="top-right"] { grid-column: 2; grid-row: 1; }
+  .ability-board-panel[data-board-panel="bottom-left"] { grid-column: 1; grid-row: 2; }
+  .ability-board-panel[data-board-panel="bottom-right"] { grid-column: 2; grid-row: 2; }
 }
 
 .ability {
@@ -1575,10 +1657,6 @@ button.card-preview:hover:not(:disabled) {
 }
 
 @media (max-width: 440px) {
-  .abilities {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .ability {
     min-height: 48px;
     padding-block: 6px;

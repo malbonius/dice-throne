@@ -1935,13 +1935,100 @@ function potionAttachmentChoices(seat, choices) {
   </div>`;
 }
 
+// Audited against the 45 full boards and five alternate forms. The left side
+// reads across each row; the right side reads down each column (straights
+// first). Null marks a printed passive/defensive panel, not an offensive action.
+// These are display slots only: never reorder abilitiesFor or saved indices.
+const offenceBoardLayouts = [
+  [['Smack','Sturdy Blow','Fortitude','Overpower'],['Mighty Blow','Reckless','Crit Bash']], // Barbarian
+  [['Longbow','Demising Shot','Covered Shot','Exploding Arrow'],['Entangling Shot','Blinding Shot','Eclipse']], // Moon Elf
+  [['Fireball','Burning Soul','Pyroblast','Combustion'],['Hot Streak','Ignite','Meteorite']], // Pyromancer
+  [['Dagger Strike','Shifty Strike','Pickpocket','Insidious Strike'],['Shadow Dance','Carducopia']], // Shadow Thief
+  [['Fist Strike','Meditate','Combo Strike','Tempest Rush'],['Fist of Harmony','Fist of Tranquility','Lotus Strike']], // Monk
+  [[null,'Retaliate','Righteous Combat','Mighty Prayer'],['Holy Attack','Holy Light','Righteous Prayer']], // Paladin
+  [['Slash','Walk the Line','Death Blossom','Smoke Screen'],['Poison Blade','Shadow Fang','Shadewalk']], // Ninja
+  [['Splinter','Tend',null,'Overgrowth'],['Vengeful Vines','Call of the Wild','Nature’s Grasp']], // Treant
+  [['Cutlass Strike','X Marks the Spot',null,'Walk the Plank'],['Light the Fuse','Shiver Me Timbers','Black Spot']], // Cursed Pirate
+  [['Spanner Strike','Schematics',null,'Eureka'],['Jolt','Zapppp!','Overclock']], // Artificer
+  [['Holy Blade','Glorious','Purify','Holy Smite'],['Triumphant','Archangel’s Will','Highest Power']], // Seraph
+  [['Gouge','Glamour','Sanguimancy','Rend'],['Possess','Blood Magic','Blood Thirst']], // Vampire Lord
+  [['Revolver','Bounty Hunter',null,'Take Cover'],['Showdown','Fan the Hammer','Deadeye']], // Gunslinger
+  [['Katana Slice','Wakizashi',null,'Solemnity'],['Budō','Masamune','Hagakure']], // Samurai
+  [['Saber Strike','Carpet Bomb','Profiteer','Strategic Approach'],['Flank','Exploit','Maneuver']], // Tactician
+  [['Animalistic','Savage','Resuscitate','Feral Instincts'],['Onslaught','Predatory Advance','Feral']], // Huntress
+  [['Cleave','Reap',null,'Ride Down'],['Sow Despair','Spectral Assault','Horrify']], // Headless Horseman
+  [['Shear','Reanimate','Harvest','Corpse Explosion'],['Blight','Deadman’s Party','Black Shroud']], // Necromancer
+  [['Scratch','The Cure',null,'The Hunt'],['Conflicted','Full Moon','Ensnare']], // Pale Lady
+  [['Peck','Fowl Friend','Murder of Crows','Raven Sight'],['Craven','Beguile','Chamber']], // Raveness
+  [['Ferocity','Wild Realignment','Nature’s Cure','Maul'],['Forest’s Call','Forest’s Answer','Protect the Forest']], // Druid
+  [['Blade Flurry','Feint Attack',null,'Balestra'],['Strike','En Garde','Bladestorm']], // Duelist
+  [['Pick Axe','Furnace',null,null],['Armored Up','A Good Haul','Smelting Time']], // Forgemaster
+  [['Light Staff','Ray Absorption','Scorching Staff','Radiant Energy'],['Ray of Light','Sunbeam','Solar Burst']], // Sun Elf
+  [['Vibranium Claws','Stealth Strike',null,'Heart-Shaped Herb'],['Meteoric Punch','Triple Threat','Ancestral Power']], // Black Panther
+  [['Baton Strike','Infiltrate',null,'Widow’s Gauntlets'],['Hacked','Vengeance','Grapple']], // Black Widow
+  [['Photon Punch','Inner Light','Barrel Roll','Aurora Wave'],['Photonic','Light Torpedo','Supernova']], // Captain Marvel
+  [['Augury','Universal Awareness',null,'Astral Incursion'],['Mystic Bolts','Binding','Wand of Watoomb']], // Doctor Strange
+  [['Mockery','Antics','Confuddle','Vilify'],['Vex','Kneel to Me','Double Take']], // Loki
+  [['Hex Bolt','Darkhold','Jinx','Mind Blast'],['Spellcraft','Bewitch','Pure Chaos']], // Scarlet Witch
+  [['Punch','C-C-C-Combo','Wall Crawler','Spider-Reflexes'],['Ensnare',null,'Venom Punch']], // Spider-Man
+  [['Hammered','Mighty Summon','Odinforce','Chain Lightning'],['Lightning Rod','Thunder Bolt','Bottled Lightning']], // Thor
+  [['Hand to Hand','Target Acquired','Teamwork','Never Back Down'],['Regroup','Assault','Strafe']], // Cyclops
+  [['Bo Staff','Poker Face',null,'Bojutsu'],['Card Shark','Sleight of Hand','Ragin’ Cajun']], // Gambit
+  [['Frostbite','Ice to Meet You','Everybody Chill','Cold Treat'],['Thawsome','Hoarfrost','Hail the King']], // Iceman
+  [['Mind Attack','Psychic Multiplier',null,'Occlusion'],['Astral Combat','Telekinetic Blast','Firebird']], // Jean Grey
+  [['Lunge','Devise',null,'Parry'],['Stealth','Paralysis','Blade Dance']], // Psylocke
+  [['Brawl','Sass',null,'Leach'],['Absorption','Skybound','Influential']], // Rogue
+  [['Lightning Field','Light It Up','Thunderstorm','Opposites Attract'],['Gust','Maelstrom','Blizzard']], // Storm
+  [['Adamantium Claws','Regenerate','Healing Factor','Hunter'],['Barrage','Severe Threat','Power Level Nine']], // Wolverine
+  [['Transmute','Hermetics',null,'Potion Overload'],['Diffusion','Chain Reaction','Catalyst']], // Alchemist
+  [['Swat','Scavenge','Bad Tidings','Rotter'],['Misbehaving','Rejection','Spoils']], // Krampus
+  [['Clobber','Strong Arm','Healing Wind','Tidal Blow'],['Spirit Strike','Tectonic Punch','Ancestral Strength']], // Mystic Brawler
+  [['Trim Your Tree','Festivities','Fireside Chat','Naughty or Nice'],['Rosey Cheeks','Reindeer Games','Holly Jolly']], // Santa
+  [['Finger Guns','Donut Hole','Knife Fight','Besmirched'],['Taco Truck','Fiesta','Merc With a Mouth']] // Deadpool
+];
+const cursedOffenceLayout=[['Soul Cutlass','Dread Mark',null,'Abyssal Walk'],['Thar She Blows','The Shivering','Black Soul']];
+const werewolfOffenceLayout=[['Shred','Rip and Tear',null,'The Hunter'],['Sunder','Full Moon Blitz','Jaws of the Wolf']];
+const offencePanelPositions=[
+  ['top-left','top-right','bottom-left','bottom-right'],
+  ['top-left','bottom-left','top-right','bottom-right']
+];
+
+function offenceBoardGroups(view,seat,abilities) {
+  const player=view.players[seat], hero=heroId(view,seat);
+  const layout=hero===cursedPirate.id&&player.cursed?cursedOffenceLayout
+    :hero===paleLady.id&&player.werewolf?werewolfOffenceLayout:offenceBoardLayouts[hero];
+  const locations=new Map();
+  const sides=(layout??[[],[]]).map((slots,side)=>slots.map((slot,index)=>{
+    if(!slot)return null;
+    const panel={slot,position:offencePanelPositions[side][index],abilities:[]};
+    locations.set(slot,panel);
+    return panel;
+  }));
+  // An upgrade can add another selectable ability to the same printed panel.
+  const extraSlots=new Map();
+  for(const [slot,id] of Object.entries(player.upgrades??{})){
+    if(!id||!locations.has(slot))continue;
+    const extra=seatCard(view,seat,id).extra;
+    if(extra)extraSlots.set(extra.name,slot);
+  }
+  const ultimate=[],other=[];
+  for(const ability of abilities){
+    if(ability.type==='ultimate'){ultimate.push(ability);continue;}
+    const slot=extraSlots.get(ability.name)??ability.upgradeSlot??ability.name;
+    const panel=locations.get(slot);
+    if(panel)panel.abilities.push(ability);
+    else other.push(ability); // Defensive fallback for future unmapped abilities.
+  }
+  return {sides:sides.map(side=>side.filter(panel=>panel?.abilities.length)),ultimate,other};
+}
+
 function offenceAbilities(seat, available = []) {
   const {covered,lightningCharges:charges} = state.players[seat];
   const showPotions = heroId(state,seat)===alchemist.id;
   const selectable = abilitiesFor(state,seat);
   const abilities = covered ? abilitiesFor(state,seat,{includeCovered:true}) : selectable;
-  const indices = covered ? new Map(selectable.map((ability,i)=>[ability.name,i])) : null;
-  return `<div class="abilities">${abilities.map((a,index)=>{
+  const indices = new Map(selectable.map((ability,i)=>[ability.name,i]));
+  const renderAbility = a=>{
     // Legacy ability copy puts the printed roll requirement before the first middle dot.
     const separator=a.text.indexOf(' · ');
     const prefix=separator<0?'':a.text.slice(0,separator);
@@ -1949,7 +2036,7 @@ function offenceAbilities(seat, available = []) {
     const requirement=usesMultipleCounts?prefix:abilityRequirement(a);
     const text=separator<0?a.text:a.text.slice(separator+3);
     const effect=text.charAt(0).toUpperCase()+text.slice(1);
-    const i = indices ? indices.get(a.name) : index;
+    const i = indices.get(a.name);
     const unearthed = i===undefined;
     const spellbound = loki.blocked(state,seat,a);
     const ready = !unearthed && !spellbound && available.includes(a.name);
@@ -1966,7 +2053,14 @@ function offenceAbilities(seat, available = []) {
       ? `data-index="${i}" data-test-ready="${ready}"` : ready ? '' : 'disabled'}`;
     return button(action,`${binding?`<span class="spellbound-heading">${title}${binding}</span>`:title}<small class="ability-requirement">${requirement}</small><small class="ability-effect">${effect}</small>`,
       `class="ability" ${attrs}`);
-  }).join('')}</div>`;
+  };
+  const {sides,ultimate,other}=offenceBoardGroups(state,seat,abilities);
+  const sideMarkup=sides.map((panels,side)=>panels.length ? `<div class="ability-board-side" data-board-side="${side?'right':'left'}" role="group" aria-label="${side?'Right':'Left'} side of the hero board">${panels.map(panel=>
+    `<div class="ability-board-panel" data-board-panel="${panel.position}">${panel.abilities.map(renderAbility).join('')}</div>`).join('')}</div>` : '').join('');
+  return `<div class="abilities">${sideMarkup}
+    ${other.length?`<div class="ability-board-other" role="group" aria-label="Additional abilities">${other.map(renderAbility).join('')}</div>`:''}
+    ${ultimate.length?`<div class="ability-board-ultimate" role="group" aria-label="Ultimate">${ultimate.map(renderAbility).join('')}</div>`:''}
+  </div>`;
 }
 
 function rollResultTray(request) {
@@ -5410,7 +5504,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.120'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.121'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};

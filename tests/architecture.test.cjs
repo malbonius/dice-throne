@@ -1932,25 +1932,83 @@ function checkMatchInterface() {
     const previous = state;
     let total = 0;
     let displayed = 0;
+    const unmapped=[], indexMismatches=[], omissions=[];
     try {
       for (const [hero, roster] of heroRoster.entries()) {
         const upgrades = roster.upgrades.map((entry, index) => [entry, index + 19]);
         upgrades.push(...Object.entries(roster.extraUpgrades ?? {}).map(([id, entry]) => [entry, Number(id)]));
-        for (const form of [{}, ...(roster.cursedBoard ? [{cursed: true}] : []), ...(roster.werewolfBoard ? [{werewolf: true}] : [])]) {
-          for (const equipped of [{}, ...upgrades.filter(([entry]) => entry[2] !== 'defence').map(([entry, id]) => ({[entry[2]]: id}))]) {
-            state = {players: [{hero, ...form, upgrades: equipped}]};
-            total += abilitiesFor(state, 0).length;
-            displayed += (offenceAbilities(0).match(/class="ability-requirement">[^<]+/g) ?? []).length;
+        const forms=[{}, ...(roster.cursedBoard ? [{cursed: true}] : []), ...(roster.werewolfBoard ? [{werewolf: true}] : []),
+          ...(hero===jeanGrey.id?[{darkPhoenix:true}]:[]),...(hero===druid.id?[{druidForm:'bear'},{druidForm:'cat'}]:[])];
+        const equippedSets=[{},...upgrades.filter(([entry])=>entry[2]!=='defence').map(([entry,id])=>({[entry[2]]:id})),
+          Object.fromEntries(upgrades.map(([entry,id])=>[entry[2],id]))];
+        for (const form of forms)for(const rules of [undefined,'jan2027']) {
+          for (const equipped of equippedSets) {
+            state = {rules,players: [{hero, ...form, upgrades: equipped}]};
+            const abilities=abilitiesFor(state,0);
+            const groups=offenceBoardGroups(state,0,abilities);
+            const ordered=[...groups.sides.flatMap(side=>side.flatMap(panel=>panel.abilities)),
+              ...groups.other,...groups.ultimate];
+            total += abilities.length;
+            if(groups.other.length)unmapped.push([hero,form,equipped,groups.other.map(a=>a.name)]);
+            if(ordered.length!==abilities.length||new Set(ordered).size!==abilities.length)
+              omissions.push([hero,form,equipped]);
+            const markup=offenceAbilities(0,abilities.map(a=>a.name));
+            displayed += (markup.match(/class="ability-requirement">[^<]+/g) ?? []).length;
+            const indices=[...markup.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
+            if(indices.length!==ordered.length||indices.some((index,i)=>abilities[index]!==ordered[i]))
+              indexMismatches.push([hero,form,equipped,indices,ordered.map(a=>a.name)]);
           }
         }
       }
     } finally {
       state = previous;
     }
-    return {total, displayed};
+    return {total,displayed,unmapped,indexMismatches,omissions};
   })()`, context);
   assert.ok(abilityCoverage.total > 45);
   assert.equal(abilityCoverage.displayed, abilityCoverage.total);
+  assert.deepEqual(plain(abilityCoverage.unmapped),[]);
+  assert.deepEqual(plain(abilityCoverage.indexMismatches),[]);
+  assert.deepEqual(plain(abilityCoverage.omissions),[]);
+
+  // Specifically verify printed positions, reading order, shared straights,
+  // alternate forms and upgrade extras. The engine indices must not change.
+  const boardLayout=(hero,player={})=>{
+    context.layoutPlayer={hero,upgrades:{},...player};
+    return plain(vm.runInContext(`(()=>{
+      const view={players:[layoutPlayer]};
+      const groups=offenceBoardGroups(view,0,abilitiesFor(view,0,{includeCovered:true}));
+      return {sides:groups.sides.map(side=>side.map(panel=>[panel.position,panel.abilities.map(a=>a.label??a.name)])),
+        ultimate:groups.ultimate.map(a=>a.name)};
+    })()`,context));
+  };
+  assert.deepEqual(boardLayout(37),{
+    sides:[
+      [['top-left',['Brawl']],['top-right',['Sass']],['bottom-right',['Leach']]],
+      [['top-left',['Absorption','Absorption (large straight)']],['bottom-left',['Skybound']],['top-right',['Influential']]]
+    ],ultimate:['High Altitude!']
+  });
+  assert.deepEqual(boardLayout(37,{upgrades:{Brawl:19,Sass:20,Absorption:21}}).sides,[
+    [['top-left',['Brawl II','Mind over Matter']],['top-right',['Sass II','Underdog']],['bottom-right',['Leach']]],
+    [['top-left',['Absorption II','Absorption II (large straight)']],['bottom-left',['Skybound']],['top-right',['Influential']]]
+  ]);
+  assert.deepEqual(boardLayout(1).sides,[
+    [['top-left',['Longbow']],['top-right',['Demising Shot']],['bottom-left',['Covered Shot']],['bottom-right',['Exploding Arrow']]],
+    [['top-left',['Entangling Shot']],['bottom-left',['Blinding Shot']],['top-right',['Eclipse']]]
+  ]);
+  assert.deepEqual(boardLayout(8,{cursed:true}),{
+    sides:[
+      [['top-left',['Soul Cutlass']],['top-right',['Dread Mark']],['bottom-right',['Abyssal Walk']]],
+      [['top-left',['Thar She Blows','Thar She Blows (large straight)']],['bottom-left',['The Shivering']],['top-right',['Black Soul']]]
+    ],ultimate:['Cursed Touch!']
+  });
+  assert.deepEqual(boardLayout(18,{werewolf:true}).sides,[
+    [['top-left',['Shred']],['top-right',['Rip and Tear']],['bottom-right',['The Hunter']]],
+    [['top-left',['Sunder','Sunder (large straight)']],['bottom-left',['Full Moon Blitz']],['top-right',['Jaws of the Wolf']]]
+  ]);
+  assert.deepEqual(boardLayout(3).sides[1],[['top-left',['Shadow Dance']],['bottom-left',['Carducopia']]]);
+  assert.deepEqual(boardLayout(30).sides[1],[['top-left',['Ensnare','Ensnare (large straight)']],['top-right',['Venom Punch']]]);
+
   assert.equal(vm.runInContext("abilityRequirement({straight: 6})", context), "Six-number straight (1–6)");
 
   const sharedStraights = [
@@ -1985,13 +2043,14 @@ function checkMatchInterface() {
     }
     context.testMatch = view;
     vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
-    const tiles = Array.from(match.innerHTML.matchAll(/<button[^>]*class="ability"[^>]*>([\s\S]*?)<\/button>/g), match=>match[1]);
-    const smallTile = tiles.findIndex(tile=>tile.includes(`>${label}</strong>`));
+    const tiles = Array.from(match.innerHTML.matchAll(/<button[^>]*class="ability"[^>]*>([\s\S]*?)<\/button>/g), match=>({markup:match[0],content:match[1]}));
+    const smallTile = tiles.findIndex(tile=>tile.content.includes(`>${label}</strong>`));
     assert.ok(smallTile>=0,name);
-    assert.match(tiles[smallTile],/Small straight \(1–4, 2–5 or 3–6\)/);
-    assert.ok(tiles[smallTile+1].includes(`>${label} (large straight)</strong>`),name);
-    assert.match(tiles[smallTile+1],/Large straight \(1–5 or 2–6\)/);
-    match.click('declare',undefined,`data-ability="${smallTile+1}"`);
+    assert.match(tiles[smallTile].content,/Small straight \(1–4, 2–5 or 3–6\)/);
+    assert.ok(tiles[smallTile+1].content.includes(`>${label} (large straight)</strong>`),name);
+    assert.match(tiles[smallTile+1].content,/Large straight \(1–5 or 2–6\)/);
+    const largeIndex=tiles[smallTile+1].markup.match(/data-ability="(\d+)"/)[1];
+    match.click('declare',undefined,`data-ability="${largeIndex}"`);
     assert.equal(savedMatch().pending.damage,damage[1]);
   }
 

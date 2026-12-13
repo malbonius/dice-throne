@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.120
+# Dice Throne Offline — Playtest 0.53.121
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,7 +9,18 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.120 (board viewer fit)
+## Latest update — 0.53.121 (offensive ability layout)
+
+Apply over 0.53.120. The Offensive Roll Phase now orders abilities by their
+printed board panels: left side in row order, right side in column order,
+and Ultimate last. Small/large variants and upgrade extras stay together.
+Wide desktops show both two-by-two sides with the Ultimate centred below;
+narrower desktops use two side-by-side lists and phones use separated
+single-column sections. Passive and defensive panels do not become offence
+buttons. Only display order changes; ability actions retain their original
+engine indices, and gameplay, saves, telemetry and integration are unchanged.
+
+## 0.53.120 (board viewer fit)
 
 Apply over 0.53.119. Rogue, Gunslinger and both Cursed Pirate forms now fill
 the board viewer without the excess transparent margins. Alchemist's
