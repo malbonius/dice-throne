@@ -61,7 +61,7 @@ const vampireLord = (() => {
       if(card===28){
         grantStatus(p,'mesmerize');
         gainBloodPower(s,seat,2);
-        grantStatus(opponent,'bleed');
+        grantStatus(opponent,'bleed',1,seat);
       } else if(card===29){
         if(choice.amount)p.bloodPower-=choice.amount;
         gainCP(p,2*choice.amount);
@@ -80,7 +80,7 @@ const vampireLord = (() => {
       if(card===33){
         const extra=counts.Claw??0;
         addAttackDamage(hit,extra);
-        if(extra>=3)grantAttackStatus(s,opponent,'bleed');
+        if(extra>=3)grantAttackStatus(s,opponent,'bleed',1,seat);
       }
       if(card===34){
         if(counts.Droplet)gainBloodPower(s,seat,3);
@@ -90,11 +90,12 @@ const vampireLord = (() => {
     complexity: 4,
     defenceDiceCount(p) { return p.upgrades?.defence?4:3; },
     resolveDefence({state,seat,attacker,defender,counts,bounded,grantStatus,removeStatus,gainBloodPower,add}) {
-      if(counts.Claw>=2)grantStatus(attacker,'bleed');
+      if(counts.Claw>=2)grantStatus(attacker,'bleed',1,seat);
       if(counts.Gaze>=2)gainBloodPower(state,seat,1);
       if(!counts.Droplet)return;
       const stolen=Math.min(attacker.hp,counts.Droplet), names=heroNames(state);
-      setTrackedHealth(attacker, attacker.hp-(stolen));
+      const lossBefore=attacker.matchTelemetry?.hpLost??0;setTrackedHealth(attacker, attacker.hp-(stolen));
+      detailDamage(state,1-seat,'healthTransfer','Immortal Flesh',seat,stolen,stolen,detailLost(attacker,lossBefore));
       setTrackedHealth(defender, bounded(defender.hp+stolen,60));
       add(`${names[seat]} steals ${stolen} Health with Immortal Flesh.`);
       if(!attacker.hp&&attacker.blessing){

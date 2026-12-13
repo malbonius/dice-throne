@@ -28,7 +28,7 @@ const krampus=(()=>{
  }
  function canGift(s,seat){const t=s.krampusTask,h=t?.queue[0],main=isMain(s)||s.stage==='krampusChoices'&&t.seat===seat&&h?.kind==='gift'&&h.window&&['main','main1'].includes(t.resume);return !!(s.cards&&s.players[seat].hero===id&&s.players[seat].gift&&seat===s.active&&main&&!s.krampusActivation&&s.krampusOverflow===undefined&&!s.cardRoll&&!s.retry&&!s.response&&!s.sideDamage);}
  function begin(s,seat,queue,resume=s.stage,random=Math.random,offensive=false){const parent=s.krampusTask;s.krampusTask={seat,queue,resume,locked:!!attackLocked(s),...(parent?{parent}:{}),...(offensive?{offensiveSource:s.active}:{})};s.stage='krampusChoices';pump(s,random);}
- function rawDraw(s,seat,n,random){const p=s.players[seat];for(let i=0;i<n;i++){if(!p.rejectDeck.length){if(!p.rejectDiscard.length)break;p.rejectDeck=shuffle(p.rejectDiscard,random);p.rejectDiscard=[];}p.rejects.push(p.rejectDeck.pop());}if(p.rejects.length>3)s.krampusOverflow=seat;}
+ function rawDraw(s,seat,n,random){const p=s.players[seat];for(let i=0;i<n;i++){if(!p.rejectDeck.length){if(!p.rejectDiscard.length)break;detailCard(p,'rejectRecycle',p.rejectDiscard.map(id=>id+1));p.rejectDeck=shuffle(p.rejectDiscard,random);p.rejectDiscard=[];}const reject=p.rejectDeck.pop();p.rejects.push(reject);detailCard(p,'rejectDraw',reject+1);}if(p.rejects.length>3)s.krampusOverflow=seat;}
  function pump(s,random=Math.random){const t=s.krampusTask;if(!t||s.stage!=='krampusChoices'||s.krampusOverflow!==undefined||s.krampusActivation||s.cardRoll||s.retry||s.sideDamage)return;
   const body=()=>{for(let i=0;i<40;i++){
    const h=t.queue[0],p=s.players[t.seat];
@@ -70,7 +70,7 @@ const krampus=(()=>{
   if(a.reject===3){h.undefendable=true;if(s.stage==='defence')s.stage='damage';}
   if(a.reject===4){setTrackedHealth(p, bounded(p.hp+2*a.multiplier,60));damage(s,2*a.multiplier);}
   if(a.reject===5){s.budget++;if(s.stage==='announce'){s.pending=null;s.stage='offence';}}
-  if(!a.free){p.rejects.splice(p.rejects.indexOf(a.reject),1);p.rejectDiscard.push(a.reject);}delete s.krampusActivation;
+  detailCard(p,'rejectUse',a.reject+1);if(!a.free){p.rejects.splice(p.rejects.indexOf(a.reject),1);p.rejectDiscard.push(a.reject);detailCard(p,'rejectDiscard',a.reject+1);}delete s.krampusActivation;
  }
  return {id,board,upgrades,cards,promoId:32,names,options,canGift,begin,pump,ability,printed,effect,damage,activate,finish,rawDraw,
   initialize(s,seat,random=Math.random){const p=s.players[seat];Object.assign(p,{gift:0,coal:0,rejectDeck:shuffle([0,1,2,3,4,5],random),rejectDiscard:[],rejects:[],rejectUsed:{}});rawDraw(s,seat,1,random);},
@@ -81,7 +81,7 @@ const krampus=(()=>{
    if([28,29,30,31].includes(card)){if(!a||a.seat!==seat)return [];if(card===28)return a.reject===4?one:[];if(card===29)return a.reject===2?one:[];if(card===30)return a.reject===0&&(s.players[1-seat].coal??0)>=2?one:[];return !a.free?one:[];}return one;
   },
   applyCard({id:card,s,seat,p,random}){if(card===26){begin(s,seat,[{kind:'draw',amount:2}],s.stage,random);return true;}
-   if(card===27){removeStatus(p,'gift');startSideDamage(s,1-seat,3,'Give a Little!',false,{keepPending:true});return true;}
+   if(card===27){removeStatus(p,'gift');startSideDamage(s,1-seat,3,'Give a Little!',false,{keepPending:true},seat);return true;}
    if(card===28){s.krampusActivation.multiplier*=2;return true;}
    if(card===29){s.krampusActivation.bonus+=Math.min(4,s.players[1-seat].coal??0);return true;}
    if(card===30){const n=s.players[1-seat].coal??0;if(n>=2)gainCP(p,2);if(n>=4)drawCards(p,1,random,card);return true;}
@@ -110,7 +110,7 @@ const krampus=(()=>{
    if(a.type==='finishReject')psylocke.withoutAbility(s,()=>finish(s));
    if(a.type==='collectRejects'){s.krampusTask.queue.shift();rawDraw(s,seat,h.amount,random);}
    if(a.type==='collectGifts'){s.krampusTask.queue.shift();psylocke.withoutAbility(s,()=>grantStatus(p,'gift',h.amount));}
-   if(a.type==='discardReject'){p.rejects.splice(p.rejects.indexOf(a.index),1);p.rejectDiscard.push(a.index);if(p.rejects.length<=3)delete s.krampusOverflow;}
+   if(a.type==='discardReject'){p.rejects.splice(p.rejects.indexOf(a.index),1);p.rejectDiscard.push(a.index);detailCard(p,'rejectDiscard',a.index+1);if(p.rejects.length<=3)delete s.krampusOverflow;}
    pump(s,random);return s;
   }
  };

@@ -50,7 +50,7 @@ const psylocke=(()=>{
  }
  function pendingPositives(){return runtime?.events.length>0;}
  function pauseEnd(s){if(!s.pending||s.pending.paralyzeOfferDone||s.pending.forcedUsed||!(pendingPositives()||s.pending.paralyzePrevented?.length))return false;s.pending.paralyzeOfferDone=true;s.stage='paralyzeAfter';return true;}
- function initialRoll(s,roll){const p=s.players[s.active];if(p.hero!==id)return;p.manifestDie=roll();p.manifestReady=true;}
+ function initialRoll(s,roll){const p=s.players[s.active];if(p.hero!==id)return;p.manifestDie=detailSingle(roll,s.active,'Manifest');p.manifestReady=true;}
  function start(s){const p=s.players[s.active];if(p.hero===id){p.manifestReady=false;p.manifestSwapped=false;delete p.manifestIndex;}}
  function available(s,seat){const p=s.players[seat];return !!(s.cards&&p.hero===id&&seat===s.active&&p.manifestReady&&p.manifestDie>0&&p.manifestUsedTurn!==s.turn&&!s.cardRoll&&!s.retry&&!s.sideDamage&&!s.iceFreezeChoice&&!s.psyReveal);}
  function swaps(s,seat){return available(s,seat)&&!attackLocked(s)&&['offence','announce'].includes(s.stage)?s.dice.map((value,index)=>({index,label:`Replace die ${index+1} (${value}) with Manifest ${s.players[seat].manifestDie}`})):[];}
@@ -89,9 +89,9 @@ const psylocke=(()=>{
    if(card===31)return forcedChoices(s,seat);return one;
   },
   applyCard({id:card,s,seat,p,choice,roll}){
-   if(card===25){startSideDamage(s,1-seat,2,'Shattered!',false,{keepPending:true});return true;}
+   if(card===25){startSideDamage(s,1-seat,2,'Shattered!',false,{keepPending:true},seat);return true;}
    if(card===26){s.psyReveal={seat,cards:s.players[1-seat].hand.slice()};return true;}
-   if(card===constructId){p.manifestDie=rerollDie(roll,[p.manifestDie],0);return true;}
+   if(card===constructId){p.manifestDie=rerollDie(roll,[p.manifestDie],0,false,{owner:seat,actor:seat,source:'Construct'});return true;}
    if(card===29){removeStatus(p,'agility');blackWidow.half(s,'attack');return true;}
    if(card===30){if(s.pending.manifestBonus)setTrackedHealth(p, bounded(p.hp+s.pending.manifestBonus,60));else s.pending.manifestHeal=true;return true;}
    if(card===31){s.pending.forcedUsed=true;gainCopiedStatus(s,seat,choice.key,s.active);return true;}
@@ -109,7 +109,7 @@ const psylocke=(()=>{
    const choice=a.type==='spendInfiltration'?infiltrationChoices(previous,seat)[a.choice]:null;if(a.type==='spendInfiltration'&&!choice)return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='manifestSwap'){
-    const before=s.dice.slice(),old=s.dice[a.index],value=p.manifestDie;s.dice[a.index]=value;if(s.stormDice)s.stormDice.indices=s.stormDice.indices.filter(i=>i!==a.index);p.manifestDie=old;p.manifestReady=false;p.manifestUsedTurn=s.turn;p.manifestSwapped=true;p.manifestIndex=a.index;
+    const before=s.dice.slice(),old=s.dice[a.index],value=p.manifestDie;s.dice[a.index]=detailChange(roll,{dice:s.dice,seat},a.index,value,seat,'Manifest swap');if(s.stormDice)s.stormDice.indices=s.stormDice.indices.filter(i=>i!==a.index);p.manifestDie=detailChange(roll,{dice:[p.manifestDie],seat},0,old,seat,'Manifest swap (Manifest die)');p.manifestReady=false;p.manifestUsedTurn=s.turn;p.manifestSwapped=true;p.manifestIndex=a.index;
     if(s.realityDie?.seat===seat&&s.realityDie.index===a.index)delete s.realityDie;
     if(s.iceFirstRoll){s.iceFirstRoll.values[a.index]=value;s.iceFirstRoll.selected=[];delete s.iceFreezeChoice;}
     releaseChangedAnnouncement(s,rollContext(s),before);
@@ -121,7 +121,7 @@ const psylocke=(()=>{
     s.log.unshift(`Manifest adds ${n} attack damage for ${heroNames(s)[seat]}.`);
    }
    if(a.type==='spendInfiltration'){
-    p.infiltration--;const c=rollContext(s);c.dice[choice.index]=rerollDie(roll,c.dice,choice.index,c.scalar);
+    p.infiltration--;const c=rollContext(s);c.dice[choice.index]=rerollDie(roll,c.dice,choice.index,c.scalar,detailDieMeta(c,choice.index,seat,'Infiltration'));
     logStatusSpend(s,seat,'infiltration',1,`to reroll defence die ${choice.index+1} to ${c.dice[choice.index]}`);
    }
    if(a.type==='psyRevealDone')s.psyReveal=null;

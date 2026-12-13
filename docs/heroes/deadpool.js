@@ -94,13 +94,13 @@ const deadpool=(()=>{
    if(a.type==='deadpoolCollect'){const q=s.deadpoolTask.queue.shift();psylocke.withoutAbility(s,()=>grantStatus(p,q.key,q.amount));}
    if(a.type==='deadpoolSpeech'){s.deadpoolTask.queue.shift();if(a.status==='yes'||p.curmudgeon){if(h.kind==='speechCP')gainCP(p,1);else s.pending.damage++;}}
    if(a.type==='deadpoolFourth'){s.deadpoolTask.queue.shift();if(c.key==='donut')s.deadpoolTask.queue.unshift({kind:'donuts',left:1,allocation:[0,0]});else{const task=s.deadpoolTask;delete s.deadpoolTask;s.deadpoolFourthResume=task;s.stage=task.resume;gainCopiedStatus(s,seat,c.key,1-seat);}}
-   if(a.type==='spendOnomatopoeia'){p.onomatopoeia--;const d=rollContext(view(s)),before=d.dice.slice();d.dice[c.index]=c.to;if(d.scalar)s.effectDie=c.to;releaseChangedAnnouncement(s,d,before);}
+   if(a.type==='spendOnomatopoeia'){p.onomatopoeia--;const d=rollContext(view(s)),before=d.dice.slice();d.dice[c.index]=detailChange(roll,d,c.index,c.to,seat,'Onomatopoeia');if(d.scalar)s.effectDie=c.to;releaseChangedAnnouncement(s,d,before);}
    if(a.type==='spendRps'){removeStatus(p,'rps');p.rpsUsedTurn=s.turn;if(s.pending.ultimate){damage(s,p.shootActive?3:2);}else{s.deadpoolRps={seat,attacking:seat===s.active,resume:s.stage,step:'first',picks:[null,null]};s.stage='deadpoolRps';}}
    if(a.type==='deadpoolRpsPick'){const q=s.deadpoolRps;q.picks[q.step==='first'?0:1]=a.status;if(q.step==='first')q.step='second';else revealRps(s);}
    if(a.type==='deadpoolRpsRandom'){s.deadpoolRps.picks[1]=hands[Math.min(2,Math.floor(random()*3))];revealRps(s);}
    if(a.type==='deadpoolRpsReveal'){const q=s.deadpoolRps;if(q.winner===null){q.picks=[null,null];q.step='first';}else if(s.players[1-q.winner].shootActive)q.step='shoot';else finishRps(s,q.winner===q.seat);}
    if(a.type==='deadpoolShoot'){const q=s.deadpoolRps;if(a.status==='yes'){s.players[seat].shootActive=false;q.winner=seat;}finishRps(s,q.winner===q.seat);}
-   if(a.type==='spendDonut'){removeStatus(p,'donut');s.deadpoolDonutRoll={seat,dice:[roll()]};}
+   if(a.type==='spendDonut'){removeStatus(p,'donut');s.deadpoolDonutRoll={seat,dice:[detailSingle(roll,seat,'Donut')]};}
    if(a.type==='resolveDonut'){
     const q=s.deadpoolDonutRoll,holder=s.players[q.seat],amount=Math.ceil(dieValue(q.dice[0],holder)/2);
     if(january2027(s))setTrackedHealth(holder, bounded(holder.hp+amount,60));
@@ -108,7 +108,7 @@ const deadpool=(()=>{
     delete s.deadpoolDonutRoll;
    }
    if(a.type==='deadpoolLuckyHope'){s.deadpoolLucky.hope=a.amount;s.deadpoolLucky.step='ready';}
-   if(a.type==='deadpoolLuckyRoll'){s.deadpoolLucky.dice=[roll()];s.deadpoolLucky.step='roll';}
+   if(a.type==='deadpoolLuckyRoll'){s.deadpoolLucky.dice=[detailSingle(roll,s.deadpoolLucky.target,'Do You Feel Lucky?!', 'supplementary',0,seat)];s.deadpoolLucky.step='roll';}
    if(a.type==='deadpoolLuckyResolve'){const q=s.deadpoolLucky,win=dieValue(q.dice[0],s.players[q.target])===q.hope;s.stage=q.resume;delete s.deadpoolLucky;if(win)setTrackedHealth(s.players[q.target], bounded(s.players[q.target].hp+3,60));else startSideDamage(s,q.target,3,'Do You Feel Lucky?!',false,{keepPending:true});}
    if(a.type==='toggleCurmudgeon')p.curmudgeon=!p.curmudgeon;
    pump(s,random);return s;

@@ -106,7 +106,7 @@ const iceman=(()=>{
   },
   applyCard({id:card,s,seat,p}){
    if(card===26){p.freezer.shards--;return false;}
-   if(card===27){removeStatus(p,'iceShard');startSideDamage(s,1-seat,3,'Freeze the Day!',false,{keepPending:true});return true;}
+   if(card===27){removeStatus(p,'iceShard');startSideDamage(s,1-seat,3,'Freeze the Day!',false,{keepPending:true},seat);return true;}
    if(card===28){begin(s,seat,[{kind:'transfer'}],s.stage,{exclude:card});return true;}
    if(card===30){changeDamage(s,p.iceShard??0);return true;}
    if(card===31){grantStatus(p,'glide');return true;}

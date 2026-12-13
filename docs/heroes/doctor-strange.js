@@ -38,7 +38,7 @@ const doctorStrange=(()=>{
  }
  function prepare(s,card,zone){
   const st=s.strangeTask,p=s.players[st.seat],from=zone==='peek'?st.peek:p[zone];
-  from.splice(from.indexOf(card),1);p.spellBook.push(card);
+  from.splice(from.indexOf(card),1);p.spellBook.push(card);detailCard(p,'store',card);
   s.log.unshift(`${heroNames(s)[st.seat]} prepares ${spells[card]}.`);
   const tasks={19:[{kind:'heal',amount:1}],20:[{kind:'remove',optional:true}],21:[],22:[{kind:'gain',status:'premonition',amount:1}],23:[{kind:'bands'}],24:[{kind:'loseCP'}],25:[{kind:'cp',amount:1}],26:[{kind:'dejaTarget'}],27:[{kind:'isolated',amount:1,source:spells[card]}]}[card];
   st.queue.unshift(...tasks);
@@ -46,7 +46,7 @@ const doctorStrange=(()=>{
  function cast(s,card,zone){
   const st=s.strangeTask,p=s.players[st.seat];
   if(zone==='book')p.spellBook.splice(p.spellBook.indexOf(card),1);
-  st.active.push(card);s.log.unshift(`${heroNames(s)[st.seat]} casts ${spells[card]}.`);
+  st.active.push(card);detailCard(p,'spellCast',card);s.log.unshift(`${heroNames(s)[st.seat]} casts ${spells[card]}.`);
   const tasks={19:[{kind:'gain',status:'premonition',amount:3}],20:[{kind:'prepare',zone:'discard',left:1}],21:[{kind:'bonus',amount:Math.min(4,p.hand.length)}],22:[{kind:'cast',zone:'discard',left:2,used:[],optional:true}],23:[{kind:'undefendable'}],24:[{kind:'bonus',amount:3}],25:[{kind:'isolated',amount:3,source:spells[card]}],26:[{kind:'heal',amount:3}],27:[{kind:'bonus',amount:1}]}[card];
   st.queue.unshift(...tasks,{kind:'finishCast',card,zone});
  }
@@ -73,11 +73,11 @@ const doctorStrange=(()=>{
    }
    if(t.kind==='finishCast'){
     st.active.splice(st.active.lastIndexOf(t.card),1);
-    if(t.card===27){const i=p.discard.indexOf(t.card);if(i>=0)p.discard.splice(i,1);p.hand.push(t.card);}
-    else if(t.zone==='book')p.discard.push(t.card);
+    if(t.card===27){const i=p.discard.indexOf(t.card);if(i>=0)p.discard.splice(i,1);p.hand.push(t.card);detailCard(p,'retrieve',t.card);}
+    else if(t.zone==='book'){p.discard.push(t.card);detailCard(p,'release',t.card);}
    }
    if(t.kind==='isolated'){
-    startSideDamage(s,1-st.seat,t.amount,t.source,false,{keepPending:true,strangeSpell:true,pantherLocked:!!s.pending?.ultimate});return;
+    startSideDamage(s,1-st.seat,t.amount,t.source,false,{keepPending:true,strangeSpell:true,pantherLocked:!!s.pending?.ultimate},st.seat);return;
    }
   }
   s.strangeTask=null;s.stage=st.resume;
@@ -169,7 +169,7 @@ const doctorStrange=(()=>{
    if(type==='returnPremonition'){
     const task=s.premonitionTask;
     if(!task.drawn.includes(action.index)||!p.hand.includes(action.index)||!['top','bottom'].includes(action.status))return previous;
-    p.hand.splice(p.hand.indexOf(action.index),1);
+    p.hand.splice(p.hand.indexOf(action.index),1);detailCard(p,'returnDeck',action.index);
     if(action.status==='top')p.deck.push(action.index);else p.deck.unshift(action.index);
     s.income.drawn--;task.kind='done';
    }

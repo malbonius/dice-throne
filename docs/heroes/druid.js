@@ -75,7 +75,7 @@ const druid=(()=>{
     applyCard({id:card,s,seat,p,choice,grantStatus,drawCards,random,updateDamage}){
       switch(card){
         case 22:p.druidForm='bear';regenerate(p);break;
-        case 23:p.druidForm='cat';grantStatus(s.players[choice.target],'wound');break;
+        case 23:p.druidForm='cat';grantStatus(s.players[choice.target],'wound',1,seat);break;
         case 24:p.druidForm='druid';drawCards(p,1,random,card);break;
         case 25:regenerate(s.players[choice.target]);break;
         case 26:
@@ -96,10 +96,10 @@ const druid=(()=>{
     resolveCardRoll({id:card,s,seat,p,hit,counts,opponent,grantAttackStatus,startSideDamage,drawCards,random}){
       if(card===27){
         addAttackDamage(hit,counts.Claw??0);
-        if(counts.Paw>=2)grantAttackStatus(s,opponent,'wound');
+        if(counts.Paw>=2)grantAttackStatus(s,opponent,'wound',1,seat);
       }
       if(card===30){
-        if(counts.Claw)startSideDamage(s,1-seat,2,'Strength of the Woods!');
+        if(counts.Claw)startSideDamage(s,1-seat,2,'Strength of the Woods!',false,{},seat);
         if(counts.Paw)gainShifts(s,seat,1);
         if(counts.Nature)heal(p,3);
       }

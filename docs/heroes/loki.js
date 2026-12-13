@@ -63,7 +63,7 @@ const loki=(()=>{
  }
  function busy(s){return !!(s.lokiTask||s.lokiBag||s.lokiIllusion||s.cardRoll||s.retry||s.strangeTask||s.premonitionTask||s.widowTask||s.widowReveal||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.growth||s.mainChoice||s.mainAction||s.sideDamage);}
  function canIllusion(s,seat){return !!(s.cards&&!busy(s)&&s.players[seat].illusion&&seat!==s.active&&s.pending?.attack&&!s.pending.ultimate&&!s.pending.pure&&!attackLocked(s)&&['defence','defenceResponse','damage'].includes(s.stage)&&incomingDamage(s)>0);}
- function bagRoll(s,target,owner,roll,outwit=false){s.lokiBag={parent:s.lokiBag??null,locked:!!attackLocked(s),seat:target,owner,dice:[roll()],resume:s.stage,kind:'roll',amount:outwit?3:2,outwit};s.stage='lokiBagRoll';s.response=null;}
+ function bagRoll(s,target,owner,roll,outwit=false){s.lokiBag={parent:s.lokiBag??null,locked:!!attackLocked(s),seat:target,owner,dice:[detailSingle(roll,target,outwit?'Outwit!':'Bag of Tricks','supplementary',0,owner)],resume:s.stage,kind:'roll',amount:outwit?3:2,outwit};s.stage='lokiBagRoll';s.response=null;}
  function finishBag(s){const t=s.lokiBag;s.stage=t.resume;s.lokiBag=t.parent??null;}
  return {
   leafletPositives: {
@@ -90,10 +90,10 @@ const loki=(()=>{
   },
   applyCard({id:card,s,seat,p,choice,roll}){
    if(card===27){begin(s,seat,[{kind:'bind',target:1-seat,left:3}]);return true;}
-   if(card===28){setTrackedCP(p, p.cp-(choice.extra),'effect');grantStatus(p,'illusion',choice.extra?2:1);return true;}
+   if(card===28){setTrackedCP(p, p.cp-(choice.extra),'effect','Illusion');grantStatus(p,'illusion',choice.extra?2:1);return true;}
    if(card===30){const h=s.pending;addAttackDamage(h,h.lokiLiar?4:2);h.lokiPants=true;return true;}
    if(card===31){removeBag(s.players[choice.target],choice.bagId);bagRoll(s,choice.target,seat,roll,true);return true;}
-   if(card===32){p.discard.splice(p.discard.indexOf(choice.card),1);p.hand.push(choice.card);s.log.unshift(`${heroNames(s)[seat]} takes back ${seatCard(s,seat,choice.card).name}, revealing it to the opponent.`);return true;}
+   if(card===32){p.discard.splice(p.discard.indexOf(choice.card),1);p.hand.push(choice.card);detailCard(p,'retrieve',choice.card);s.log.unshift(`${heroNames(s)[seat]} takes back ${seatCard(s,seat,choice.card).name}, revealing it to the opponent.`);return true;}
    return false;
   },
   cardRollSize(card){return card===29?4:card===33?1:0;},
@@ -156,7 +156,7 @@ const loki=(()=>{
      if(action.status==='damage')s.upkeepBagDamage=(s.upkeepBagDamage??0)+t.amount;
      finishBag(s);
     }
-    else {if(action.status==='heal')setTrackedHealth(p, bounded(p.hp+t.amount,60));finishBag(s);if(action.status==='damage'){const parent=s.lokiBag;s.lokiBag=null;startSideDamage(s,t.seat,t.amount,'Outwit!',false,{keepPending:true,lokiBagResume:parent,pantherLocked:t.locked});}}
+    else {if(action.status==='heal')setTrackedHealth(p, bounded(p.hp+t.amount,60));finishBag(s);if(action.status==='damage'){const parent=s.lokiBag;s.lokiBag=null;startSideDamage(s,t.seat,t.amount,'Outwit!',false,{keepPending:true,lokiBagResume:parent,pantherLocked:t.locked},t.owner);}}
    }
    if(type==='spendIllusion'){s.players[seat].illusion--;s.lokiIllusion={seat,kind:'arrange',order:[],resume:s.stage};s.stage='lokiIllusion';}
    if(type==='arrangeIllusion'){

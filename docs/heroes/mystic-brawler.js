@@ -63,13 +63,13 @@ const mysticBrawler=(()=>{
    if(card===32)return [{extra:0,label:'Gain 1 Strength'},...(p.cp>=3?[{extra:2,label:'Pay 2 additional CP · gain 2 Strengths instead'}]:[])];
    if(card===33)return p.strengthOcean?one:[];return one;
   },
-  applyCard({id:card,s,seat,p,choice,random}){
-   if(card===26){if(choice.kind==='mountain')grantStatus(p,'strengthMountain');else startSideDamage(s,1-seat,2,'Explosive Flex!',false,{keepPending:true});return true;}
+  applyCard({id:card,s,seat,p,choice,random,roll}){
+   if(card===26){if(choice.kind==='mountain')grantStatus(p,'strengthMountain');else startSideDamage(s,1-seat,2,'Explosive Flex!',false,{keepPending:true},seat);return true;}
    if(card===27){if(choice.kind==='sky')grantStatus(p,'strengthSky');else setTrackedHealth(p, bounded(p.hp+2,60));return true;}
    if(card===29){removeStatus(p,'strengthSky');s.pending.undefendable=true;if(s.stage==='defence')s.stage='damage';return true;}
    if(card===30){removeStatus(p,'strengthMountain');s.pending.prevention=(s.pending.prevention??0)+4;updateDamage(s.pending);return true;}
-   if(card===31){const d=rollContext(s),before=d.dice.slice();d.dice[choice.i]=choice.v;if(d.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,d,before);return true;}
-   if(card===32){setTrackedCP(p, p.cp-(choice.extra),'effect');begin(s,seat,[{kind:'strengths',left:choice.extra?2:1}],s.stage,random);return true;}
+   if(card===31){const d=rollContext(s),before=d.dice.slice();d.dice[choice.i]=detailChange(roll,d,choice.i,choice.v,seat,'Card '+card);if(d.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,d,before);return true;}
+   if(card===32){setTrackedCP(p, p.cp-(choice.extra),'effect','Strength');begin(s,seat,[{kind:'strengths',left:choice.extra?2:1}],s.stage,random);return true;}
    if(card===33){removeStatus(p,'strengthOcean');gainCP(p,2);return true;}return false;
   },
   cardRollSize:card=>({25:1,28:5,34:1})[card]??0,
@@ -100,7 +100,7 @@ const mysticBrawler=(()=>{
    }
    if(a.type==='rollMysticContest'){s.pending.mysticTargeted=true;s.mysticContest={seat,dice:rollBatch(roll,2,[seat,1-seat])};s.stage='mysticContest';}
    if(a.type==='resolveMysticContest'){const r=s.mysticContest,win=dieValue(r.dice[0],s.players[r.seat])>=dieValue(r.dice[1],s.players[1-r.seat]);s.pending.damage+=win?0:1;s.pending.mystic.strengths=win?1:0;s.pending.mystic.contestDone=true;delete s.mysticContest;s.stage='mysticAbility';}
-   if(a.type==='mysticWildReroll'){for(const i of a.indices)s.cardRoll.dice[i]=rerollDie(roll,s.cardRoll.dice,i);s.cardRoll.mysticWildUsed=true;}
+   if(a.type==='mysticWildReroll'){for(const i of a.indices)s.cardRoll.dice[i]=rerollDie(roll,s.cardRoll.dice,i,false,{owner:s.cardRoll.seat,actor:seat,source:'Wild'});s.cardRoll.mysticWildUsed=true;}
    pump(s,random);return s;
   }
  };

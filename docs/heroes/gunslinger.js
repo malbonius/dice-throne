@@ -50,9 +50,9 @@ const gunslinger = (() => {
       return true;
     },
     cardRollSize(card) { return card===31?5:[30,33].includes(card)?1:0; },
-    resolveCardRoll({id:card,counts,p,opponent,s,hit,target,grantStatus,grantAttackStatus,startSideDamage,drawCards,random}) {
+    resolveCardRoll({id:card,seat,counts,p,opponent,s,hit,target,grantStatus,grantAttackStatus,startSideDamage,drawCards,random}) {
       if(card===30){
-        if(counts.Bullet)startSideDamage(s,target,2,'Roulette!');
+        if(counts.Bullet)startSideDamage(s,target,2,'Roulette!',false,{},seat);
         if(counts.Dash)grantStatus(s.players[target],'knockdown');
         if(counts.Bullseye)grantStatus(s.players[target],'bounty');
       } else if(card===31){

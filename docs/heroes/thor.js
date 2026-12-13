@@ -49,7 +49,7 @@ const thor=(()=>{
    p.mjolnirSeat=1-seat;p.hammerThrows=p.hammerThrowTurn===s.turn?(p.hammerThrows??0)+1:1;p.hammerThrowTurn=s.turn;
    const locked=!!(attackLocked(s)||s.thorTask?.locked);
    s.log.unshift(`${heroNames(s)[seat]} throws Mjölnir.`);
-   startSideDamage(s,1-seat,1,'Mjölnir',false,{keepPending:true,pantherLocked:locked,suppressPassives:locked});
+   startSideDamage(s,1-seat,1,'Mjölnir',false,{keepPending:true,pantherLocked:locked,suppressPassives:locked},seat);
   }
  }
  function pump(s){
@@ -70,7 +70,7 @@ const thor=(()=>{
    if(step.kind==='cp')gainCP(p,step.amount);
    if(step.kind==='bonus')s.pending.damage+=p.electrokinesis??0;
    if(step.kind==='collateral')s.pending.collateral=step.amount;
-   if(step.kind==='isolated')startSideDamage(s,1-t.seat,step.amount,'Chain Lightning',false,{keepPending:true,thorAbilityDamage:true,thorOwner:t.seat});
+   if(step.kind==='isolated')startSideDamage(s,1-t.seat,step.amount,'Chain Lightning',false,{keepPending:true,thorAbilityDamage:true,thorOwner:t.seat},t.seat);
    if(s.sideDamage||s.thorOverflow)return;
   }
  }
@@ -128,8 +128,8 @@ const thor=(()=>{
    if(card===33)return p.hammerThrowTurn===s.turn&&p.hammerThrows>=2?one:[];
    return one;
   },
-  applyCard({id:card,s,seat,p,choice,random}){
-   if(card===28){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=choice.v;if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}
+  applyCard({id:card,s,seat,p,choice,random,roll}){
+   if(card===28){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}
    if(card===29){p.electrokinesis-=2;const kind=incoming(s,seat);if(kind==='side')s.sideDamage.invulnerabilityAll=true;else if(kind==='upkeep')preventUpkeepDamage(s,seat,'avoided');else if(kind==='return')s.pending.returnInvulnerable=true;else {s.pending.invulnerabilityAll=true;updateDamage(s.pending);}return true;}
    if(card===30){begin(s,seat,[{kind:'move',mode:'retrieve'},{kind:'cp',amount:1},{kind:'electro',amount:1}],s.stage,{exclude:card,locked:!!attackLocked(s)});return true;}
    if(card===31){drawCards(p,1,random,card);begin(s,seat,[{kind:'electro',amount:2}],s.stage,{exclude:card,locked:!!attackLocked(s)});return true;}
@@ -156,7 +156,7 @@ const thor=(()=>{
     if(!bypass&&!attackLocked(previous)&&hasResponse(previous,1-previous.active))return {...previous,response:{seat:1-previous.active,action:a}};
    }
    const s=structuredClone(previous);s.response=null;
-   if(a.type==='thorPassive'){const p=s.players[seat],card=p.hand.splice(a.index,1)[0];p.discard.push(card);s.log.unshift(`${heroNames(s)[seat]} discards ${seatCard(s,seat,card).name} for Mjölnir.`);move(s,seat,'toggle',card);}
+   if(a.type==='thorPassive'){const p=s.players[seat],card=p.hand.splice(a.index,1)[0];p.discard.push(card);detailCard(p,'discard',card);s.log.unshift(`${heroNames(s)[seat]} discards ${seatCard(s,seat,card).name} for Mjölnir.`);move(s,seat,'toggle',card);}
    if(a.type==='thorDraw'||a.type==='thorOverflowDraw'){const p=s.players[seat];p.electrokinesis-=4;p.electroDrawTurn=s.turn;drawCards(p,1,random,o?.exclude);s.log.unshift(`${heroNames(s)[seat]} spends 4 Electrokinesis to draw a card.`);}
    if(a.type.startsWith('thorOverflow')){delete s.thorOverflow;s.stage=o.resume;if(a.type==='thorOverflowDraw')gain(s,seat,o.amount,o.exclude);}
    if(a.type==='thorHammerStop')s.thorTask.queue.shift();

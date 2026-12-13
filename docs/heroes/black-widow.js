@@ -34,7 +34,7 @@ const blackWidow=(()=>{
   function sync(p){p.timeBomb=(p.timeBombTimers??[]).length;}
   function inflict(s,seat,source=s.active,ticks){if(psylocke.block(s,s.players[seat],'timeBomb'))return;
     const p=s.players[seat];p.timeBombTimers??=[];
-    if(p.timeBombTimers.length<2)p.timeBombTimers.push({id:(s.widowBombSerial=(s.widowBombSerial??0)+1),ticks:ticks??(count(s.players[source])>=6?1:2)});
+    if(p.timeBombTimers.length<2)p.timeBombTimers.push({id:(s.widowBombSerial=(s.widowBombSerial??0)+1),ticks:ticks??(count(s.players[source])>=6?1:2),...(s.telemetryDetail?{detailOwner:detailSeat(source)}:{})});
     sync(p);
   }
   function removeBomb(p,bombId){
@@ -45,7 +45,7 @@ const blackWidow=(()=>{
   function advance(s,seat,bombId){
     const p=s.players[seat], bomb=p.timeBombTimers?.find(b=>b.id===bombId);
     if(!bomb)return;
-    if(--bomb.ticks===0){removeBomb(p,bombId);(s.widowExplosions??=[]).push({seat,locked:!!s.pending?.ultimate});}
+    if(--bomb.ticks===0){removeBomb(p,bombId);(s.widowExplosions??=[]).push({seat,locked:!!s.pending?.ultimate,...(s.telemetryDetail?{detailOwner:bomb.detailOwner??2}:{})});}
   }
   function advanceAll(s){for(const [seat,p] of s.players.entries())for(const b of [...(p.timeBombTimers??[])])advance(s,seat,b.id);}
   function upgradeChoices(s,seat,zone='deck'){
@@ -55,7 +55,7 @@ const blackWidow=(()=>{
   }
   function install(s,seat,card,random,deferDraw=false){
     const p=s.players[seat],c=seatCard(s,seat,card),draw=!!p.upgrades['Red Room Training'];
-    p.upgrades[c.slot]=card;
+    p.upgrades[c.slot]=card;detailCard(p,'install',card);
     p.widowUpgradesPlayed=upgradesPlayedThisTurn(s,seat)+1;
     p.widowUpgradeTurn=s.turn;
     if(card===19)s.widowReveal={seat,target:1-seat,cards:s.players[1-seat].hand.slice(),resume:s.stage};
@@ -107,8 +107,8 @@ const blackWidow=(()=>{
     },
     applyCard({id:card,s,p,seat,random,grantStatus}){
       if(card===27){
-        const top=p.deck.splice(-5).reverse(),found=top.filter(c=>seatCard(s,seat,c).phase==='upgrade'),rest=top.filter(c=>!found.includes(c));
-        p.hand.push(...found);task(s,seat,'order',rest,{revealed:found});return true;
+        const top=p.deck.splice(-5).reverse(),found=top.filter(c=>seatCard(s,seat,c).phase==='upgrade'),rest=top.filter(c=>!found.includes(c));detailCard(p,'reveal',top);
+        p.hand.push(...found);detailCard(p,'search',found);task(s,seat,'order',rest,{revealed:found});return true;
       }
       if(card===28){inflict(s,1-seat,seat);if(count(p)>=4)grantStatus(p,'agility');return true;}
       if(card===29){
@@ -141,7 +141,7 @@ const blackWidow=(()=>{
         p.hand.splice(p.hand.indexOf(action.index),1);s.widowTask=null;install(s,seat,action.index,random);
       } else if(type==='widowPeek'){
         if(t?.kind!=='covert')return invalid();
-        const top=p.deck.splice(-3).reverse();
+        const top=p.deck.splice(-3).reverse();detailCard(p,'reveal',top);
         if(!top.some(c=>seatCard(s,seat,c).phase==='upgrade')){
           p.deck.push(...top.reverse());task(s,seat,'covertSearch',upgradeChoices(s,seat),{revealed:top.reverse()});
         } else task(s,seat,'order',top);
@@ -155,7 +155,7 @@ const blackWidow=(()=>{
       } else if(type==='widowSearch'){
         if(!t||!['search','covertSearch'].includes(t.kind)||t.kind==='search'&&!t.left||!upgradeChoices(s,seat).includes(action.index))return invalid();
         p.deck.splice(p.deck.indexOf(action.index),1);
-        if(t.kind==='covertSearch'){p.hand.push(action.index);p.deck=shuffle(p.deck,random);s.widowTask=null;}
+        if(t.kind==='covertSearch'){p.hand.push(action.index);detailCard(p,'search',action.index);p.deck=shuffle(p.deck,random);s.widowTask=null;}
         else {const reveal=s.widowReveal; install(s,seat,action.index,random,true);t.draws=(t.draws??0)+Number(t.passiveAtStart);delete s.widowReveal;if(action.index===19)t.reveal=s.players[1-seat].hand.slice();if(reveal)s.widowReveal=reveal;t.left--;t.cards=upgradeChoices(s,seat);}
       } else if(type==='widowSearchDone'){
         if(t?.kind!=='search')return invalid();
@@ -163,7 +163,7 @@ const blackWidow=(()=>{
         if(t.reveal)s.widowReveal={seat,target:1-seat,cards:t.reveal,resume:s.stage};
       } else if(type==='spendAgility'){
         const kind=incoming(previous,seat);if(!p.agility||!kind)return invalid();
-        p.agility--;s.response=null;s.widowAgility={seat,kind,dice:[roll()]};
+        p.agility--;s.response=null;s.widowAgility={seat,kind,dice:[detailSingle(roll,seat,'Agility')]};
       } else if(type==='resolveAgility'){
         const a=s.widowAgility;if(!a||s.cardRoll||s.retry||s.response)return invalid();
         const result=dieValue(a.dice[0],s.players[a.seat]),eluded=a.eludePlayed&&[5,6].includes(result);
@@ -177,7 +177,7 @@ const blackWidow=(()=>{
       } else if(type==='widowBombRoll'){
         if(s.stage!=='upkeep'||s.widowBombRoll||seat!==s.active)return invalid();
         const bombs=p.timeBombTimers??[],remaining=bombs.filter(b=>!(s.widowBombChecked??[]).includes(b.id));
-        const b=remaining.find(b=>b.id===action.index);if(!b)return invalid();s.widowBombRoll={id:b.id,dice:[roll()]};
+        const b=remaining.find(b=>b.id===action.index);if(!b)return invalid();s.widowBombRoll={id:b.id,dice:[detailSingle(roll,s.active,'Time Bomb')]};
       } else if(type==='widowBombResolve'){
         const b=s.widowBombRoll;if(!b||s.cardRoll||s.retry||s.response)return invalid();
         if(dieValue(b.dice[0],p)===6)removeBomb(p,b.id);else advance(s,seat,b.id);
@@ -187,7 +187,7 @@ const blackWidow=(()=>{
       } else if(type==='widowDefenceReroll'){
         if(!canRerollSabotage(previous,seat))return invalid();
         const indices=action.indices;if(!Array.isArray(indices)||!indices.length||new Set(indices).size!==indices.length||!indices.every(i=>Number.isInteger(i)&&i>=0&&i<s.defenceDice.length))return invalid();
-        for(const i of indices)s.defenceDice[i]=rerollDie(roll,s.defenceDice,i);s.pending.widowDefenceRerolled=true;
+        for(const i of indices)s.defenceDice[i]=rerollDie(roll,s.defenceDice,i,false,{owner:seat,actor:seat,source:'Agility defence'});s.pending.widowDefenceRerolled=true;
       }
       s.response=null;return s;
     }

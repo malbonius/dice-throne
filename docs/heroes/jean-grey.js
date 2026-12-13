@@ -92,18 +92,18 @@ const jeanGrey=(()=>{
    if(card===31)return d?pos.filter(x=>dieOwner(d,x.i)===seat&&dieValue(x.value,p)).map(x=>({i:x.i,v:7-x.value,label:`Flip die ${x.i+1}: ${x.value} → ${7-x.value}`})):[];
    if(card===32)return p.acuity>=2?one:[];return one;
   },
-  applyCard({id:card,s,seat,p,choice}){
+  applyCard({id:card,s,seat,p,choice,roll}){
    if(card===24){grantStatus(p,'forceField');return true;}
    if(card===26){p.darkPhoenix=true;return true;}
-   if(card===27){grantStatus(s.players[1-seat],'phoenixBurn');return true;}
+   if(card===27){grantStatus(s.players[1-seat],'phoenixBurn',1,seat);return true;}
    if(card===28){p.flameTurn=s.turn;if(!p.darkPhoenix)gain(s,seat,'flameBlast',1,card);return true;}
-   if(card===31){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=choice.v;if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}
+   if(card===31){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}
    if(card===32){p.acuity-=2;gainCP(p,3);return true;}return false;
   },
   cardRollSize:card=>({25:1,29:4,30:5,33:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts,dice,drawCards,random}){
    if(card===25){gain(s,seat,'flameBlast',Math.ceil(dice[0]/2),card);return true;}
-   if(card===29){changeDamage(s,counts.Astral??0);if(counts.Phoenix)grantAttackStatus(s,s.players[1-seat],'phoenixBurn');return true;}
+   if(card===29){changeDamage(s,counts.Astral??0);if(counts.Phoenix)grantAttackStatus(s,s.players[1-seat],'phoenixBurn',1,seat);return true;}
    if(card===30){s.pending.prevention=(s.pending.prevention??0)+(counts.Astral??0);updateDamage(s.pending);return true;}
    if(card===33){if(counts.Phoenix)gain(s,seat,'flameBlast',4,card);else drawCards(p,1,random,card);return true;}return false;
   },
@@ -119,14 +119,14 @@ const jeanGrey=(()=>{
     p.acuity-=option.cost;
     if(option.kind==='reroll'){
      const ctx=rollContext(s),before=ctx.dice.slice();
-     const face=rerollDie(roll,ctx.dice,option.index,ctx.scalar);
+     const face=rerollDie(roll,ctx.dice,option.index,ctx.scalar,detailDieMeta(ctx,option.index,seat));
      ctx.dice[option.index]=face;
      if(ctx.scalar)s.effectDie=face;
      releaseChangedAnnouncement(s,ctx,before);
      logStatusSpend(s,seat,'acuity',1,`to reroll die ${option.index+1} to ${face}`);
     }
     if(option.kind==='cp')gainCP(p,1);
-    if(option.kind==='burn')grantStatus(s.players[1-seat],'phoenixBurn');
+    if(option.kind==='burn')grantStatus(s.players[1-seat],'phoenixBurn',1,seat);
     if(option.kind==='cp')logStatusSpend(s,seat,'acuity',2,'to gain 1 CP');
     if(option.kind==='burn')logStatusSpend(s,seat,'acuity',4,`for Phoenix Burn on ${heroNames(s)[1-seat]}`);
    }

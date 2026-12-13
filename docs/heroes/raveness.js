@@ -95,9 +95,9 @@ const raveness = (() => {
       if(card===30)return attack&&p.nevermoreSeat!==seat?one:[];
       return one;
     },
-    applyCard({id:card,s,seat,choice,updateDamage}){
+    applyCard({id:card,s,seat,choice,updateDamage,roll}){
       if(card===28||card===31){activate(s,seat,1,card===28?'nevermoreAttack':undefined);return true;}
-      if(card===32){s.nevermoreRoll.dice[0]=choice.value;return true;}
+      if(card===32){const ctx={dice:s.nevermoreRoll.dice,seat:s.nevermoreRoll.target};ctx.dice[0]=detailChange(roll,ctx,0,choice.value,seat,'Card '+card);return true;}
       if(card===30){
         s.pending.grossDamage++;
         if(!s.pending.ultimate)s.pending.undefendable=true;

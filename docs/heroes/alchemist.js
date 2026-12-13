@@ -57,7 +57,7 @@ const alchemist=(()=>{
    if(h.kind==='printed'){setTrackedHealth(p, bounded(p.hp+h.heal,60));drawCards(p,h.draw,random);}
    if(h.kind==='mutation')gainCP(p,2*t.removed.length);
    if(h.kind==='chemistry')t.queue.unshift({kind:'attach',left:3,exclude:t.removed[0]?.key});
-   if(h.kind==='explosion'&&t.removed.length){startSideDamage(s,1-t.seat,2*t.removed.length,'Potion Explosion!',false,{keepPending:true});return;}
+   if(h.kind==='explosion'&&t.removed.length){startSideDamage(s,1-t.seat,2*t.removed.length,'Potion Explosion!',false,{keepPending:true},t.seat);return;}
   }
  }
  function taskChoices(s){const t=s.alchemistTask;if(!t)return [];const h=t.queue[0];if(h?.kind==='attach')return attachOptions(s,t.seat,h);if(h?.kind==='remove')return tokens(s,t.seat,h.only).map(token=>({tokenId:token.id,key:token.key,label:`Remove ${tokenLabel(token)}`}));if(h?.kind==='status')return s.players.flatMap((_,target)=>statusOptions(s,target).map(c=>({...c,target,label:`${heroNames(s)[target]} · ${c.label}`})));if(h?.kind==='target')return s.players.map((_,target)=>({target,label:`Deal 3 damage to ${heroNames(s)[target]}`}));return [];}
@@ -126,14 +126,14 @@ const alchemist=(()=>{
     if(h.kind==='attach'){attach(s,seat,c);h.left--;if(h.types)h.types[c.key]--;if(h.same)h.only=c.key;}
     if(h.kind==='remove'){q.removed.push(remove(p,c.key,c.tokenId));h.left--;h.required=false;}
     if(h.kind==='status'){removeMatchStatus(s,c.target,c.key,c.tokenId);q.queue.shift();}
-    if(h.kind==='target'){q.queue.shift();startSideDamage(s,c.target,3,'Tonic!',false,{keepPending:true});}
+    if(h.kind==='target'){q.queue.shift();startSideDamage(s,c.target,3,'Tonic!',false,{keepPending:true},seat);}
    }
    if(a.type==='alchemistDone'){
     for(const choice of removals)s.alchemistTask.removed.push(remove(p,choice.key,choice.tokenId));
     s.alchemistTask.queue.shift();
    }
    if(a.type==='alchemistLab'){
-    remove(p,c.key,c.tokenId);const d=rollContext(s);d.dice[c.index]=rerollDie(roll,d.dice,c.index,d.scalar);if(d.scalar)s.effectDie=d.dice[c.index];
+    remove(p,c.key,c.tokenId);const d=rollContext(s);d.dice[c.index]=rerollDie(roll,d.dice,c.index,d.scalar,detailDieMeta(d,c.index,seat));if(d.scalar)s.effectDie=d.dice[c.index];
     if(['offence','announce'].includes(s.stage))s.held[c.index]=false;
     if(s.stage==='announce'){s.stage='offence';s.pending=null;}
    }
@@ -142,10 +142,10 @@ const alchemist=(()=>{
     if(c.effect==='damage')damage(s,2);
     if(c.effect==='prevent')s.pending.prevention=(s.pending.prevention??0)+2;
     if(c.effect==='heal')setTrackedHealth(p, bounded(p.hp+1,60));
-    if(c.effect==='poison')grantStatus(s.players[c.target],'poison');
+    if(c.effect==='poison')grantStatus(s.players[c.target],'poison',1,seat);
     if(c.effect==='remove')removeMatchStatus(s,seat,c.status,c.removeId);
    });
-   if(a.type==='alchemistUpkeep'){p.labTurn=s.turn;if(p.upgrades?.['The Lab'])s.alchemistRoll={seat,dice:[roll()]};else begin(s,seat,[{kind:'attach',left:1}],'upkeep');}
+   if(a.type==='alchemistUpkeep'){p.labTurn=s.turn;if(p.upgrades?.['The Lab'])s.alchemistRoll={seat,dice:[detailSingle(roll,seat,'The Lab')]};else begin(s,seat,[{kind:'attach',left:1}],'upkeep');}
    if(a.type==='resolveAlchemistLab'){const n=dieValue(s.alchemistRoll.dice[0],p);delete s.alchemistRoll;begin(s,seat,[{kind:'attach',left:n>=1&&n<=3?1:n>=4?2:0}],'upkeep');}
    if(a.type==='alchemistDefenceReady')s.stage='alchemistPotions';
    pump(s,random);return s;

@@ -50,7 +50,7 @@ const cyclops=(()=>{
  }
  function rerollSupport(s,index,roll){
   const ctx=rollContext(s),before=ctx.dice.slice();
-  ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar);
+  ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar,detailDieMeta(ctx,index,dieOwner(ctx,index),'Support'));
   if(ctx.scalar)s.effectDie=ctx.dice[0];
   releaseChangedAnnouncement(s,ctx,before);
  }
@@ -139,9 +139,9 @@ const cyclops=(()=>{
    if(card===28)return [0,1].filter(target=>incoming(s,target)).map(target=>({target,label:`Prevent 3 incoming damage · ${heroNames(s)[target]}`}));
    return one;
   },
-  applyCard({id:card,s,seat,p,choice,random}){
+  applyCard({id:card,s,seat,p,choice,random,roll}){
    if(card===25){changeDamage(s,2);begin(s,seat,[{kind:'then',label:'Resolve No Matter What! additional damage'},{kind:'noMatterBonus'}],s.stage,{exclude:card});return true;}
-   if(card===27){if(Number.isInteger(choice.i)){removeStatus(p,'support');removeStatus(p,'battlePlan');const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=choice.v;if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);}return true;}
+   if(card===27){if(Number.isInteger(choice.i)){removeStatus(p,'support');removeStatus(p,'battlePlan');const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);}return true;}
    if(card===28){blackPanther.prevent(s,choice.target,3,incoming(s,choice.target));return true;}
    if(card===29){focus(s,1-seat);if(count(s,seat)===1)gain(s,seat,'support',1,card);return true;}
    if(card===30){begin(s,seat,[{kind:'gain',key:'support',amount:3},{kind:'needHandBonus'}],s.stage,{exclude:card});return true;}
@@ -188,7 +188,7 @@ const cyclops=(()=>{
     p.battlePlan-=option.cost;if(p.battlePlanTurn!==s.turn){p.battlePlanTurn=s.turn;p.battlePlanUsed=[];}p.battlePlanUsed.push(option.kind);
     if(option.kind==='focus')focus(s,1-seat);
     if(option.kind==='hand')begin(s,seat,[{kind:'hand',target:1-seat,cards:s.players[1-seat].hand.slice()}],s.stage);
-    if(option.kind==='scout')begin(s,seat,[{kind:'scout',cards:p.deck.splice(-3).reverse(),order:[],picking:true}],s.stage);
+    if(option.kind==='scout'){const cards=p.deck.splice(-3).reverse();detailCard(p,'reveal',cards);begin(s,seat,[{kind:'scout',cards,order:[],picking:true}],s.stage);}
     s.log.unshift(`${heroNames(s)[seat]} spends Battle Plan: ${option.label}.`);
    }
    if(a.type==='cyclopsRecourse'){p.battlePlan-=2;s.pending.cyclopsSpecialDefence=true;s.stage='defence';}
@@ -197,9 +197,9 @@ const cyclops=(()=>{
    if(a.type==='cyclopsTokenChoice')s.cyclopsTask.queue[0]={kind:'gain',key:a.status,amount:1};
    if(a.type.startsWith('cyclopsScout')){
     const h=s.cyclopsTask.queue[0];
-    if(a.type==='cyclopsScoutTake'){const card=h.cards.splice(a.index,1)[0];p.hand.push(card);s.log.unshift(`${heroNames(s)[seat]} reveals ${seatCard(s,seat,card).name} and adds it to hand.`);h.picking=false;}
+    if(a.type==='cyclopsScoutTake'){const card=h.cards.splice(a.index,1)[0];p.hand.push(card);detailCard(p,'search',card);s.log.unshift(`${heroNames(s)[seat]} reveals ${seatCard(s,seat,card).name} and adds it to hand.`);h.picking=false;}
     if(a.type==='cyclopsScoutSkip')h.picking=false;
-    if(a.type==='cyclopsScoutDiscard')p.discard.push(h.cards.splice(a.index,1)[0]);
+    if(a.type==='cyclopsScoutDiscard'){const card=h.cards.splice(a.index,1)[0];p.discard.push(card);detailCard(p,'deckDiscard',card);}
     if(a.type==='cyclopsScoutTop')h.order.push(h.cards.splice(a.index,1)[0]);
     if(!h.picking&&!h.cards.length){p.deck.push(...h.order.reverse());s.cyclopsTask.queue.shift();}
    }

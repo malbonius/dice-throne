@@ -44,11 +44,11 @@ const wolverine=(()=>{
  function effectAlpha(s,roll){const r=s.pending.wolverine;if(r.effectAlpha&&!r.effectAlphaDone){r.effectAlphaDone=true;return inflictAlpha(s,1-s.active,s.active,roll,'wolverineResolved');}return false;}
  function removalChoices(s){const p=s.players[s.active];return statusKeys.filter(k=>p[k]&&!['covertOps','cosmicRay'].includes(k)).flatMap(key=>key==='timeBomb'?(p.timeBombTimers??[]).map(b=>({key,tokenId:b.id,label:`Time Bomb 0:0${b.ticks}`})):key==='spellbound'?(p.boundAbilities??[]).map(b=>({key,tokenId:b.id,label:`Spellbound · ${b.key}`})):key==='bagOfTricks'?(p.trickBags??[]).map(b=>({key,tokenId:b.id,label:`Bag of Tricks from ${heroNames(s)[b.owner]}`})):[{key,label:statusLabel(key)}]);}
  function resolveRecovery(s,random){const r=s.wolverineRageRoll,p=s.players[r.seat],c=tally(effectiveDice(r.dice,p),heroId(s,r.seat));delete s.wolverineRageRoll;
-  if(c.Mask){const at=p.discard.indexOf(r.id);if(at>=0){p.discard.splice(at,1);p.hand.push(r.id);}}
+  if(c.Mask){const at=p.discard.indexOf(r.id);if(at>=0){p.discard.splice(at,1);p.hand.push(r.id);detailCard(p,'retrieve',r.id);}}
   else if(r.id===29)setTrackedHealth(p, bounded(p.hp+2,60));
  }
  function pump(s){const f=s.wolverineFastball;if(!f||s.stage==='finished'||s.wolverineGain||s.wolverineRageRoll||s.sideDamage)return;
-  if(f.step==='gain'){f.step='damage';startSideDamage(s,f.seat,2,'Fastball Special!',false,{keepPending:true,pantherLocked:f.locked});}
+  if(f.step==='gain'){f.step='damage';startSideDamage(s,f.seat,2,'Fastball Special!',false,{keepPending:true,pantherLocked:f.locked},f.seat);}
   else {damage(s,2);delete s.wolverineFastball;}
  }
  return {
@@ -86,7 +86,7 @@ const wolverine=(()=>{
    if(a.type==='spendRage'){
     p.rage-=choice.cost;
     if(choice.kind==='draw')drawCards(p,1,random,s.wolverineGain?.exclude);
-    else {p.hand.splice(p.hand.indexOf(choice.card),1);p.discard.push(choice.card);damage(s,heroId(s,seat)===id&&choice.card===32?4:3);
+    else {p.hand.splice(p.hand.indexOf(choice.card),1);p.discard.push(choice.card);detailCard(p,'discard',choice.card);damage(s,heroId(s,seat)===id&&choice.card===32?4:3);
      if(heroId(s,seat)===id&&[30,31,32].includes(choice.card))psylocke.withoutAbility(s,()=>gain(s,seat));
      if(heroId(s,seat)===id&&[27,28,29].includes(choice.card)){
       const source={seat,id:choice.card};
@@ -105,7 +105,7 @@ const wolverine=(()=>{
    if(a.type==='wolverineBarrage'){const q=s.pending.wolverine;q.chosen=true;q.rage=a.status==='rage'?1:0;q.alpha=a.status==='alpha';s.stage='wolverineAbility';}
    if(a.type==='wolverineSevere'){psylocke.useAbility(s);s.stage='wolverineResolved';if(a.status==='rage')gain(s,seat);else s.pending.damage+=3;}
    if(a.type==='wolverineRemove'){if(choice){if(choice.key==='timeBomb')blackWidow.removeBomb(p,choice.tokenId);else removeMatchStatus(s,seat,choice.key,choice.tokenId);}s.pending.wolverine.removed=true;s.stage='wolverineAbility';}
-   if(a.type==='wolverineIntimidate'){s.stage=intimidate.resume;delete s.wolverineIntimidate;if(a.status==='discard'){p.hand.splice(p.hand.indexOf(a.id),1);p.discard.push(a.id);}else startSideDamage(s,seat,4,'Intimidate!',false,{keepPending:true});}
+   if(a.type==='wolverineIntimidate'){s.stage=intimidate.resume;delete s.wolverineIntimidate;if(a.status==='discard'){p.hand.splice(p.hand.indexOf(a.id),1);p.discard.push(a.id);detailCard(p,'discard',a.id);}else startSideDamage(s,seat,4,'Intimidate!',false,{keepPending:true},intimidate.seat);}
    return s;
   }
  };

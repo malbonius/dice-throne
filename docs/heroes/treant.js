@@ -48,12 +48,12 @@ const treant = (() => {
        if(counts.Leaf)grantStatus(p,'wellspring');
        const damage=Number(!!counts.Branch);
        if(counts.Spirit&&queueGrowth(s,seat,1,'Will o’ Wisp!','resume',{collateral:damage}))return true;
-       if(damage)startSideDamage(s,1-seat,damage,'Will o’ Wisp!');
+       if(damage)startSideDamage(s,1-seat,damage,'Will o’ Wisp!',false,{},seat);
       }
       if(id===31){
        const damage=counts.Branch??0;
        addAttackDamage(hit, damage);
-       if(damage>=3)grantAttackStatus(s,opponent,'barbed');
+       if(damage>=3)grantAttackStatus(s,opponent,'barbed',1,seat);
       }
     },
 

@@ -71,11 +71,11 @@ const ninja = (() => {
     },
 
     applyCard({id, s, names, seat, p, opponent, c, choice, grantStatus, startSideDamage, add, seatCard}) {
-      if(id===27){grantStatus(opponent,'delayedPoison');return true;}
-      if(id===29){startSideDamage(s,1-seat,3,c.name);return true;}
+      if(id===27){grantStatus(opponent,'delayedPoison',1,seat);return true;}
+      if(id===29){startSideDamage(s,1-seat,3,c.name,false,{},seat);return true;}
       if(id===30){
        p.hand.splice(p.hand.indexOf(choice.discard),1);
-       p.discard.push(choice.discard);
+       p.discard.push(choice.discard);detailCard(p,'discard',choice.discard);
        grantStatus(s.players[choice.target],'smoke');
        add(`${names[seat]} discards ${seatCard(s,seat,choice.discard).name}.`);
        return true;

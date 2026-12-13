@@ -40,9 +40,9 @@ const shadowThief = (() => {
       gainCP(p,2);
     },
 
-    applyCard({id, p, opponent, bounded, grantStatus, discardRandom, drawCards, random}) {
+    applyCard({id, seat, p, opponent, bounded, grantStatus, discardRandom, drawCards, random}) {
       if(id===27){grantStatus(p,'sneak');return true;}
-      if(id===28){grantStatus(opponent,'poison');return true;}
+      if(id===28){grantStatus(opponent,'poison',1,seat);return true;}
       if(id===30){gainCP(p,(p.shadows?3:2));return true;}
       if(id===31){grantStatus(p,'shadows');return true;}
       if(id===32){discardRandom(opponent,random);drawCards(p,p.shadows?2:1,random,id);return true;}
@@ -57,9 +57,9 @@ const shadowThief = (() => {
     resolveDefence({state, defender, attacker, counts, grantStatus}) {
       if(state.defenceKind==='counterStrike'){
         state.pending.returnDamage=(counts.Dagger??0)*(defender.upgrades.counterStrike?2:1);
-        if(counts.Dagger&&counts.Shadow)grantStatus(attacker,'poison');
+        if(counts.Dagger&&counts.Shadow)grantStatus(attacker,'poison',1,1-state.active);
       } else {
-        if((counts.Dagger??0)>=2)grantStatus(attacker,'poison');
+        if((counts.Dagger??0)>=2)grantStatus(attacker,'poison',1,1-state.active);
         if(counts.Shadow)grantStatus(defender,'sneak');
         if((counts.Shadow??0)>=2)grantStatus(defender,'shadows');
       }

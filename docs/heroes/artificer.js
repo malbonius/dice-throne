@@ -105,7 +105,7 @@ const artificer = (() => {
         case 28: grantStatus(p,'synth',2); return true;
         case 29:
           if(seat===s.active&&s.pending?.incomingStatus&&['defence','defenceResponse'].includes(s.stage))
-            grantAttackStatus(s,opponent,'nanite');
+            grantAttackStatus(s,opponent,'nanite',1,seat);
           else grantStatus(opponent,'nanite');
           return true;
         default: return false;

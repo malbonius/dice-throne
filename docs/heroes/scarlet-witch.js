@@ -57,7 +57,7 @@ const scarletWitch=(()=>{
   const left=(s.scarletJinx?.left??0)+crowns;
   if(left){
    const dice=[];
-   dice[0]=rerollDie(roll,dice,0);
+   dice[0]=rerollDie(roll,dice,0,false,{owner:s.active,actor:s.active,kind:'supplementary',source:'Jinx'});
    s.scarletJinx={seat:s.active,left,dice};s.stage='scarletJinx';return true;
   }
   s.scarletJinx=null;return false;
@@ -85,11 +85,11 @@ const scarletWitch=(()=>{
    }
    return one;
   },
-  applyCard({id:card,s,seat,p,choice}){
+  applyCard({id:card,s,seat,p,choice,roll}){
    if(card===27){grantStatus(p,'conjure');return true;}
    if([29,30,31].includes(card)){
     if(card!==29)p.probabilityManipulation-=card===30?1:2;
-    const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=choice.v;if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;
+    const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;
    }
    return false;
   },
@@ -112,7 +112,7 @@ const scarletWitch=(()=>{
    if(['conjureAllow','conjureDiscard'].includes(type)&&!previous.conjureTask)return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(type==='spendProbability'||type==='scarletDefenceChange'){
-    p.probabilityManipulation--;const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[option.index]=option.to;if(ctx.scalar)s.effectDie=option.to;
+    p.probabilityManipulation--;const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[option.index]=detailChange(roll,ctx,option.index,option.to,seat,'Probability Manipulation');if(ctx.scalar)s.effectDie=option.to;
     if(type==='scarletDefenceChange')s.pending.scarletDefenceChanged=true;
     releaseChangedAnnouncement(s,ctx,before);s.log.unshift(`${heroNames(s)[seat]} spends Probability Manipulation: ${option.label}.`);
    }
@@ -130,7 +130,7 @@ const scarletWitch=(()=>{
     const task=s.conjureTask,opponent=s.players[1-task.seat];
     if(type==='conjureDiscard'){
      const index=opponent.hand.indexOf(action.index);if(index<0)return previous;
-     opponent.discard.push(opponent.hand.splice(index,1)[0]);s.log.unshift(`${heroNames(s)[1-task.seat]} discards ${seatCard(s,1-task.seat,action.index).name} to block Conjure.`);
+     const discarded=opponent.hand.splice(index,1)[0];opponent.discard.push(discarded);detailCard(opponent,'discard',discarded);s.log.unshift(`${heroNames(s)[1-task.seat]} discards ${seatCard(s,1-task.seat,action.index).name} to block Conjure.`);
     }
     s.conjureTask=null;s.stage=task.resume;
     if(type==='conjureAllow')gainCopiedStatus(s,task.seat,task.choice.status,task.choice.source);

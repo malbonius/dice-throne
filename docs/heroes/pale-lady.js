@@ -48,7 +48,7 @@ const paleLady = (() => {
       const crescent=counts.Crescent??0, full=!!counts['Full Moon'];
       if(defender.werewolf){
         state.pending.returnDamage+=(counts.Slash??0)+2*Number(full);
-        if(crescent)grantStatus(attacker,'bleed');
+        if(crescent)grantStatus(attacker,'bleed',1,1-state.active);
       } else {
         heal(defender,crescent);
         if(full)gain(defender);
@@ -70,14 +70,14 @@ const paleLady = (() => {
     applyCard({id:card,s,p,opponent,seat,choice,grantStatus,startSideDamage}){
       switch(card){
         case 19:p.moonShard--;return false;
-        case 20:startSideDamage(s,seat,1,'Ravage!',false,{ravage:true,keepPending:true});break;
+        case 20:startSideDamage(s,seat,1,'Ravage!',false,{ravage:true,keepPending:true},seat);break;
         case 21:s.pending.quenched=(s.pending.quenched??0)+1;break;
         case 22:heal(p,2);gain(p);break;
-        case 23:if(!p.werewolf)startSideDamage(s,seat,1,'New Moon!',false,{keepPending:true});gain(p);break;
-        case 26:setTrackedCP(p, p.cp-(2*(choice.amount-1)),'effect');grantStatus(opponent,'prey',choice.amount);break;
+        case 23:if(!p.werewolf)startSideDamage(s,seat,1,'New Moon!',false,{keepPending:true},seat);gain(p);break;
+        case 26:setTrackedCP(p, p.cp-(2*(choice.amount-1)),'effect','Prey');grantStatus(opponent,'prey',choice.amount);break;
         case 27:s.petulant={seat,resume:s.stage};s.stage='petulant';break;
         case 28:gain(p);p.werewolf=true;break;
-        case 30:startSideDamage(s,seat,choice.amount,'Life Trade!');cp(p,choice.amount);break;
+        case 30:startSideDamage(s,seat,choice.amount,'Life Trade!',false,{},seat);cp(p,choice.amount);break;
         case 31:heal(p,2);p.werewolf=false;break;
         default:return false;
       }
@@ -92,18 +92,18 @@ const paleLady = (() => {
         updateDamage(hit);
       }
       if(card===24){
-        startSideDamage(s,seat,slash,'Dark Side of the Moon!');
-        if(crescent)grantStatus(opponent,'bleed',crescent);
+        startSideDamage(s,seat,slash,'Dark Side of the Moon!',false,{},seat);
+        if(crescent)grantStatus(opponent,'bleed',crescent,seat);
         gain(p,full);
       }
-      if(card===25)grantStatus(opponent,'bleed',crescent?2:1);
+      if(card===25)grantStatus(opponent,'bleed',crescent?2:1,seat);
       if(card===29){
-        if(slash)startSideDamage(s,1-seat,4,'Waxing Moon!');
+        if(slash)startSideDamage(s,1-seat,4,'Waxing Moon!',false,{},seat);
         if(crescent)drawCards(p,2,random,card);
         if(full)gain(p);
       }
       if(card===32){
-        if(slash)startSideDamage(s,1-seat,2,'Waning Moon!');
+        if(slash)startSideDamage(s,1-seat,2,'Waning Moon!',false,{},seat);
         if(crescent)cp(p,2);
         if(full)heal(p,2);
       }

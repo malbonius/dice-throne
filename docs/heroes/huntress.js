@@ -71,15 +71,15 @@ const huntress = (() => {
       return true;
     },
     cardRollSize(card){return ({29:5,30:1,31:3,32:1,33:1})[card]??0;},
-    resolveCardRoll({id:card,p,opponent,s,counts,hit,target,grantStatus,grantAttackStatus,drawCards,random}){
+    resolveCardRoll({id:card,seat,p,opponent,s,counts,hit,target,grantStatus,grantAttackStatus,drawCards,random}){
       if(card===29){
         addAttackDamage(hit,counts.Spear??0);
-        if(counts.Claw)grantAttackStatus(s,opponent,'bleed');
+        if(counts.Claw)grantAttackStatus(s,opponent,'bleed',1,seat);
       } else if(card===30){
         addAttackDamage(hit,counts.Spear?1:counts.Claw?2:counts['Saber Tooth']?3:0);
         if(counts['Bonded Soul'])changeHealth(p,1);
       } else if(card===31)changeHealth(p,1+(counts['Bonded Soul']??0)+2*(counts['Saber Tooth']??0));
-      else if(card===32)grantStatus(s.players[target],'bleed',counts.Claw||counts['Saber Tooth']?2:1);
+      else if(card===32)grantStatus(s.players[target],'bleed',counts.Claw||counts['Saber Tooth']?2:1,seat);
       else if(card===33){
         if(counts['Saber Tooth'])changeHealth(p,4);
         else drawCards(p,1,random,card);

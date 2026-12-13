@@ -63,12 +63,12 @@ const rogue=(()=>{
   cardChoices(card,{s,seat,one}){if(card===31)return cloudy(s,seat)?one:[];if(card===32){const c=sugah(s);return c?c.dice.flatMap((v,index)=>[1,2,3,4,5,6].filter(to=>to!==v).map(to=>({index,to,label:`${heroNames(s)[dieOwner(c,index)]}’s die ${index+1}: ${v} → ${to}`}))):[];}return one;},
   applyCard({id:card,s,seat,p,choice,roll,random}){
    if(card===26){grantStatus(s.players[1-seat],'influence');drawCards(p,1,random,card);return true;}
-   if(card===27){grantStatus(s.players[1-seat],'influence');s.cardRoll={seat,roller:1-seat,id:card,dice:rollBatch(roll,s.players[1-seat].influence??0,undefined,{seat,id:card})};return true;}
+   if(card===27){grantStatus(s.players[1-seat],'influence');s.cardRoll={seat,roller:1-seat,id:card,dice:rollBatch(roll,s.players[1-seat].influence??0,undefined,{seat,id:card},{owner:1-seat,actor:seat,source:'Influence'})};return true;}
    if(card===28){p.ionicCap=cap(p)+1;return false;}
    if(card===29){grantStatus(p,'skyward');gain(s,seat,0,1);return true;}
    if(card===30){p.ionicLimitTurn=s.turn;gain(s,seat,0,1);return true;}
    if(card===31){const r=s.pending.skywardResult;r.doubled=true;if(r.outcome==='return')s.pending.returnDamage+=r.amount;else{s.pending.prevention=(s.pending.prevention??0)+r.amount;updateDamage(s.pending);}return true;}
-   if(card===32){rollContext(s).dice[choice.index]=choice.to;return true;}return false;
+   if(card===32){const ctx=rollContext(s);ctx.dice[choice.index]=detailChange(roll,ctx,choice.index,choice.to,seat,'Card '+card);return true;}return false;
   },
   cardRollSize:card=>({25:2,28:4,33:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts:c,dice,random}){
@@ -87,11 +87,11 @@ const rogue=(()=>{
    const c=a.type==='rogueCollect'?collectChoices(previous)[a.choice]:null;if(a.type==='rogueCollect'&&(!c||seat!==previous.rogueGain.seat||previous.response))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='spendIonic'){p[a.status]--;p.ionicSpent=usage(s,p)+1;p.ionicTurn=s.turn;const n=a.status==='ionicEnergy2'?2:1;if(s.pending.grossDamage===undefined){s.pending.damage+=n;s.pending.rogueModifiers=(s.pending.rogueModifiers??0)+n;}else{s.pending.grossDamage+=n;updateDamage(s.pending);}}
-   if(a.type==='expandIonic'){setTrackedCP(p, p.cp-1,'effect');p.ionicLimitTurn=s.turn;}
+   if(a.type==='expandIonic'){setTrackedCP(p, p.cp-1,'effect','Ionic limit');p.ionicLimitTurn=s.turn;}
    if(a.type==='rogueCollect'){delete s.rogueGain;psylocke.withoutAbility(s,()=>{rawGain(p,'ionicEnergy',c.ones);rawGain(p,'ionicEnergy2',c.twos);});}
-   if(a.type==='rogueLeachBoost'){setTrackedCP(p, p.cp-1,'effect');s.pending.effectDice[0]++;}
+   if(a.type==='rogueLeachBoost'){setTrackedCP(p, p.cp-1,'dice','Leach boost');const ctx={dice:s.pending.effectDice,seat};ctx.dice[0]=detailChange(roll,ctx,0,ctx.dice[0]+1,seat,'Leach');}
    if(a.type==='spendSkyward'){p.skyward--;s.rogueRoll={kind:'skyward',seat,dice:rollBatch(roll,2,[seat,1-seat]),resume:s.stage};s.stage='rogueSkyward';}
-   if(a.type==='rerollSkyward'){setTrackedCP(p, p.cp-1,'effect');s.rogueRoll.dice[0]=rerollDie(roll,s.rogueRoll.dice,0);}
+   if(a.type==='rerollSkyward'){setTrackedCP(p, p.cp-1,'dice','Skyward reroll');s.rogueRoll.dice[0]=rerollDie(roll,s.rogueRoll.dice,0,false,{owner:seat,actor:seat,source:'Skyward'});}
    if(a.type==='resolveRogueRoll'){
     delete s.rogueRoll;
     if(r.kind==='influence'){const lost=effectiveDice(r.dice,s.players[r.seat]).filter(v=>v>0&&v<=3).length;s.budget=Math.max(0,s.budget-lost);s.players[r.seat].influence=0;s.stage='offence';s.log.unshift(`Influence removes ${lost} Roll Attempt${lost===1?'':'s'}; ${s.budget} remain.`);}

@@ -106,11 +106,11 @@ const cursedPirate = (() => {
           state.pending.piratePlankEffect = selection===0 ? 'steal' : 'discard';
           break;
         case 'discard':
-          if (p.hand.length) p.discard.push(p.hand.splice(selection,1)[0]);
+          if (p.hand.length) {const card=p.hand.splice(selection,1)[0];p.discard.push(card);detailCard(p,'discard',card);}
           break;
         case 'yoHo':
           if (selection===1) {
-            const die = roll();
+            const die = detailSingle(roll,seat,'Yo Ho!');
             add(`Yo Ho! rolls ${die}.`);
             if (die<=2) break;
             grantPirateStatus(state,seat,'wither');
@@ -119,11 +119,11 @@ const cursedPirate = (() => {
           break;
         case 'ransom':
           if (p.cp>=2 && selection===0) {
-            setTrackedCP(p, p.cp-(2),'effect');
+            setTrackedCP(p, p.cp-(2),'effect','Ransom');
             gainCP(opponent,2);
           } else {
             const ctx=rollContext(state), before=ctx.dice.slice();
-            ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar);
+            ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar,detailDieMeta(ctx,index,seat));
             if (ctx.scalar) state.effectDie=ctx.dice[0];
             releaseChangedAnnouncement(state,ctx,before);
             add(`Ransom! rerolls die ${index+1} to ${ctx.dice[index]}.`);
@@ -199,17 +199,17 @@ const cursedPirate = (() => {
           return true;
         case 26: steal(p,opponent); return true;
         case 27:
-          startSideDamage(s,seat,1,'Scurvy!',false,{afterPirateStatus:[1-seat,'wither'],keepPending:true});
+          startSideDamage(s,seat,1,'Scurvy!',false,{afterPirateStatus:[1-seat,'wither'],keepPending:true},seat);
           return true;
         case 29: choose(s,1-seat,'ransom',{index:choice.i}); return true;
         case 31: addAttackDamage(s.pending,2); return true;
         case 32:
-          p.discard.push(...p.hand);
+          detailCard(p,'discard',p.hand);p.discard.push(...p.hand);
           p.hand=[];
           drawCards(p,4,random,card);
           return true;
         case 33:
-          if (choice.amount) startSideDamage(s,seat,choice.amount,'Cursed Cards!',false,{draw:1+choice.amount/2,exclude:card,keepPending:true});
+          if (choice.amount) startSideDamage(s,seat,choice.amount,'Cursed Cards!',false,{draw:1+choice.amount/2,exclude:card,keepPending:true},seat);
           else drawCards(p,1,random,card);
           return true;
         default: return false;
@@ -229,14 +229,14 @@ const cursedPirate = (() => {
         }
       }
       if (card===28) {
-        if (counts.Cutlass) startSideDamage(s,1-seat,2,'Swashbuckle!');
+        if (counts.Cutlass) startSideDamage(s,1-seat,2,'Swashbuckle!',false,{},seat);
         else if (counts.Booty) drawCards(p,2,random,card);
         else grantPirateStatus(s,1-seat,'powderKeg');
       }
       if (card===30) {
         addAttackDamage(hit,counts.Cutlass??0);
         if ((counts.Cutlass??0)>=3) {
-          if (s.stage==='targeting') grantAttackStatus(s,opponent,'powderKeg');
+          if (s.stage==='targeting') grantAttackStatus(s,opponent,'powderKeg',1,seat);
           else grantPirateStatus(s,1-seat,'powderKeg',true);
         }
       }

@@ -41,10 +41,10 @@ const pyromancer = (() => {
     effects,
     effectDiceCount: {pyroblast: 1},
 
-    resolveCardRoll({id, p, opponent, counts, hit, s, grantStatus, grantAttackStatus}) {
+    resolveCardRoll({id, seat, p, opponent, counts, hit, s, grantStatus, grantAttackStatus}) {
       if(id===32){
        addAttackDamage(hit,3*(counts.Flame??0));
-       if(counts.Blaze)grantAttackStatus(s,opponent,'burn');
+       if(counts.Blaze)grantAttackStatus(s,opponent,'burn',1,seat);
        if(counts.Soul)grantStatus(p,'fireMastery',2*counts.Soul);
        if(counts.Meteor)grantAttackStatus(s,opponent,'knockdown');
       }
@@ -55,7 +55,7 @@ const pyromancer = (() => {
     },
 
     applyCard({id, s, p, choice, grantStatus, statusCap}) {
-      if(id===29){setTrackedCP(p, p.cp-(Math.min(p.cp,choice.spend)),'effect');grantStatus(p,'fireMastery',1+choice.spend);return true;}
+      if(id===29){setTrackedCP(p, p.cp-(Math.min(p.cp,choice.spend)),'effect','Fire Mastery');grantStatus(p,'fireMastery',1+choice.spend);return true;}
       if(id===30){p.masteryCap=statusCap(p,'fireMastery')+1;grantStatus(p,'fireMastery',2);return true;}
       if(id===31){addAttackDamage(s.pending,p.fireMastery??0);return true;}
     },
@@ -74,7 +74,7 @@ const pyromancer = (() => {
       const meteors=level===28?(counts.Meteor??0):0;
       const mastery=(counts.Soul??0)+meteors;
       if(mastery)grantStatus(defender,'fireMastery',mastery);
-      if(level && counts.Flame && counts.Blaze)grantStatus(attacker,'burn');
+      if(level && counts.Flame && counts.Blaze)grantStatus(attacker,'burn',1,1-state.active);
       state.pending.returnDamage=(counts.Flame??0)+meteors;
     }
   };

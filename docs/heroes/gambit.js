@@ -135,11 +135,11 @@ const gambit=(()=>{
    if(card===32)return s.gambitRoll?.kind==='high'&&s.gambitRoll.seat===seat?one:[];
    return one;
   },
-  applyCard({id:card,s,seat,p,opponent,choice,random}){
+  applyCard({id:card,s,seat,p,opponent,choice,random,roll}){
    if(card===25){for(const k of suits)if(p.aces[k].up&&p.aces[k].charge<caps[k])p.aces[k].charge++;return true;}
    if(card===27){begin(s,seat,[{kind:'regain',left:3}],s.stage,{exclude:card});return true;}
    if(card===28){const hand=opponent.hand.slice(),q=[{kind:'hand',target:1-seat,cards:hand}];if(hand.some(c=>seatCard(s,1-seat,c).phase==='roll'))q.push(accel(1));begin(s,seat,q,s.stage,{exclude:card});return true;}
-   if(card===29){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=choice.v;if(ctx.scalar)s.effectDie=ctx.dice[0];releaseChangedAnnouncement(s,ctx,before);return true;}
+   if(card===29){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=ctx.dice[0];releaseChangedAnnouncement(s,ctx,before);return true;}
    if(card===31){bump(s,seat,1);return true;}
    if(card===32){s.gambitRoll.magicLeft=(s.gambitRoll.magicLeft??0)+2;return true;}
    return false;
@@ -147,7 +147,7 @@ const gambit=(()=>{
   cardRollSize:card=>card===26?5:card===30?4:card===33?1:0,
   resolveCardRoll({id:card,s,seat,p,counts,drawCards,random}){
    if(card===26){setTrackedHealth(p, bounded(p.hp+(counts[red]??0),60));if(counts[superCharge])gainDissolution(s,seat,1,card);return true;}
-   if(card===30){changeDamage(s,counts.Staff??0);if(counts[superCharge])grantAttackStatus(s,s.players[1-seat],'disruption');return true;}
+   if(card===30){changeDamage(s,counts.Staff??0);if(counts[superCharge])grantAttackStatus(s,s.players[1-seat],'disruption',1,seat);return true;}
    if(card===33){if(counts[superCharge])begin(s,seat,[{kind:'dissolution',amount:2},accel(2)],s.stage,{exclude:card});else drawCards(p,1,random,card);return true;}
    return false;
   },
@@ -176,10 +176,10 @@ const gambit=(()=>{
    }
    if(a.type==='gambitCollect')s.gambitTask.queue[0].collect=true;
    if(a.type==='gambitLoseCharge'){p.aces[a.status].charge--;s.gambitTask.queue.shift();}
-   if(a.type==='gambitHighStakes'){const owner=s.active;s.players[owner].highStakesTurn=s.turn;s.gambitRoll={seat:owner,kind:'high',dice:rollBatch(roll,a.amount),resume:'upkeep'};s.stage='gambitRoll';}
+   if(a.type==='gambitHighStakes'){const owner=s.active;s.players[owner].highStakesTurn=s.turn;s.gambitRoll={seat:owner,kind:'high',dice:rollBatch(roll,a.amount,undefined,undefined,{owner,source:'High Stakes'}),resume:'upkeep'};s.stage='gambitRoll';}
    if(a.type==='gambitResolveRoll')resolveRoll(s,roll,random);
-   if(a.type==='gambitMagicReroll'){s.gambitRoll.dice[a.index]=rerollDie(roll,s.gambitRoll.dice,a.index);s.gambitRoll.magicLeft--;}
-   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect');else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption');}
+   if(a.type==='gambitMagicReroll'){s.gambitRoll.dice[a.index]=rerollDie(roll,s.gambitRoll.dice,a.index,false,{owner:seat,actor:seat,source:'Magic'});s.gambitRoll.magicLeft--;}
+   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect','Disruption');else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption');}
    return s;
   }
  };

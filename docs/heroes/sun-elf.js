@@ -82,7 +82,7 @@ const sunElf=(()=>{
       switch(card){
         case 25:increase(p,2);grantStatus(opponent,'sunMarked');break;
         case 27:heal(s.players[choice.target],p.sunDial);setDial(p,0);break;
-        case 28:if(choice.damage)startSideDamage(s,1-seat,2,'Solstice!');else heal(p,2);break;
+        case 28:if(choice.damage)startSideDamage(s,1-seat,2,'Solstice!',false,{},seat);else heal(p,2);break;
         case 29:p.sunDawn=!p.sunDawn;setDial(p,p.sunDial);break;
         case 31:setDial(p,0);return false;
         case 32:increase(p,2);break;
