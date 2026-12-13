@@ -2857,9 +2857,16 @@ function arena(seat, responding, decisionSeat) {
   } else if(state.krampusActivation){
     const a=state.krampusActivation;
     phase='Activate Reject';heading=krampus.names[a.reject];
-    detail=`${a.free?'This activation keeps the Reject in play.':'The Reject is discarded after its effect.'} Each Reject can activate only once per global turn. Eligible Krampus cards can be played before finishing.`;
-    content=`<img class="reject-activation-card" src="${art.krampusRejects[a.reject]}" alt="${krampus.names[a.reject]}">`+
-      button('finishReject','Resolve Reject effect','class="primary"');
+    const playable=state.players[a.seat].hand.filter(id=>[28,29,30,31].includes(id)&&cardChoices(state,a.seat,id).length);
+    detail=`${a.free?'This activation keeps the Reject in play.':'The Reject will be discarded when you resolve its effect.'} Each Reject can activate only once per global turn. Play any eligible cards before resolving.`;
+    const cards=playable.length?`<div class="reject-activation-options" role="group" aria-label="Cards playable during Reject activation">
+      <h3>Play before resolving</h3>${playable.map(id=>previewableOption(state,a.seat,id,
+        button('play-reject-card',`Play ${seatCard(state,a.seat,id).name} · ${price(state,a.seat,id)} CP`,`data-index="${id}"`))).join('')}</div>`:'';
+    const holder=state.players[a.seat];
+    const regiftNote=!a.free&&holder.hand.includes(31)&&!playable.includes(31)
+      ? holder.cp<price(state,a.seat,31)?'<p>Regift! is in hand, but requires 1 CP.</p>':'<p>Regift! is unavailable in this window.</p>' : '';
+    content=`<img class="reject-activation-card" src="${art.krampusRejects[a.reject]}" alt="${krampus.names[a.reject]}">`+cards+regiftNote+
+      button('finishReject',`Resolve Reject effect · ${a.free?'keep Reject':'discard Reject'}`,'class="primary"');
   } else if(state.krampusTask&&state.stage==='krampusChoices'){
     const t=state.krampusTask,h=t.queue[0];phase='Krampus';heading=names[t.seat];
     if(h.kind==='draw'){heading=`Draw ${h.amount} Reject${h.amount===1?'':'s'}`;detail='Activate eligible existing Rejects first if desired, then draw the whole batch. If over the limit, discard down to three without activating the excess.';content=button('collectRejects','Draw the whole batch','class="primary"');}
@@ -4674,11 +4681,16 @@ function renderDeck(seat, location) {
   const player = state.players[seat];
   if (location === 'rejects') {
     const locations = [
-      ['Draw pile', player.rejectDeck],
       ['In play', player.rejects],
+      ['Draw pile', player.rejectDeck],
       ['In discard', player.rejectDiscard]
     ];
-    const rejects = krampus.names.map((name,id)=>({name,id})).sort((a,b)=>a.name.localeCompare(b.name));
+    const locationRank=id=>{
+      const index=locations.findIndex(([,cards])=>cards.includes(id));
+      return index<0?locations.length:index;
+    };
+    const rejects = krampus.names.map((name,id)=>({name,id})).sort((a,b)=>
+      locationRank(a.id)-locationRank(b.id)||a.name.localeCompare(b.name));
     deckTitle.textContent = `${names[seat]}’s Reject deck`;
     fullDeckButton.hidden = true;
     deckContent.innerHTML = `<ul class="deck-card-list" role="list">
@@ -4985,6 +4997,15 @@ function handleAction(event) {
     return;
   }
   if (type==='sell' && (handSeat!==state.active || !canPlayFromHand(state, handSeat))) return;
+  // Direct Reject activation controls use the activating owner, not the last
+  // opened hand. Route the play through the same standard card action.
+  const directRejectCard=type==='play-reject-card';
+  const rejectCardSeat=directRejectCard?state.krampusActivation?.seat:undefined;
+  if(directRejectCard){
+    if(rejectCardSeat===undefined||state.stage!=='krampusActivation'||![28,29,30,31].includes(index)||
+       !cardChoices(state,rejectCardSeat,index).length)return;
+    type='playCard';
+  }
   const oldState=state, oldStage=state.stage, oldSeat=cardActor(state);
   const effectPanelKey = target.closest?.('[data-effect-panel]')?.dataset.effectPanel;
   const action={type,index,id:index,ability:abilitiesFor(state,state.active)[Number(target.dataset.ability)]?.name,
@@ -4999,15 +5020,16 @@ function handleAction(event) {
   if(type==='alchemistDone'&&target.dataset.potionIds!==undefined)
     action.potionIds=target.dataset.potionIds?target.dataset.potionIds.split(',').map(Number):[];
   if(type==='playCard') {
-    if(!canPlayFromHand(state, handSeat))return;
-    action.seat=handSeat;
+    const playSeat=directRejectCard?rejectCardSeat:handSeat;
+    if(!canPlayFromHand(state, playSeat))return;
+    action.seat=playSeat;
     action.choice = 0;
-    const source = testCard;
-    const choices = source ? pileCardChoices(handSeat, source.pile, index) : cardChoices(state,handSeat,index);
+    const source = directRejectCard?null:testCard;
+    const choices = source ? pileCardChoices(playSeat, source.pile, index) : cardChoices(state,playSeat,index);
     if (source && (!canPlayTestCard() || source.id !== index || !choices[action.choice])) return;
     if (source) action.testPile = source.pile;
     testCard = null;
-    const plan=cardDicePlan(handSeat,index,choices);
+    const plan=cardDicePlan(playSeat,index,choices);
     if(plan){
       diceEdit={...plan,picks:new Map(),testCard:source};
       handDialog.close();
@@ -5015,9 +5037,9 @@ function handleAction(event) {
       document.getElementById('action-title')?.focus();
       return;
     }
-    if (choices.length>1 || cardRecipientFields(state,handSeat,index,choices).length ||
+    if (choices.length>1 || cardRecipientFields(state,playSeat,index,choices).length ||
         choices.some(choice=>choice.label!=='Play')) {
-      cardChoiceDraft = {seat:handSeat,id:index,choices,source};
+      cardChoiceDraft = {seat:playSeat,id:index,choices,source};
       if (handDialog.open) handDialog.close();
       render();
       focusRollAction();
@@ -5504,7 +5526,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.121'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.122'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};

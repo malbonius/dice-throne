@@ -822,6 +822,18 @@ button.draw-count:hover {
   margin-block-end: 8px;
 }
 
+.reject-activation-options {
+  display: grid;
+  gap: 5px;
+  margin-block: 10px 12px;
+}
+
+.reject-activation-options h3 {
+  font-size: .88rem;
+  color: var(--muted);
+  margin: 0;
+}
+
 .decision-actions .dice {
   max-width: 400px;
 }

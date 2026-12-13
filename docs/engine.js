@@ -372,7 +372,12 @@ function cardChoices(s,seat,id) {
  if(s.supportReroll)return [];
  if(january2027(s)){
   if(s.stage==='defenceException'||s.stage==='turnEnd')return [];
-  if(!canPlayFromHand(s,seat)||seat!==s.active&&(!s.response?.january||attackLocked(s)))return [];
+  // Activating Squishy during the defender's permitted response consumes that
+  // response and opens the Reject's own short activation window. Regift is
+  // explicitly legal in that window, not a new general opponent action.
+  const rejectRegift=s.stage==='krampusActivation'&&s.krampusActivation?.seat===seat&&
+    heroId(s,seat)===krampus.id&&id===31;
+  if(!canPlayFromHand(s,seat)||seat!==s.active&&(attackLocked(s)||!s.response?.january&&!rejectRegift))return [];
   if(januarySubsidiaryRoll(s)){
     if(!januaryCardChangesDice(s,seat,id))return [];
   }else if(s.sideDamage){
