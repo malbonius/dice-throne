@@ -156,6 +156,7 @@ function resetOffensiveRoll(state, roll, enter) {
 
 function startOffensiveRoll(state, roll) {
   resetOffensiveRoll(state, roll, true);
+  if(state.players[state.active].entangle&&!state.players[state.active].knockdown)mechanicMeasure(state.players[state.active],'Status effect','Entangle','Roll attempts lost');
 }
 
 function prepareMainPhaseOne(state) {
@@ -343,7 +344,7 @@ function finishUpkeep(state, roll, random) {
   for (const [field, source] of [['upkeepBagHeal', 'Bag of Tricks'], ['upkeepDonutHeal', 'Donut'], ['upkeepOceanHeal', 'Strength of the Ocean']]) {
     if (state[field]) {
       const before = player.hp;
-      setTrackedHealth(player, bounded(player.hp + state[field], 60));
+      setTrackedHealth(player, bounded(player.hp + state[field], 60),"Status effect",source);
       add(`${names[state.active]} heals ${player.hp - before} from ${source}.`);
     }
     delete state[field];

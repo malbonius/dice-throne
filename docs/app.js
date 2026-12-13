@@ -5383,7 +5383,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.117'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.118'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
@@ -5392,6 +5392,7 @@ function captureCompletedResult(){
     if(state.telemetryDetail){
      capturedResult=DTBridge.validate(candidate,'result');
      try{const telemetryDetail=DTBridge.validateDetail(matchDetailPacket(state));capturedResult=DTBridge.validate({...candidate,telemetryDetail},'result');}catch{/* summary-only fallback */}
+     if(capturedResult.telemetryDetail&&state.players.every(p=>p.matchMechanics)){try{const telemetryMechanics=DTBridge.validateMechanics(matchMechanicsPacket(state));capturedResult=DTBridge.validate({...capturedResult,telemetryMechanics},'result');}catch{/* retain Phase 4 detail */}}
     }else{
      const size=()=>DTBridge.url(candidate,'result').split('#')[1].length+1;
      while(telemetry.timeline.length>2&&size()>8192){telemetry.timeline=telemetry.timeline.filter((_,i,a)=>i===0||i===a.length-1||i%2===0);if(telemetry.timeline.length===3)telemetry.timeline.splice(1,1);telemetry.truncated=true;}
@@ -5429,7 +5430,7 @@ function renderBridgeStatus(){
  if(legacyFinished||mirrorFinished){const p=document.createElement('p');p.textContent=mirrorFinished?'Mirror matches are not supported by Tournament Manager.':'This game began before result tracking was introduced. Record its result manually.';el.append(p);}
  if(outboxError){const warning=document.createElement('p');warning.textContent='Result storage unavailable. Keep this window open and transfer or record the result manually before starting another game.';el.append(warning);}
  for(const r of items){
-  const p=document.createElement('p');p.textContent=`Pending result · ${r.heroes.map(id=>HEROES[DTBridge.ids.indexOf(id)].name).join(' vs ')} · ${r.outcome==='draw'?'Draw':HEROES[DTBridge.ids.indexOf(r.outcome)].name+' wins'}${r.testUsed?' · Test mode used':!r.telemetry?' · No detailed telemetry':r.telemetryDetail?' · Full event statistics':' · Summary statistics only'}`;el.append(p);
+  const p=document.createElement('p');p.textContent=`Pending result · ${r.heroes.map(id=>HEROES[DTBridge.ids.indexOf(id)].name).join(' vs ')} · ${r.outcome==='draw'?'Draw':HEROES[DTBridge.ids.indexOf(r.outcome)].name+' wins'}${r.testUsed?' · Test mode used':!r.telemetry?' · No detailed telemetry':r.telemetryMechanics?' · Full mechanic statistics':r.telemetryDetail?' · Full event statistics':' · Summary statistics only'}`;el.append(p);
   const resultUrl=DTBridge.url(r,'result'),large=resultUrl.split('#')[1].length+1>8192;
   if(!large)addButton(r.link?'Record result in Tournament Manager':'Record as standalone match',()=>{if(unfinishedGame()&&!confirm('Leave the unfinished game to transfer this earlier result?'))return;location.assign(resultUrl);});
   if(large){const warning=document.createElement('p');warning.textContent='Full statistics exceed the safe link size. Download the result file, then import it from Tournament Manager → Settings → Transfers and CSV exports → Import Offline game result. The result remains pending until acknowledged.';el.append(warning);

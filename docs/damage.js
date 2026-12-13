@@ -122,10 +122,11 @@ function upkeepDamageSources(state, seat) {
   return sources;
 }
 
-function preventUpkeepDamage(state, seat, kind, amount = 1) {
+function preventUpkeepDamage(state, seat, kind, amount = 1, source) {
   const prevention = (state.upkeepMitigation ??= [{}, {}])[seat];
   if (kind === 'avoided') prevention.avoided = true;
   else prevention[kind] = (prevention[kind] ?? 0) + amount;
+  if(state.players[seat].matchMechanics){const context=source?['Status effect',source]:state.players[seat].matchMechanicContext;if(context&&kind==='flat')(prevention.mechanicFlat??=[]).push([...context,amount]);if(source==='Protect'&&kind==='halves')prevention.mechanicProtect=(prevention.mechanicProtect??0)+amount;if(source&&kind==='avoided')prevention.mechanicAvoid=source;}
 }
 
 function upkeepIncoming(state, seat = state.active) {
@@ -162,6 +163,7 @@ function logDamageTotal(state, seat, source, gross, damage, {base, reduction = 0
   const added = gross - starting;
   const prevented = Math.max(0, gross - reduction - damage - toNyra);
   telemetryAdd(state.players[seat],'prevented',prevented);
+  if(prevented){const [category,label]=mechanicPreventionSource(state,seat,source);mechanicMeasure(state.players[seat],category,label,'Damage prevented',prevented);}
   if (!added && !reduction && !prevented && !toNyra) return;
   const parts = [
     `${starting} ${base===undefined?'incoming':'base'}`,
@@ -189,7 +191,7 @@ function startSideDamage(state, seat, amount, source, endTurn = false, extra = {
 
 function reviveNecromancer(p) {
  if(!p.resurrect||p.hp>0)return false;
- setTrackedHealth(p, 5);
+ setTrackedHealth(p, 5,"Hero mechanic","Resurrect");
  p.resurrect=false;
  p.resurrected=true;
  setTrackedCP(p, 0);
@@ -210,7 +212,7 @@ function stealNecroHealth(s,seat,amount) {
  const stolen=Math.min(victim.hp,amount);
  const loss=victim.matchTelemetry?.hpLost??0;takeDamage(victim,stolen,false);
  detailDamage(s,1-seat,'healthTransfer','Health steal',seat,stolen,stolen,detailLost(victim,loss));
- setTrackedHealth(thief, bounded(thief.hp+stolen,60));
+ setTrackedHealth(thief, bounded(thief.hp+stolen,60),"Health transfer","Health steal");
  s.log.unshift(`${names[seat]} steals ${stolen} Health.`);
  if(victim.hp)return false;
  s.stage='finished';
@@ -231,17 +233,19 @@ function finishMatchIfDefeated(state) {
 
 // Statistics are optional and travel with the cloned engine state. No observer,
 // logging side effect or global counter: discarded preview transitions cannot count.
-function setTrackedHealth(player,value){
+function setTrackedHealth(player,value,category,source){
+ if(value>player.hp)mechanicMeasure(player,category??player.matchMechanicContext?.[0]??"Unclassified",source??player.matchMechanicContext?.[1]??"Unattributed healing","Health restored",value-player.hp);
  const stats=player.matchTelemetry;
  if(stats){const change=value-player.hp;if(change>0)stats.hpGained+=change;else stats.hpLost-=change;stats.lowestHp=Math.min(stats.lowestHp,value);}
  player.hp=value;
 }
-function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetry;if(stats){const change=value-player.cp;if(change>0)stats.cpGained+=change;else {stats.cpLost-=change;if(['card','effect','dice'].includes(kind)){stats.cpSpent-=change;if(kind!=='card')stats.effectCP-=change;}}if(change)detailCP(player,change,kind,source);}player.cp=value;}
+function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetry;if(stats){const change=value-player.cp;if(change>0){stats.cpGained+=change;if(player.matchMechanicContext)mechanicMeasure(player,...player.matchMechanicContext,'CP gained',change);}else {stats.cpLost-=change;if(['card','effect','dice'].includes(kind)){stats.cpSpent-=change;if(kind!=='card')stats.effectCP-=change;}}if(change)detailCP(player,change,kind,source);}player.cp=value;}
 function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};
+  mechanicStart(p,i);
   p.matchTelemetry={hpLost:0,hpGained:0,lowestHp:p.hp,prevented:0,primaryDealt:0,primaryReceived:0,returnReceived:0,sideReceived:0,upkeepReceived:0,drawn:0,played:0,sold:0,cardCP:0,cpGained:0,cpLost:0,cpSpent:0,effectCP:0,upgrades:0,activationAttempts:[0,0,0,0],defensiveFaces:[0,0,0,0,0,0],turnsTaken:Number(state.active===i),defenceAttempts:0,activated:0,failed:0,abilities:[],offensiveAttempts:0,offensiveRerolls:0,offensiveFaces:[0,0,0,0,0,0],declared:0,emptyRolls:0};
   state.telemetry.maxDeficit[i]=Math.max(0,state.players[1-i].hp-p.hp);
  }
@@ -308,13 +312,14 @@ function telemetryCheckDeclaration(previous,next){
   telemetryFailDeclaration(next);
  }
 }
-function observeMatchTelemetry(previous,next){
+function observeMatchTelemetry(previous,next,action){
  if(next===previous||!next.telemetry)return next;
  const t=next.telemetry;
  // A response handoff may shallow-copy the state; do not mutate the earlier save.
  if(t===previous.telemetry)next.telemetry=structuredClone(t);
  const current=next.telemetry;
  telemetryCheckDeclaration(previous,next);
+ mechanicObserve(previous,next,action);
  for(let i=0;i<2;i++)current.maxDeficit[i]=Math.max(current.maxDeficit[i],next.players[1-i].hp-next.players[i].hp);
  if(next.turn!==previous.turn)telemetryAdd(next.players[next.active],'turnsTaken');
  if(next.turn!==previous.turn||next.stage==='finished'&&previous.stage!=='finished'){
@@ -366,6 +371,14 @@ function detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,component
  if(![gross,resolved,actual].every(n=>Number.isSafeInteger(n)&&n>=0))return;
  const seat=detailSeat(receiver),from=detailSeat(owner),source=detailSource(d,name);
  if(gross||resolved||actual)detailGroup(d.damage,[seat,from,k,source],[gross,resolved,actual,1]);
+ if(resolved||actual){
+   const [category,label]=mechanicDamageSource(s,kind,name,owner);
+   if(resolved&&kind==='healthTransfer'){mechanicMeasure(s.players[receiver],category,label,'Health transferred out',resolved);if(from!==2&&from!==receiver)mechanicMeasure(s.players[from],category,label,'Health transferred in',resolved);}
+   else if(resolved){
+    mechanicMeasure(s.players[receiver],category,label,from===receiver?'Self damage':from===2?'Damage received (owner unknown)':'Damage received',resolved);
+    if(from!==2&&from!==receiver)mechanicMeasure(s.players[from],category,label,'Damage dealt',resolved);
+   }
+ }
  for(const [label,origin,amount] of components){
   if(Number.isSafeInteger(amount)&&amount>0)detailGroup(d.components,[seat,detailSeat(origin),k,detailSource(d,label)],[amount]);
  }
@@ -413,3 +426,139 @@ function detailStatusGrant(p,key,prior,source){
  const owner=detailSeat(source);p.matchDamageOrigins[key]=prior&&p.matchDamageOrigins[key]!==owner?2:owner;
 }
 function detailStatusOwner(p,key){return detailSeat(p?.matchDamageOrigins?.[key]);}
+
+// Phase 5. Outcome categories are exclusive for a settlement; a combined
+// attack/mitigation pool is not split by arbitrary proportions. Stock changes
+// are transition observations, NOT interchangeable with confirmed grants/spends.
+const mechanicMetrics=['Starting stock','Ending stock','Observed increase','Observed decrease','Shared grants','Shared removals','Confirmed spends','Roll attempts','Roll successes','Abilities blocked','Health restored','Damage prevented','Damage dealt','Damage received','Self damage','Damage received (owner unknown)','Inflicted (known grant)','Cards drawn','CP gained','Dice rerolled','Statuses removed','Bonus damage (nominal)','Prevention (nominal)','Extra roll phases','Roll attempts lost','Health transferred out','Health transferred in'];
+const mechanicCategories=['Status effect','Hero mechanic','Card','Offensive ability (combined)','Defensive ability / mixed return','Mixed / unclassified','Health transfer','Unclassified'];
+function mechanicMeasure(p,category,name,metric,amount=1){
+ const rows=p?.matchMechanics;if(!rows||!Number.isSafeInteger(amount)||amount<0||!mechanicMetrics.includes(metric)||!mechanicCategories.includes(category))return;
+ if(!amount&&!['Starting stock','Ending stock'].includes(metric))return;
+ detailGroup(rows,[category,String(name||'Unknown').slice(0,80),metric],[amount,1]);
+}
+function mechanicStockEntries(p){
+ const out={};
+ const put=(category,label,n)=>{n=Number(n);if(Number.isSafeInteger(n)&&n>=0)out[JSON.stringify([category,label])]=n;};
+ for(const key of new Set([...statusKeys,'blessing','doubloon','covertOps','cosmicRay','glide',...alchemist.types])){
+  const n=p[key];if(typeof n==='number'||typeof n==='boolean')put('Status effect',statusLabel(key),n);
+ }
+ for(const [key,label] of [['seedling','Seedling'],['sapling','Sapling'],['dryad','Dryad'],['corpses','Corpses'],['moonShard','Moon Shards'],['footwork','Footwork position'],['sunDial','Sun Dial'],['shapeShift','Shapeshift'],['nevermoreVitality','Nevermore vitality'],['manifestDie','Manifest die value'],['werewolf','Werewolf form'],['cursed','Cursed form'],['darkPhoenix','Dark Phoenix form']])if(typeof p[key]==='number'||typeof p[key]==='boolean')put('Hero mechanic',label,p[key]);
+ for(const [key,label] of [['forgeOre','Stored ore'],['rejects','Rejects'],['spellBook','Spell Book']])if(Array.isArray(p[key]))put('Hero mechanic',label,p[key].length);
+ if(p.nyra){put('Hero mechanic','Nyra Health',p.nyra.hp);put('Hero mechanic','Nyra downed',p.nyra.downed);}
+ if(p.pirateCoins&&[0,1].includes(p.matchMechanicsSeat)){put('Hero mechanic','Own Doubloons',p.pirateCoins[p.matchMechanicsSeat]??0);put('Status effect','Cursed Doubloon',p.pirateCoins[1-p.matchMechanicsSeat]??0);}
+ if(typeof p.druidForm==='string')for(const form of ['druid','bear','cat'])put('Hero mechanic','Druid form: '+form,Number(p.druidForm===form));
+ if(p.freezer){put('Hero mechanic','Freezer Ice Shards',p.freezer.shards);put('Hero mechanic','Freezer Glide',p.freezer.glide);}
+ if(p.armor)for(const [k,v] of Object.entries(p.armor))put('Hero mechanic',k==='helm'?'Helmet tier':'Shield tier',v);
+ if(p.bots)for(const [k,v] of Object.entries(p.bots))put('Hero mechanic','Bot: '+k,v);
+ if(p.undead)for(const [k,v] of Object.entries(p.undead))put('Hero mechanic','Undead: '+k,v);
+ if(p.lightningCharges)for(const [k,v] of Object.entries(p.lightningCharges))put('Hero mechanic','Lightning: '+k,v);
+ if(p.aces)for(const [k,v] of Object.entries(p.aces)){put('Hero mechanic','Ace '+k+' face up',v.up);put('Hero mechanic','Ace '+k+' charge',v.charge);}
+ return out;
+}
+function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchMechanicInitial=mechanicStockEntries(p);}
+function mechanicBalance(p,key){const v=p[key];return typeof v==='number'||typeof v==='boolean'?Number(v):0;}
+function mechanicGrant(p,key,prior,sourceSeat){
+ const amount=mechanicBalance(p,key)-prior;if(!p.matchMechanics||amount<=0)return;
+ mechanicMeasure(p,'Status effect',statusLabel(key),'Shared grants',amount);
+ if((sourceSeat===0||sourceSeat===1)&&sourceSeat!==p.matchMechanicsSeat)detailGroup(p.matchMechanicInflict,[sourceSeat,statusLabel(key)],[amount,1]);
+}
+function mechanicRemoval(p,key,prior){const amount=prior-mechanicBalance(p,key);if(amount>0)mechanicMeasure(p,'Status effect',statusLabel(key),'Shared removals',amount);}
+const mechanicSpendActions={useCleanse:'cleanse',boostChi:'chi',preventChi:'chi',evade:'evasive',evadeReturn:'evasive',evadeSide:'evasive',evadeUpkeep:'evasive',saplingDraw:'sapling',dryadPrevent:'dryad',spendOcean:'strengthOcean',flight:'flight',spendWindShear:'windShear',spendDissolution:'dissolution',spendSupport:'support',spendBattlePlan:'battlePlan',spendGlide:'glide',spendSneak:'sneak',spendGuardBreak:'guardBreak',spendDejaVu:'dejaVu',spendCombo:'combo'};
+function mechanicObserve(previous,next,action){
+ if(!action||!previous.players.every(p=>p.matchMechanics)||!next.players.every(p=>p.matchMechanics))return;
+ const type=action.type??'';
+ const keys=new Set([...statusKeys,'blessing','glide','cosmicRay','covertOps',...alchemist.types]);
+ const spend=mechanicSpendActions[type]??(type.startsWith('spend')?type.slice(5,6).toLowerCase()+type.slice(6):['crit','accuracy','protect','retribution','wellspring','ninjutsu','smoke','seedling','sapling','dryad'].includes(type)?type:null);
+ for(let seat=0;seat<2;seat++){
+  const before=previous.players[seat],p=next.players[seat];
+  if(p===before)continue;
+  const a=mechanicStockEntries(before),b=mechanicStockEntries(p);
+  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+   const delta=(b[k]??0)-(a[k]??0);if(!delta)continue;
+   const [category,name]=JSON.parse(k);
+   mechanicMeasure(p,category,name,delta>0?'Observed increase':'Observed decrease',Math.abs(delta));
+   if(delta<0&&spend&&(keys.has(spend)||['seedling','sapling','dryad'].includes(spend))&&name===statusLabel(spend)){
+    const old=before.matchMechanics.find(r=>r[0]===category&&r[1]===name&&r[2]==='Confirmed spends')?.[3]??0;
+    const now=p.matchMechanics.find(r=>r[0]===category&&r[1]===name&&r[2]==='Confirmed spends')?.[3]??0;
+    if(now===old)mechanicMeasure(p,category,name,'Confirmed spends',-delta);
+   }
+  }
+  if(type==='useCleanse'&&before.cleanse>p.cleanse)mechanicMeasure(p,'Status effect','Cleanse','Statuses removed',Math.max(0,mechanicBalance(before,action.status)-mechanicBalance(p,action.status)));
+ }
+}
+function mechanicScope(s,category,name,fn){
+ if(!s.players.some(p=>p.matchMechanics))return fn();
+ const old=s.players.map(p=>p.matchMechanicContext);
+ const target=s.stage==='sideDamage'?s.sideDamage:s.pending;
+ const field='prevention',before=target?.[field]??0,beforeReturn=target?.returnPrevention??0;
+ s.players.forEach(p=>{p.matchMechanicContext=[category,name];});
+ try{return fn();}finally{
+  s.players.forEach((p,i)=>{if(old[i])p.matchMechanicContext=old[i];else delete p.matchMechanicContext;});
+  const amount=(target?.[field]??0)-before;
+  if(target&&amount>0){(target.mechanicFlat??=[]).push([category,name,amount]);}
+  const ret=(target?.returnPrevention??0)-beforeReturn;if(target&&ret>0)(target.mechanicReturnFlat??=[]).push([category,name,ret]);
+ }
+}
+const mechanicDamageTokenNames=new Set(['Bag of Tricks','Burn','Poison','Delayed Poison','Bleed','Wound','Phoenix Burn','Barbed Vine','Powder Keg','Nanite','Nanites','Disruption','Time Bomb','Webbed','Kinetic Energy','Charged Gem','Cursed Doubloon','Retribution','Back Strike','Cosmic Flare','Egg Nog','Holy Presence']);
+const mechanicDamageResources=new Set(['Cursed','Lightning','Mjölnir','Nanobot','Undead return','Disengage','Absolution','Artificer self damage','Recoil','Absorb Vitality','Nevermore Attack!']);
+function mechanicDamageSource(s,kind,name,owner){
+ if(kind==='healthTransfer')return ['Health transfer',name];
+ if(kind==='primary')return ['Offensive ability (combined)',name];
+ if(mechanicDamageTokenNames.has(name))return ['Status effect',name];
+ if(mechanicDamageResources.has(name))return ['Hero mechanic',name];
+ if(typeof name==='string'&&name.startsWith('Combined'))return ['Mixed / unclassified',name];
+ if(kind==='return')return ['Defensive ability / mixed return',name];
+ const seats=owner===0||owner===1?[owner]:[0,1];if(seats.some(seat=>[...sharedCards,...heroRoster[heroId(s,seat)].cards].some(row=>row[0]===name)))return ['Card',name];
+ return ['Mixed / unclassified',name];
+}
+function mechanicPreventionSource(s,seat,source){
+ if(source.endsWith('(Parlay)'))return ['Status effect','Parlay'];
+ const side=s.stage==='sideDamage'&&s.sideDamage?.seat===seat?s.sideDamage:null;
+ const p=side??s.pending;
+ if(source.startsWith('Upkeep')){
+  const u=s.upkeepMitigation?.[seat]??{},active=seat===s.active;
+  const candidates=[];
+  if(u.flat||(active&&s.upkeepPrevention)){const rows=u.mechanicFlat??[];candidates.push(rows.reduce((n,r)=>n+r[2],0)===(u.flat??0)&&!(active&&s.upkeepPrevention)&&new Set(rows.map(r=>JSON.stringify(r.slice(0,2)))).size===1?rows[0].slice(0,2):['Mixed / unclassified','Upkeep flat prevention']);}
+  if(u.halves||(active&&s.upkeepProtect))candidates.push(u.mechanicProtect===u.halves&&!(active&&s.upkeepProtect)?['Status effect','Protect']:['Mixed / unclassified','Upkeep half-damage effects']);
+  if(u.avoided||(active&&(s.upkeepEvaded||s.upkeepInvulnerability)))candidates.push(u.mechanicAvoid?['Status effect',u.mechanicAvoid]:['Mixed / unclassified','Upkeep avoidance']);
+  return candidates.length===1?candidates[0]:['Mixed / unclassified','Upkeep prevention'];
+ }
+ if(!p)return ['Mixed / unclassified','Unattributed prevention'];
+ const isReturn=!side&&source==='Return damage';
+ const flat=isReturn?p.returnPrevention??0:p.prevention??0;
+ const halves=isReturn?p.returnProtect??0:p.protect??0;
+ const candidates=[];
+ if(flat){
+  const rows=isReturn?p.mechanicReturnFlat??[]:p.mechanicFlat??[];
+  const sum=rows.reduce((n,r)=>n+r[2],0),names=new Set(rows.map(r=>JSON.stringify(r.slice(0,2))));
+  candidates.push(sum===flat&&names.size===1?rows[0].slice(0,2):['Mixed / unclassified','Flat prevention']);
+ }
+ if(halves)candidates.push((isReturn?p.mechanicReturnProtect:p.mechanicProtect)===halves?['Status effect','Protect']:['Mixed / unclassified','Half-damage effects']);
+ if(isReturn){
+  if(p.returnEvaded)candidates.push(['Status effect',p.mechanicReturnEvade??'Evasive / avoidance']);
+  if(p.returnInvulnerable)candidates.push(['Mixed / unclassified','Invulnerability']);
+ }else{
+  if(p.evaded)candidates.push(['Status effect',p.mechanicEvade??'Evasive / avoidance']);
+  if(p.parlayBlocked)candidates.push(['Status effect','Parlay']);
+  if(!side&&p.blindingHalf)candidates.push(['Status effect','Blinding Light']);
+  if(!side&&p.halfDefence)candidates.push(['Defensive ability / mixed return','Half-damage defence']);
+  if(p.illusionPreventAll||p.illusionHalves)candidates.push(['Status effect','Illusion']);
+  if(p.shadowBlocked||!side&&p.shadowAvoided)candidates.push(['Status effect','Shadows']);
+  if(p.invulnerabilityAll)candidates.push(['Mixed / unclassified','Invulnerability']);
+ }
+ return candidates.length===1?candidates[0]:['Mixed / unclassified','Combined or unattributed prevention'];
+}
+function matchMechanicsPacket(s){
+ if(!s.players.every(p=>p.matchMechanics&&p.matchMechanicInitial))return undefined;
+ const names=[],rows=[],index=name=>{let i=names.indexOf(name);if(i<0){i=names.length;names.push(name);}return i;};
+ const put=(seat,cat,name,metric,amount,count)=>{detailGroup(rows,[seat,mechanicCategories.indexOf(cat),index(name),mechanicMetrics.indexOf(metric)],[amount,count]);};
+ for(const [seat,p] of s.players.entries()){
+  for(const [cat,name,metric,n,count] of p.matchMechanics)put(seat,cat,name,metric,n,count);
+  const a=p.matchMechanicInitial,b=mechanicStockEntries(p),keys=new Set([...Object.keys(a),...Object.keys(b)]);
+  for(const r of p.matchMechanics)if(['Observed increase','Observed decrease'].includes(r[2]))keys.add(JSON.stringify(r.slice(0,2)));
+  for(const k of keys){const [cat,name]=JSON.parse(k);if(!(a[k]||b[k]||p.matchMechanics.some(r=>r[0]===cat&&r[1]===name&&['Observed increase','Observed decrease'].includes(r[2]))))continue;put(seat,cat,name,'Starting stock',a[k]??0,1);put(seat,cat,name,'Ending stock',b[k]??0,1);}
+  for(const [actor,name,amount,count] of p.matchMechanicInflict)put(actor,'Status effect',name,'Inflicted (known grant)',amount,count);
+ }
+ return {v:1,names,rows:DTBridge.packDetailRows(rows,6)};
+}
