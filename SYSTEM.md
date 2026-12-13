@@ -1,6 +1,41 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.115. This patch builds on 0.53.114.
+Current version is Playtest 0.53.116. This patch builds on 0.53.115.
+
+## Phase 4 event telemetry — Playtest 0.53.116
+
+Manager 1.0.14 paired release. No rules, deck contents, artwork, storage key or
+bridge protocol changes. New optional serialisable telemetryDetail and
+per-player movement/provenance ledgers start with newly created tracked games.
+The transition-local roller records raw natural values, including unchanged
+rerolls, opposed ownership and supplementary dice, and explicit deterministic
+face changes. Initiative is outside the trace. Test-mode games omit telemetry.
+There is no global telemetry observer or write during speculative execution;
+only the returned committed state is counted. Standard and special card events
+(recorded by ID/name and movement category) and actual CP changes are grouped
+separately; direct dice/roll CP payments are distinguished from base card costs.
+
+Damage ledger records resolved damage and actual HP removed; return/upkeep
+combined mitigation pools retain gross component breakdowns without assigning
+an imaginary split. Self, opponent, and unknown source ownership are distinct;
+status provenance is recorded at known infliction paths and mixed or
+unattributed grants remain unknown. Health transfers are not attack damage.
+No Nyra damage is attributed to a hero's HP. Gross components are never added
+to net settlements. Only explicitly audited call sites receive ownership.
+
+Event histories use a validated URL-safe integer encoding and dictionary.
+The normal <=8192-character handover is unchanged. An unusually long result
+is retained in its original outbox and exported as complete JSON (not
+truncated); Manager file import goes through the same fixture ticket, review,
+duplicate and acknowledgement flow. Older bridge packets, 0.53.115 resumed
+games and existing backups remain valid; absent event data stays unknown.
+
+Verification: original game architecture and all existing test scripts,
+four dedicated Phase 4 tests (including all 45 heroes' main roll/reroll
+recording), prior telemetry tests, shared bridge equality, regenerated
+offline manifest (1584 paths). Browser/device acceptance and authenticated
+Drive sync require the user's installed apps. Phase 5 remains a separate
+hero-specific resource/status analytics audit.
 
 ## Statistics instrumentation — Playtest 0.53.115
 
