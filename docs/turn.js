@@ -107,7 +107,7 @@ function applyUpkeepMaintenance(state, key) {
     if(update)state.log.unshift(update);
   } else if(key==='fireMastery'){
     if(january2027(state))state.upkeepMasteryChecked=true;
-    removeStatus(player,'fireMastery');
+    removeStatus(player,'fireMastery',undefined,'Natural expiry');
     state.log.unshift(`${name} cools off and loses 1 Fire Mastery.`);
   }
 }
@@ -172,7 +172,7 @@ function resolveIncome(state, roll, random) {
   let reason;
 
   if (player.alpha) {
-    removeStatus(player, 'alpha');
+    removeStatus(player, 'alpha',undefined,'Natural resolution');
     skipped = 'alpha';
     reason = 'due to Alpha';
   } else if (player.hero === jeanGrey.id && player.darkPhoenix) {
@@ -185,7 +185,7 @@ function resolveIncome(state, roll, random) {
   }
 
   if (skipped) {
-    player.concussion = false;
+    removalCapture(player,'concussion',()=>{player.concussion=false;},skipped==='concussion'?'Natural resolution':'Natural expiry');
     delete state.disarmSkip;
     state.income = {skipped};
     const phase = skipped === 'disarm' || skipped === 'concussion' ? 'income' : 'Income';
@@ -256,7 +256,7 @@ function resolveTurnEndEffect(state, key) {
   const add = message => state.log.unshift(message);
   if(key==='delayedPoison'){
     const amount=3*attacker.delayedPoison;
-    attacker.delayedPoison=0;
+    removalCapture(attacker,'delayedPoison',()=>{attacker.delayedPoison=0;},'Natural resolution');
     startSideDamage(state,state.active,amount,'Delayed Poison',false,{},detailStatusOwner(attacker,'delayedPoison'));
   } else if(key==='twilight'){
     if(!attacker.keepMoonShard)attacker.moonShard=Math.max(0,attacker.moonShard-1);
@@ -264,7 +264,7 @@ function resolveTurnEndEffect(state, key) {
   } else if(key==='regenerate'){
     druid.regenerate(attacker);
   } else if(key==='hex'){
-    removeStatus(attacker,'hex');
+    removeStatus(attacker,'hex',undefined,'Natural expiry');
   } else if(key==='hauntedHead'){
     grantStatus(attacker,'dreadful');
     add('The Haunted Head grants Dreadful at the end of the turn.');
@@ -277,7 +277,7 @@ function resolveTurnEndEffect(state, key) {
     grantStatus(attacker,'bloodPower');
     add(`${name} gains Blood Power for damaging an opponent with 2 Bleed.`);
   } else if(key==='shadows'){
-    removeStatus(attacker,'shadows');
+    removeStatus(attacker,'shadows',undefined,'Natural expiry');
   } else if(key==='cursed'){
     cursedPirate.endTurn(state,state.active,add);
   }

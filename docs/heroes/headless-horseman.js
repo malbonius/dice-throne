@@ -62,7 +62,7 @@ const headlessHorseman=(()=>{
       switch(card){
         case 26: if(haunted(s,seat))grantStatus(p,'dreadful',2);else gainGrim(s,seat,2);break;
         case 27: addAttackDamage(hit,3);break;
-        case 28: p.grim--;hit.undefendable=true;hit.shadowSkippedDefence=false;if(s.stage==='defence')s.stage='damage';break;
+        case 28: removalCapture(p,'grim',()=>{p.grim--;},'Spent');hit.undefendable=true;hit.shadowSkippedDefence=false;if(s.stage==='defence')s.stage='damage';break;
         case 29: hit.prevention=(hit.prevention??0)+3;updateDamage(hit);break;
         case 30: setTrackedCP(p, p.cp-(choice.amount),'effect','Grim Pursuit');gainGrim(s,seat,choice.amount);break;
         case 31: p.hauntedHeadSeat=choice.target;break;

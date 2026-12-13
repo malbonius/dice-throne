@@ -201,7 +201,7 @@ function reviveNecromancer(p) {
 function takeDamage(player,damage,absorb=true) {
  const saved=damage>=player.hp&&player.blessing;
  setTrackedHealth(player, saved?1:bounded(player.hp-damage,60));
- if(saved)removeStatus(player,'blessing');
+ if(saved)removeStatus(player,'blessing',undefined,'Natural resolution');
  else reviveNecromancer(player);
  if(absorb&&damage>0&&player.hp>0&&player.hero===blackPanther.id)blackPanther.gain(player,1);
  return saved;
@@ -245,7 +245,7 @@ function startMatchTelemetry(state){
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};
-  mechanicStart(p,i);
+  mechanicStart(p,i);p.matchRemovals=[];
   p.matchTelemetry={hpLost:0,hpGained:0,lowestHp:p.hp,prevented:0,primaryDealt:0,primaryReceived:0,returnReceived:0,sideReceived:0,upkeepReceived:0,drawn:0,played:0,sold:0,cardCP:0,cpGained:0,cpLost:0,cpSpent:0,effectCP:0,upgrades:0,activationAttempts:[0,0,0,0],defensiveFaces:[0,0,0,0,0,0],turnsTaken:Number(state.active===i),defenceAttempts:0,activated:0,failed:0,abilities:[],offensiveAttempts:0,offensiveRerolls:0,offensiveFaces:[0,0,0,0,0,0],declared:0,emptyRolls:0};
   state.telemetry.maxDeficit[i]=Math.max(0,state.players[1-i].hp-p.hp);
  }
@@ -320,6 +320,7 @@ function observeMatchTelemetry(previous,next,action){
  const current=next.telemetry;
  telemetryCheckDeclaration(previous,next);
  mechanicObserve(previous,next,action);
+ removalObserve(previous,next,action);
  for(let i=0;i<2;i++)current.maxDeficit[i]=Math.max(current.maxDeficit[i],next.players[1-i].hp-next.players[i].hp);
  if(next.turn!==previous.turn)telemetryAdd(next.players[next.active],'turnsTaken');
  if(next.turn!==previous.turn||next.stage==='finished'&&previous.stage!=='finished'){
@@ -561,4 +562,71 @@ function matchMechanicsPacket(s){
   for(const [actor,name,amount,count] of p.matchMechanicInflict)put(actor,'Status effect',name,'Inflicted (known grant)',amount,count);
  }
  return {v:1,names,rows:DTBridge.packDetailRows(rows,6)};
+}
+
+// Reason-specific token accounting is independent of the Phase 5 packet.
+// The mutation hooks are authoritative; a residual observed net decrease is
+// explicitly unclassified unless an audited spend path identifies it.
+const removalReasons=['Spent','Natural resolution','Natural expiry','Deliberate removal','Transferred','Unclassified decrease','Infliction cancelled','Converted'];
+function removalNote(p,key,amount,reason='Unclassified decrease',actor,source){
+ if(!p?.matchRemovals||!Number.isSafeInteger(amount)||amount<=0||!removalReasons.includes(reason))return;
+ const name=statusLabel(key),who=reason==='Spent'?(p.matchMechanicsSeat??2):detailSeat(actor);
+ detailGroup(p.matchRemovals,[name,reason,who,String(source??(reason==='Unclassified decrease'?'Unclassified':name)).slice(0,80)],[amount,1]);
+}
+function removalCapture(p,key,fn,reason,actor,source){
+ if(!p?.matchRemovals||reason==='skip')return fn();
+ const before=mechanicBalance(p,key),result=fn();
+ removalNote(p,key,before-mechanicBalance(p,key),reason,actor,source);
+ return result;
+}
+function removalClear(p,key,reason,actor,source){
+ return removalCapture(p,key,()=>{p[key]=typeof p[key]==='boolean'?false:0;},reason,actor,source);
+}
+// Track a successful actual transfer, not just choosing a transfer option.
+// If a gain is blocked or capped, record the lost token separately.
+function removalTransfer(state,from,key,actor,source,fn){
+ const p=state.players[from],q=state.players[1-from],before=mechanicBalance(p,key),other=mechanicBalance(q,key),result=fn();
+ if(p.matchRemovals){
+  const lost=Math.max(0,before-mechanicBalance(p,key)),moved=Math.min(lost,Math.max(0,mechanicBalance(q,key)-other));
+  removalNote(p,key,moved,'Transferred',actor,source);
+  removalNote(p,key,lost-moved,'Unclassified decrease',actor,source+' (not received)');
+ }
+ return result;
+}
+function removalTotals(p){
+ const out=new Map();
+ for(const [name,reason,actor,source,amount] of p.matchRemovals??[]){
+  const row=out.get(name)??{all:0,spent:0};row.all+=amount;if(reason==='Spent')row.spent+=amount;out.set(name,row);
+ }
+ return out;
+}
+function removalConfirmedSpends(p){
+ const totals=new Map();
+ for(const [category,name,metric,amount] of p.matchMechanics??[])if(category==='Status effect'&&metric==='Confirmed spends')totals.set(name,amount);
+ return totals;
+}
+function removalObserve(previous,next,action){
+ if(!action||!previous.players.every(p=>p.matchRemovals)||!next.players.every(p=>p.matchRemovals))return;
+ for(let seat=0;seat<2;seat++){
+  const before=previous.players[seat],p=next.players[seat];if(p===before)continue;
+  const a=mechanicStockEntries(before),b=mechanicStockEntries(p),old=removalTotals(before),now=removalTotals(p),spentBefore=removalConfirmedSpends(before),spentAfter=removalConfirmedSpends(p);
+  for(const k of new Set([...Object.keys(a),...Object.keys(b)])){
+   const [category,name]=JSON.parse(k);if(category!=='Status effect')continue;
+   const lost=Math.max(0,(a[k]??0)-(b[k]??0)),tracked=(now.get(name)?.all??0)-(old.get(name)?.all??0),residual=Math.max(0,lost-tracked);
+   if(!residual)continue;
+   const key=[...new Set([...statusKeys,'blessing','doubloon','covertOps','cosmicRay','glide',...alchemist.types])].find(k=>statusLabel(k)===name);if(!key)continue;
+   // Confirmed spend totals are exact only for instrumented paths. Subtract
+   // mutation-level spends already recorded in this same committed action.
+   const extraSpend=Math.min(residual,Math.max(0,(spentAfter.get(name)??0)-(spentBefore.get(name)??0)-((now.get(name)?.spent??0)-(old.get(name)?.spent??0))));
+   removalNote(p,key,extraSpend,'Spent',seat,name);
+   removalNote(p,key,residual-extraSpend,'Unclassified decrease',2,'Observed net decrease');
+  }
+ }
+}
+function matchRemovalPacket(s){
+ if(!s.players.every(p=>p.matchRemovals&&p.matchMechanics))return undefined;
+ const names=[],rows=[],index=name=>{let i=names.indexOf(name);if(i<0){i=names.length;names.push(name);}return i;};
+ for(const [holder,p] of s.players.entries())for(const [name,reason,actor,source,amount,count] of p.matchRemovals)
+  rows.push([holder,actor,removalReasons.indexOf(reason),index(name),index(source),amount,count]);
+ return {v:1,names,rows:DTBridge.packDetailRows(rows,7)};
 }

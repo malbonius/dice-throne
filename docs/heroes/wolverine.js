@@ -84,7 +84,7 @@ const wolverine=(()=>{
    const intimidate=previous.wolverineIntimidate;if(a.type==='wolverineIntimidate'&&(!intimidate||seat!==intimidate.target||a.status!=='damage'&&(a.status!=='discard'||!previous.players[seat].hand.includes(a.id))))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='spendRage'){
-    p.rage-=choice.cost;
+    removalCapture(p,'rage',()=>{p.rage-=choice.cost;},'Spent');
     if(choice.kind==='draw')drawCards(p,1,random,s.wolverineGain?.exclude);
     else {p.hand.splice(p.hand.indexOf(choice.card),1);p.discard.push(choice.card);detailCard(p,'discard',choice.card);damage(s,heroId(s,seat)===id&&choice.card===32?4:3);
      if(heroId(s,seat)===id&&[30,31,32].includes(choice.card))psylocke.withoutAbility(s,()=>gain(s,seat));
@@ -101,10 +101,10 @@ const wolverine=(()=>{
     delete s.wolverineGain;
    }
    if(a.type==='resolveRageRecovery')resolveRecovery(s,random);
-   if(a.type==='resolveAlpha'){const t=s.alphaRoll,own=dieValue(t.dice[0],s.players[t.seat]),other=dieValue(t.dice[1],s.players[t.target]);if(own<other)removeStatus(s.players[t.target],'alpha');s.stage=t.resume;delete s.alphaRoll;s.log.unshift(`Alpha rolls ${own} against ${other}: ${own<other?'token removed':'token retained'}.`);}
+   if(a.type==='resolveAlpha'){const t=s.alphaRoll,own=dieValue(t.dice[0],s.players[t.seat]),other=dieValue(t.dice[1],s.players[t.target]);if(own<other)removeStatus(s.players[t.target],'alpha',undefined,'Natural resolution');s.stage=t.resume;delete s.alphaRoll;s.log.unshift(`Alpha rolls ${own} against ${other}: ${own<other?'token removed':'token retained'}.`);}
    if(a.type==='wolverineBarrage'){const q=s.pending.wolverine;q.chosen=true;q.rage=a.status==='rage'?1:0;q.alpha=a.status==='alpha';s.stage='wolverineAbility';}
    if(a.type==='wolverineSevere'){psylocke.useAbility(s);s.stage='wolverineResolved';if(a.status==='rage')gain(s,seat);else s.pending.damage+=3;}
-   if(a.type==='wolverineRemove'){if(choice){if(choice.key==='timeBomb')blackWidow.removeBomb(p,choice.tokenId);else removeMatchStatus(s,seat,choice.key,choice.tokenId);}s.pending.wolverine.removed=true;s.stage='wolverineAbility';}
+   if(a.type==='wolverineRemove'){if(choice){if(choice.key==='timeBomb')removalCapture(p,'timeBomb',()=>blackWidow.removeBomb(p,choice.tokenId),'Deliberate removal',seat,s.pending.name??'Wolverine ability');else removeMatchStatus(s,seat,choice.key,choice.tokenId,seat,s.pending.name??'Wolverine ability');}s.pending.wolverine.removed=true;s.stage='wolverineAbility';}
    if(a.type==='wolverineIntimidate'){s.stage=intimidate.resume;delete s.wolverineIntimidate;if(a.status==='discard'){p.hand.splice(p.hand.indexOf(a.id),1);p.discard.push(a.id);detailCard(p,'discard',a.id);}else startSideDamage(s,seat,4,'Intimidate!',false,{keepPending:true},intimidate.seat);}
    return s;
   }

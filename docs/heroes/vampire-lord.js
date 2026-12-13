@@ -63,7 +63,7 @@ const vampireLord = (() => {
         gainBloodPower(s,seat,2);
         grantStatus(opponent,'bleed',1,seat);
       } else if(card===29){
-        if(choice.amount)p.bloodPower-=choice.amount;
+        if(choice.amount)removalCapture(p,'bloodPower',()=>{p.bloodPower-=choice.amount;},'Spent');
         gainCP(p,2*choice.amount);
       } else if(card===30){
         gainCP(p,1);
@@ -99,7 +99,7 @@ const vampireLord = (() => {
       setTrackedHealth(defender, bounded(defender.hp+stolen,60),"Health transfer","Health steal");
       add(`${names[seat]} steals ${stolen} Health with Immortal Flesh.`);
       if(!attacker.hp&&attacker.blessing){
-        removeStatus(attacker,'blessing');
+        removeStatus(attacker,'blessing',undefined,'Natural resolution');
         setTrackedHealth(attacker, 1);
         add(`${names[1-seat]} survives through Blessing of Divinity.`);
       }

@@ -131,8 +131,7 @@ const cursedPirate = (() => {
           break;
         case 'passKeg':
           if (selection) {
-            p.powderKeg=false;
-            grantPirateStatus(state,1-seat,'powderKeg');
+            removalTransfer(state,seat,'powderKeg',seat,'Powder Keg',()=>{p.powderKeg=false;grantPirateStatus(state,1-seat,'powderKeg');});
           }
           break;
       }

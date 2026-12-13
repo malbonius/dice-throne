@@ -165,7 +165,7 @@ const gambit=(()=>{
    if(['gambitContinue','gambitResolveRoll'].includes(a.type)&&!bypass&&!attackLocked(previous)&&hasResponse(previous,1-seat))return {...previous,response:{seat:1-seat,action:a}};
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='gambitExplode')explode(s,seat,a.status);
-   if(a.type==='spendDissolution'){removeStatus(p,'dissolution');if(option.kind==='heal')setTrackedHealth(s.players[option.target], bounded(s.players[option.target].hp+2,60),"Status effect","Dissolution");else if(option.key==='timeBomb')blackWidow.removeBomb(s.players[option.target],option.bombId);else removeMatchStatus(s,option.target,option.key);}
+   if(a.type==='spendDissolution'){removeStatus(p,'dissolution',undefined,'Spent');if(option.kind==='heal')setTrackedHealth(s.players[option.target], bounded(s.players[option.target].hp+2,60),"Status effect","Dissolution");else if(option.key==='timeBomb')removalCapture(s.players[option.target],'timeBomb',()=>blackWidow.removeBomb(s.players[option.target],option.bombId),'Deliberate removal',seat,'Dissolution');else removeMatchStatus(s,option.target,option.key,undefined,seat,'Dissolution');}
    if(a.type==='gambitCharge'){const head=s.gambitTask.queue[0];head.allocation[a.status]=(head.allocation[a.status]??0)+1;head.left--;}
    if(a.type==='gambitChargeSkip')s.gambitTask.queue[0].left=0;
    if(a.type==='gambitRegain'){p.aces[a.status]={up:true,charge:0};s.gambitTask.queue[0].left--;}
@@ -179,7 +179,7 @@ const gambit=(()=>{
    if(a.type==='gambitHighStakes'){const owner=s.active;s.players[owner].highStakesTurn=s.turn;s.gambitRoll={seat:owner,kind:'high',dice:rollBatch(roll,a.amount,undefined,undefined,{owner,source:'High Stakes'}),resume:'upkeep'};s.stage='gambitRoll';}
    if(a.type==='gambitResolveRoll')resolveRoll(s,roll,random);
    if(a.type==='gambitMagicReroll'){s.gambitRoll.dice[a.index]=rerollDie(roll,s.gambitRoll.dice,a.index,false,{owner:seat,actor:seat,source:'Magic'});s.gambitRoll.magicLeft--;}
-   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect','Disruption');else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption');}
+   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect','Disruption');else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption',undefined,'Natural resolution');}
    return s;
   }
  };

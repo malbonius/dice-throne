@@ -44,7 +44,7 @@ const scarletWitch=(()=>{
   if(!enter||s.players[seat].knockdown){delete s.realityDie;return;}
   if(s.realityDie?.seat===seat)return;
   delete s.realityDie;
-  if(enter&&s.players[seat].realityWarp){removeStatus(s.players[seat],'realityWarp');s.realityDie={seat,index:4};s.log.unshift(`${heroNames(s)[seat]} replaces die 5 with a Scarlet Witch die for this Offensive Roll Phase.`);}
+  if(enter&&s.players[seat].realityWarp){removeStatus(s.players[seat],'realityWarp',undefined,'Natural resolution');s.realityDie={seat,index:4};s.log.unshift(`${heroNames(s)[seat]} replaces die 5 with a Scarlet Witch die for this Offensive Roll Phase.`);}
  }
  function resolveJinx(s,dice,roll){
   const h=s.pending,p=s.players[s.active],c=tally(effectiveDice(dice,p),id),up=!!h.scarlet.jinxUpgrade,seen=h.scarletSeen??={};
@@ -88,7 +88,7 @@ const scarletWitch=(()=>{
   applyCard({id:card,s,seat,p,choice,roll}){
    if(card===27){grantStatus(p,'conjure');return true;}
    if([29,30,31].includes(card)){
-    if(card!==29)p.probabilityManipulation-=card===30?1:2;
+    if(card!==29)removalCapture(p,'probabilityManipulation',()=>{p.probabilityManipulation-=card===30?1:2;},'Spent');
     const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;
    }
    return false;
@@ -112,16 +112,16 @@ const scarletWitch=(()=>{
    if(['conjureAllow','conjureDiscard'].includes(type)&&!previous.conjureTask)return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(type==='spendProbability'||type==='scarletDefenceChange'){
-    p.probabilityManipulation--;const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[option.index]=detailChange(roll,ctx,option.index,option.to,seat,'Probability Manipulation');if(ctx.scalar)s.effectDie=option.to;
+    removalCapture(p,'probabilityManipulation',()=>{p.probabilityManipulation--;},'Spent');const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[option.index]=detailChange(roll,ctx,option.index,option.to,seat,'Probability Manipulation');if(ctx.scalar)s.effectDie=option.to;
     if(type==='scarletDefenceChange')s.pending.scarletDefenceChanged=true;
     releaseChangedAnnouncement(s,ctx,before);s.log.unshift(`${heroNames(s)[seat]} spends Probability Manipulation: ${option.label}.`);
    }
    if(type==='spendCrackle'){
-    p.crackle--;if(p.crackleTurn!==s.turn){p.crackleTurn=s.turn;p.crackleSpent=0;}p.crackleSpent++;
+    removalCapture(p,'crackle',()=>{p.crackle--;},'Spent');if(p.crackleTurn!==s.turn){p.crackleTurn=s.turn;p.crackleSpent=0;}p.crackleSpent++;
     const bonus=Math.min(3,countedStatuses(p));s.pending.grossDamage+=bonus;updateDamage(s.pending);s.log.unshift(`${heroNames(s)[seat]} spends Crackle for +${bonus} damage.`);
    }
    if(type==='spendConjure'){
-    p.conjure=false;p.conjureTurn=s.turn;
+    removalCapture(p,'conjure',()=>{p.conjure=false;},'Spent');p.conjureTurn=s.turn;
     if(option.kind==='warp'){grantStatus(s.players[option.target],'realityWarp');s.log.unshift(`${heroNames(s)[seat]} spends Conjure to inflict Reality Warp.`);}
     else if(s.players[1-seat].hand.length){s.conjureTask={seat,choice:option,resume:s.stage};s.stage='conjureResponse';}
     else gainCopiedStatus(s,seat,option.status,option.source);

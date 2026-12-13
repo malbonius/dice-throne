@@ -46,7 +46,7 @@ const captainMarvel=(()=>{
   function spendRay(s,seat,roll,fresh=false){
     const p=s.players[seat],index=p.cosmicRays.findIndex(ray=>fresh?ray.gainedTurn===s.turn:readyRay(ray,s.turn));
     if(index<0)return false;
-    p.cosmicRays.splice(index,1);sync(p);p.cosmicRayUsedTurn=s.turn;
+    removalCapture(p,'cosmicRay',()=>{p.cosmicRays.splice(index,1);sync(p);},'Spent');p.cosmicRayUsedTurn=s.turn;
     const locked=!!attackLocked(s);
     s.cosmicRayRoll={seat,dice:rollBatch(roll,2,undefined,undefined,{owner:seat,source:'Cosmic Ray'}),resume:s.stage,locked};s.stage='cosmicRayRoll';
     s.response=null;
@@ -89,7 +89,7 @@ const captainMarvel=(()=>{
       if(card===27){setTrackedCP(p, p.cp-(choice.spend),'effect','Cosmic Flare');grantStatus(p,'cosmicFlare',choice.spend);return true;}
       if(card===28){gainRay(s,seat);return true;}
       if(card===29){spendRay(s,seat,roll,true);return true;}
-      if(card===31){p.radiance-=choice.amount;prevent(s,seat,choice.amount*3);return true;}
+      if(card===31){removalCapture(p,'radiance',()=>{p.radiance-=choice.amount;},'Spent');prevent(s,seat,choice.amount*3);return true;}
       if(card===32){grantStatus(p,'radiance');return true;}
       return false;
     },
@@ -121,7 +121,7 @@ const captainMarvel=(()=>{
       const s=structuredClone(previous),p=s.players[seat];s.response=null;
       if(type==='spendCosmicRay')spendRay(s,seat,roll);
       if(type==='spendRadiance'){
-        p.radiance--;const ctx=rollContext(s);ctx.dice[action.index]=detailChange(roll,ctx,action.index,6,seat,'Radiance');
+        removalCapture(p,'radiance',()=>{p.radiance--;},'Spent');const ctx=rollContext(s);ctx.dice[action.index]=detailChange(roll,ctx,action.index,6,seat,'Radiance');
         s.log.unshift(`${heroNames(s)[seat]} spends Radiance to change defence die ${action.index+1} to 6.`);
       }
       if(type==='chooseCosmicRay'){

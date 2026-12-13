@@ -66,7 +66,7 @@ const santa=(()=>{
   },
   applyCard({id:card,s,seat,p,random}){
    if(card===26){damage(s,p.cheer??0);return true;}
-   if(card===28){p.eggNog-=5;begin(s,seat,[{kind:'heal',amount:2},{kind:'cards',amount:1,exclude:card},{kind:'gain',key:'cheer',amount:1},{kind:'side',amount:2,source:'Santa’s Helper!'}],s.stage,random);return true;}
+   if(card===28){removalCapture(p,'eggNog',()=>{p.eggNog-=5;},'Spent');begin(s,seat,[{kind:'heal',amount:2},{kind:'cards',amount:1,exclude:card},{kind:'gain',key:'cheer',amount:1},{kind:'side',amount:2,source:'Santa’s Helper!'}],s.stage,random);return true;}
    if(card===29){const r=s.pending.santa;r.extreme=true;if(r.bad){r.apologyQueued=true;s.pending.undefendable=true;if(s.stage==='defence')s.stage='damage';begin(s,seat,[{kind:'apology'}],s.stage,random);}return true;}
    if(card===31){s.santaGift={seat,stage:'hide',resume:s.stage};s.stage='santaGift';return true;}
    if(card===32){gain(s,seat,'eggNog',5,random);return true;}return false;
@@ -94,8 +94,8 @@ const santa=(()=>{
    if(['rollSantaAbility','resolveSantaRoll','resolveEggNog'].includes(a.type)&&!bypassResponse&&!attackLocked(previous)&&hasResponse(previous,1-seat))return {...previous,response:{seat:1-seat,action:a}};
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='santaRemovalReady')s.santaRemoval.choosing=true;
-   if(a.type==='spendCheer'){p.cheer-=c.cost;const d=contexts(s).find(v=>v.kind===c.kind).ctx,before=d.dice.slice();d.dice[c.index]=c.value?detailChange(roll,d,c.index,c.value,seat,'Cheer'):rerollDie(roll,d.dice,c.index,d.scalar,detailDieMeta(d,c.index,seat,'Cheer'));if(d.scalar)s.effectDie=d.dice[c.index];releaseChangedAnnouncement(s,d,before);}
-   if(a.type==='spendEggNog'){p.eggNog-=3;s.santaNogRoll={seat,dice:[detailSingle(roll,seat,'Egg Nog')],resume:s.stage,locked:!!attackLocked(s)};s.stage='santaNogRoll';}
+   if(a.type==='spendCheer'){removalCapture(p,'cheer',()=>{p.cheer-=c.cost;},'Spent');const d=contexts(s).find(v=>v.kind===c.kind).ctx,before=d.dice.slice();d.dice[c.index]=c.value?detailChange(roll,d,c.index,c.value,seat,'Cheer'):rerollDie(roll,d.dice,c.index,d.scalar,detailDieMeta(d,c.index,seat,'Cheer'));if(d.scalar)s.effectDie=d.dice[c.index];releaseChangedAnnouncement(s,d,before);}
+   if(a.type==='spendEggNog'){removalCapture(p,'eggNog',()=>{p.eggNog-=3;},'Spent');s.santaNogRoll={seat,dice:[detailSingle(roll,seat,'Egg Nog')],resume:s.stage,locked:!!attackLocked(s)};s.stage='santaNogRoll';}
    if(a.type==='resolveEggNog'){const r=s.santaNogRoll,n=dieValue(r.dice[0],s.players[r.seat]);delete s.santaNogRoll;s.stage=r.resume;const player=s.players[r.seat];if(n>=1&&n<=3)startSideDamage(s,1-r.seat,2,'Egg Nog',false,{keepPending:true,pantherLocked:r.locked},r.seat);if(n>=4){setTrackedHealth(player, bounded(player.hp+2,60),"Status effect","Egg Nog");if(n<=5)mechanicMeasure(player,'Status effect','Egg Nog','CP gained',gainCP(player,1));else mechanicScope(s,'Status effect','Egg Nog',()=>drawCards(player,1,random));}}
    if(a.type==='collectSantaTokens'){const q=s.santaTask.queue.shift();psylocke.withoutAbility(s,()=>grantStatus(s.players[q.target??s.santaTask.seat],q.key,q.amount));}
    if(a.type==='santaMistletoe'){const q=s.santaTask.queue[0];q.targets.push(a.target);q.left--;if(!q.left){s.santaTask.queue.shift();const targets=[0,1].map(target=>({kind:'gain',key:'cheer',amount:q.targets.filter(n=>n===target).length,target})).filter(x=>x.amount);s.santaTask.queue.unshift(...targets);}}

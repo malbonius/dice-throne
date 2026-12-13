@@ -45,7 +45,7 @@ const blackWidow=(()=>{
   function advance(s,seat,bombId){
     const p=s.players[seat], bomb=p.timeBombTimers?.find(b=>b.id===bombId);
     if(!bomb)return;
-    if(--bomb.ticks===0){removeBomb(p,bombId);(s.widowExplosions??=[]).push({seat,locked:!!s.pending?.ultimate,...(s.telemetryDetail?{detailOwner:bomb.detailOwner??2}:{})});}
+    if(--bomb.ticks===0){removalCapture(p,'timeBomb',()=>removeBomb(p,bombId),'Natural resolution');(s.widowExplosions??=[]).push({seat,locked:!!s.pending?.ultimate,...(s.telemetryDetail?{detailOwner:bomb.detailOwner??2}:{})});}
   }
   function advanceAll(s){for(const [seat,p] of s.players.entries())for(const b of [...(p.timeBombTimers??[])])advance(s,seat,b.id);}
   function upgradeChoices(s,seat,zone='deck'){
@@ -163,7 +163,7 @@ const blackWidow=(()=>{
         if(t.reveal)s.widowReveal={seat,target:1-seat,cards:t.reveal,resume:s.stage};
       } else if(type==='spendAgility'){
         const kind=incoming(previous,seat);if(!p.agility||!kind)return invalid();
-        p.agility--;s.response=null;s.widowAgility={seat,kind,dice:[detailSingle(roll,seat,'Agility')]};
+        removalCapture(p,'agility',()=>{p.agility--;},'Spent');s.response=null;s.widowAgility={seat,kind,dice:[detailSingle(roll,seat,'Agility')]};
       } else if(type==='resolveAgility'){
         const a=s.widowAgility;if(!a||s.cardRoll||s.retry||s.response)return invalid();
         const result=dieValue(a.dice[0],s.players[a.seat]),eluded=a.eludePlayed&&[5,6].includes(result);
@@ -180,7 +180,7 @@ const blackWidow=(()=>{
         const b=remaining.find(b=>b.id===action.index);if(!b)return invalid();s.widowBombRoll={id:b.id,dice:[detailSingle(roll,s.active,'Time Bomb')]};
       } else if(type==='widowBombResolve'){
         const b=s.widowBombRoll;if(!b||s.cardRoll||s.retry||s.response)return invalid();
-        if(dieValue(b.dice[0],p)===6)removeBomb(p,b.id);else advance(s,seat,b.id);
+        if(dieValue(b.dice[0],p)===6)removalCapture(p,'timeBomb',()=>removeBomb(p,b.id),'Natural resolution');else advance(s,seat,b.id);
         (s.widowBombChecked??=[]).push(b.id);s.log.unshift(`Time Bomb rolls ${b.dice[0]}: ${b.dice[0]===6?'defused':'countdown advanced'}.`);s.widowBombRoll=null;
       } else if(type==='widowRevealDone'){
         if(!s.widowReveal)return invalid();s.widowReveal=null;

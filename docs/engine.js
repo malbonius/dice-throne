@@ -101,7 +101,7 @@ const grantStatusRaw = (p,key,amount=1,sourceSeat)=>{
 const removeStatusRaw = (p,key,tokenId)=>{if(alchemist.types.includes(key)){alchemist.remove(p,key,tokenId);return;}if(key==='spellbound'){loki.removeBound(p,tokenId);return;}if(key==='bagOfTricks'){loki.removeBag(p,tokenId);return;}if(key==='covertOps'||key==='cosmicRay')return;if(key==='timeBomb'){blackWidow.removeBomb(p,tokenId);return;}p[key]=statusCap(p,key)>1?Math.max(0,(p[key]||0)-1):false;if(key==='shadows')p.shadowsStarted=false;if(key==='chi')p.chiFresh=Math.max(0,(p.chiFresh??0)-1);};
 
 const grantStatus=(p,key,amount=1,sourceSeat)=>{const before=mechanicBalance(p,key);grantStatusRaw(p,key,amount,sourceSeat);mechanicGrant(p,key,before,sourceSeat);};
-const removeStatus=(p,key,tokenId)=>{const before=mechanicBalance(p,key);removeStatusRaw(p,key,tokenId);mechanicRemoval(p,key,before);};
+const removeStatus=(p,key,tokenId,reason,actor,source)=>removalCapture(p,key,()=>{const before=mechanicBalance(p,key);removeStatusRaw(p,key,tokenId);mechanicRemoval(p,key,before);},reason,actor,source);
 
 function shuffle(cards,random) {
  const result=cards.slice();
@@ -493,24 +493,22 @@ function removeBountyBonus(s,seat){
  hit.grossDamage--;
  updateDamage(hit);
 }
-function transferTrackedStatus(state, from, key, tokenId, source) {
+function transferTrackedStatus(state, from, key, tokenId, source, label) {
  if (key === 'bagOfTricks') {
-  const bag = loki.removeBag(state.players[from], tokenId);
-  if (bag) loki.give(state, 1-from, bag.owner, 1, bag);
+  removalTransfer(state,from,key,source,label,()=>{const bag=loki.removeBag(state.players[from],tokenId);if(bag)loki.give(state,1-from,bag.owner,1,bag);});
   return true;
  }
  if (key === 'timeBomb') {
-  const bomb = blackWidow.removeBomb(state.players[from], tokenId);
-  if (bomb) blackWidow.inflict(state, 1-from, source, bomb.ticks);
+  removalTransfer(state,from,key,source,label,()=>{const bomb=blackWidow.removeBomb(state.players[from],tokenId);if(bomb)blackWidow.inflict(state,1-from,source,bomb.ticks);});
   return true;
  }
  return false;
 }
 
-function removeMatchStatus(s,seat,key,tokenId){
+function removeMatchStatus(s,seat,key,tokenId,actor,source,reason='Deliberate removal'){
  const player=s.players[seat], hit=s.pending;
  if(!statusKeys.includes(key)||!player[key])return;
- removeStatus(player,key,tokenId);
+ removeStatus(player,key,tokenId,actor===undefined?'Unclassified decrease':reason,actor,source);
  if(key==='constrict'&&seat===s.active)delete s.wasConstricted;
  if(key==='decrepify'&&seat===s.active)delete s.wasDecrepified;
  if(key==='bounty')removeBountyBonus(s,seat);
@@ -707,7 +705,7 @@ function gainTactical(s,seat,amount){
 }
 function applyTactical(s,seat,option,roll,random){
  const p=s.players[seat], names=heroNames(s);
- p.tactical-=option.cost;
+ removalCapture(p,'tactical',()=>{p.tactical-=option.cost;},'Spent');
  s.response=null;
  switch(option.kind){
    case 'cp': gainCP(p,1);break;
@@ -734,10 +732,9 @@ function applyTactical(s,seat,option,roll,random){
    }
    case 'protect': grantStatus(s.players[option.target],'protect');break;
    case 'transfer':
-     if(option.status==='webbed'){removeMatchStatus(s,option.from,'webbed');spiderMan.inflict(s,1-option.from,seat);break;}
-     if(transferTrackedStatus(s,option.from,option.status,option.status==='timeBomb'?option.bombId:option.bagId,seat))break;
-     removeMatchStatus(s,option.from,option.status);
-     grantStatus(s.players[1-option.from],option.status);
+     if(option.status==='webbed'){removalTransfer(s,option.from,'webbed',seat,'Tactical Advantage',()=>{removeMatchStatus(s,option.from,'webbed',undefined,seat,'Tactical Advantage','skip');spiderMan.inflict(s,1-option.from,seat);});break;}
+     if(transferTrackedStatus(s,option.from,option.status,option.status==='timeBomb'?option.bombId:option.bagId,seat,'Tactical Advantage'))break;
+     removalTransfer(s,option.from,option.status,seat,'Tactical Advantage',()=>{removeMatchStatus(s,option.from,option.status,undefined,seat,'Tactical Advantage','skip');grantStatus(s.players[1-option.from],option.status);});
      break;
  }
  s.log.unshift(`${names[seat]} spends ${option.cost} Tactical Advantage. ${option.label}.`);
@@ -891,24 +888,25 @@ function applyCardRaw(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   if(hero===blackPanther.id&&c.slot==='Energy Absorption')blackPanther.gain(p,0);
   return;
  }
- if(id===1&&transferTrackedStatus(s,choice.target,choice.status,choice.status==='timeBomb'?choice.bombId:choice.tokenId,seat))return;
+ if(id===1&&transferTrackedStatus(s,choice.target,choice.status,choice.status==='timeBomb'?choice.bombId:choice.tokenId,seat,c.name))return;
  if([4,7].includes(id)&&choice.status==='timeBomb'){
-  blackWidow.removeBomb(s.players[choice.target],choice.bombId);
+  removalCapture(s.players[choice.target],'timeBomb',()=>blackWidow.removeBomb(s.players[choice.target],choice.bombId),'Deliberate removal',seat,c.name);
   return;
  }
  if(!january2027(s)&&id===7&&!bypassSanta&&choice.target!==seat&&['cheer','eggNog','donut','rps','onomatopoeia'].includes(choice.status)&&(santa.cheerChoices(s,choice.target).length||santa.canNog(s,choice.target)||deadpool.onomChoices(s,choice.target).length||deadpool.canRps(s,choice.target)||deadpool.canDonut(s,choice.target))){s.santaRemoval={seat:choice.target,source:seat,choice};return;}
  if([1,4,7].includes(id)){
   if(!s.players[choice.target][choice.status])return;
   if(!january2027(s)&&id===7&&choice.status==='tactical'&&seat!==s.active&&choice.target===s.active&&tacticalChoices(s,choice.target).length){
-   s.tacticalRemoval={seat:choice.target};
+   s.tacticalRemoval={seat:choice.target,source:seat};
    return;
   }
   if(choice.status==='constrict'&&choice.target===s.active)delete s.wasConstricted;
   if(choice.status==='decrepify'&&choice.target===s.active)delete s.wasDecrepified;
-  removeStatus(s.players[choice.target],choice.status,choice.tokenId);
+  const transferBefore=id===1?[mechanicBalance(s.players[choice.target],choice.status),mechanicBalance(s.players[1-choice.target],choice.status)]:null;
+  removeStatus(s.players[choice.target],choice.status,choice.tokenId,id===1?'skip':'Deliberate removal',seat,c.name);
   if(choice.status==='prey')removePreyBonus(s,choice.target,choice.preyIndex);
   if(choice.status==='barbed'&&choice.target===s.active)s.vineAttempts=0;
-  if(id===1)grantPirateStatus(s,1-choice.target,choice.status,false,seat);
+  if(id===1){grantPirateStatus(s,1-choice.target,choice.status,false,seat);const lost=Math.max(0,transferBefore[0]-mechanicBalance(s.players[choice.target],choice.status)),moved=Math.min(lost,Math.max(0,mechanicBalance(s.players[1-choice.target],choice.status)-transferBefore[1]));removalNote(s.players[choice.target],choice.status,moved,'Transferred',seat,c.name);removalNote(s.players[choice.target],choice.status,lost-moved,'Unclassified decrease',seat,c.name+' (not received)');}
   if(choice.status==='bounty')removeBountyBonus(s,choice.target);
   if(choice.status==='shadows'&&choice.target!==s.active&&s.stage==='damage'&&s.pending?.shadowSkippedDefence&&!s.pending.parlayBlocked&&!s.players[choice.target].shadows){
    s.pending.shadowSkippedDefence=false;s.stage='defence';
@@ -925,10 +923,12 @@ function applyCardRaw(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   if(!statusKeys.some(key=>player[key]))return;
   for(const key of statusKeys){
    if(key==='covertOps')continue;
+   const before=mechanicBalance(player,key);
    if(alchemist.types.includes(key)&&player.potions)player.potions=player.potions.filter(t=>t.key!==key);
    if(key==='timeBomb'&&player.timeBombTimers)player.timeBombTimers=[];
    if(key==='spellbound'&&player.boundAbilities)player.boundAbilities=[];if(key==='bagOfTricks'&&player.trickBags)player.trickBags=[];
    if(!newStatuses.includes(key)||player[key])player[key]=statusCap(player,key)>1?0:false;
+   removalNote(player,key,before-mechanicBalance(player,key),'Deliberate removal',seat,c.name);
   }
   removePreyBonus(s,choice.target,0,2);
   removeBountyBonus(s,choice.target);
@@ -1046,7 +1046,7 @@ function playOneCard(s,seat,id,choice,roll,random,add,chooseRecipient,confirmedC
 const bounded = (v, cap) => Math.min(cap, Math.max(0, v));
 function gainCP(player,amount){
  const before=player.cp;
- if(amount>0&&before<15&&player.coal===4&&!player.resurrected){player.coal=0;amount=Math.max(0,amount-1);}
+ if(amount>0&&before<15&&player.coal===4&&!player.resurrected){removalCapture(player,'coal',()=>{player.coal=0;},'Natural resolution');amount=Math.max(0,amount-1);}
  setTrackedCP(player, bounded(before+amount,15));
  return player.cp-before;
 }
@@ -1405,7 +1405,7 @@ function commitAttackShame(state) {
  if(hit.santa?.naughty&&!hit.santa.rolled)return;
  const attacker=state.players[state.active];
  hit.shameReduction=hit.pure||hit.ultimate?0:attacker.shame??0;
- if(attacker.shame)attacker.shame=0;
+ if(attacker.shame)removalCapture(attacker,'shame',()=>{attacker.shame=0;},'Natural resolution');
  if(hit.shameReduction){
    state.log.unshift(`Shame reduces ${heroNames(state)[state.active]}’s attack by ${hit.shameReduction} damage.`);
  }
@@ -1594,7 +1594,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(!previous.players[seat].vibraniumSuit||!kind||previous.cardRoll||previous.retry)return previous;
     const s=structuredClone(previous);
     s.response=null;
-    removeStatus(s.players[seat],'vibraniumSuit');
+    removeStatus(s.players[seat],'vibraniumSuit',undefined,'Spent');
     blackPanther.prevent(s,seat,3,kind);
     s.log.unshift(`${heroNames(s)[seat]} spends Vibranium Suit to prevent 3 damage.`);
     return s;
@@ -1612,7 +1612,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       updateDamage(s.pending);
       s.log.unshift(`Dawn adds ${p.sunDial} damage.`);
     } else {
-      removeStatus(p,'chargedGem');
+      removeStatus(p,'chargedGem',undefined,'Spent');
       s.sunGemRoll={dice:[detailSingle(roll,s.active,'Charged Gem')],resume:s.stage};
       s.stage='sunGemRoll';
     }
@@ -1635,7 +1635,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(!option)return previous;
     const s=structuredClone(previous);
     s.response=null;
-    s.players[seat].feather-=option.cost;
+    removalCapture(s.players[seat],'feather',()=>{s.players[seat].feather-=option.cost;},'Spent');
     if(option.kind==='activate'){
       if(s.ravenFeathers)s.ravenFeathers.spending=true;
       raveness.activate(s,seat,1,s.ravenFeathers?'featherSpent':undefined);
@@ -1719,7 +1719,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!grimChoices(previous,seat).includes(action.status))return previous;
       const s=structuredClone(previous), p=s.players[seat];
       s.response=null;
-      p.grim--;
+      removalCapture(p,'grim',()=>{p.grim--;},'Spent');
       if(action.status==='attempt'){
         p.grimAttemptTurn=s.turn;
         s.budget++;
@@ -1737,7 +1737,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!canHealNyra(previous,seat))return previous;
       const s=structuredClone(previous), p=s.players[seat];
       s.response=null;
-      removeStatus(p,'nyraBond');
+      removeStatus(p,'nyraBond',undefined,'Spent');
       const healed=huntress.changeHealth(p,2);
       s.log.unshift(`Nyra’s Bond heals Nyra for ${healed}.`);
       return s;
@@ -1768,7 +1768,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(![1,2].includes(amount)||honorChoices(previous,seat)<amount)return previous;
       const s=structuredClone(previous);
       s.response=null;
-      s.players[seat].honor-=amount;
+      removalCapture(s.players[seat],'honor',()=>{s.players[seat].honor-=amount;},'Spent');
       const bonus=amount===2?3:1;
       mechanicMeasure(s.players[seat],'Status effect','Honor','Bonus damage (nominal)',bonus);
       addAttackDamage(s.pending,bonus);
@@ -1780,7 +1780,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!canBackStrike(previous,seat))return previous;
       const s=structuredClone(previous);
       s.response=null;
-      removeStatus(s.players[seat],'backStrike');
+      removeStatus(s.players[seat],'backStrike',undefined,'Spent');
       s.samuraiRoll={seat,dice:[detailSingle(roll,seat,'Samurai roll')],resume:s.stage};
       s.stage='samuraiRoll';
       s.log.unshift(`${heroNames(s)[seat]} spends Back Strike.`);
@@ -1790,7 +1790,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!canReload(previous,seat))return previous;
       const s=structuredClone(previous);
       s.response=null;
-      removeStatus(s.players[seat],'reload');
+      removeStatus(s.players[seat],'reload',undefined,'Spent');
       s.gunReload={seat,dice:[detailSingle(roll,seat,'Reload')],resume:s.stage,used:[],extra:0};
       s.stage='gunReload';
       s.log.unshift(`${heroNames(s)[seat]} spends Reload.`);
@@ -1801,10 +1801,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!option)return previous;
       const s=structuredClone(previous), p=s.players[seat], hit=s.pending;
       s.response=null;
-      p.bloodPower-=option.cost;
+      removalCapture(p,'bloodPower',()=>{p.bloodPower-=option.cost;},'Spent');
       p.bloodSpent={...vampireLord.usage(s,seat),[option.cost]:true};
       if(option.cost===1){hit.grossDamage+=3;updateDamage(hit);}
-      else if(option.cost===2)removeMatchStatus(s,option.target,option.status,option.tokenId);
+      else if(option.cost===2)removeMatchStatus(s,option.target,option.status,option.tokenId,seat,'Blood Power');
       else if(option.cost===3)drawCards(p,2,random,pendingRollCard(s,seat));
       else s.bloodHealPlanned=true;
       s.log.unshift(`${heroNames(s)[seat]} spends ${option.cost} Blood Power. ${option.label}.`);
@@ -1815,7 +1815,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!canMesmerize(previous,seat))return previous;
       const s=structuredClone(previous);
       s.response=null;
-      removeStatus(s.players[seat],'mesmerize');
+      removeStatus(s.players[seat],'mesmerize',undefined,'Spent');
       s.mesmerizeRoll={seat,dice:[detailSingle(roll,seat,'Mesmerize')],resume:s.stage};
       s.stage='mesmerizeRoll';
       s.log.unshift(`${heroNames(s)[seat]} spends Mesmerize.`);
@@ -1827,7 +1827,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!mode)return previous;
       const s=structuredClone(previous);
       s.response=null;
-      removeStatus(s.players[seat],'flight');
+      removeStatus(s.players[seat],'flight',undefined,'Spent');
       startSeraphRoll(s,seat,mode,2,roll);
       s.log.unshift(`${heroNames(s)[seat]} spends Flight.`);
       return s;
@@ -1838,7 +1838,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous),p=s.players[seat],hit=s.pending;
       s.response=null;
       const key=selected.key;
-      p.synth-=selected.cost;
+      removalCapture(p,'synth',()=>{p.synth-=selected.cost;},'Spent');
       if(key==='nanite'){
         if(seat===s.active&&hit?.incomingStatus&&['defence','defenceResponse'].includes(s.stage))
           grantAttackStatus(s,s.players[1-seat],'nanite',1,seat);
@@ -1900,7 +1900,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         hit.damage+=3;
         if(hit.grossDamage!==undefined){hit.grossDamage+=3;updateDamage(hit);}
       } else if(action.type==='wellspring'){
-        removeStatus(p,'wellspring');
+        removeStatus(p,'wellspring',undefined,'Spent');
         s.cardRoll={seat,id:null,dice:[detailSingle(roll,seat,'Wellspring')]};
       } else {
         spendSpirit(p,'sapling');
@@ -1914,7 +1914,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(['smoke','evadeSide','ninjutsu'].includes(action.type)){
       if(!tokenChoices(previous,seat)[action.type])return previous;
       const s=structuredClone(previous),token=action.type==='evadeSide'?'evasive':action.type;
-      removeStatus(s.players[seat],token);
+      removeStatus(s.players[seat],token,undefined,'Spent');
       s.response=null;
       s.effectDie=detailSingle(roll,seat,token);
       if(token==='ninjutsu'){
@@ -1933,7 +1933,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!tokenChoices(previous,seat)[action.type])return previous;
       const s=structuredClone(previous),p=s.players[seat],hit=s.pending;
       s.response=null;
-      removeStatus(p,action.type);
+      removeStatus(p,action.type,undefined,'Spent');
       if(action.type==='accuracy')hit.undefendable=true;
       if(action.type==='crit'){
         mechanicMeasure(p,'Status effect','Crit','Bonus damage (nominal)',4);
@@ -1963,7 +1963,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous),p=s.players[seat],hit=s.pending;
       s.response=null;
       if(action.type==='useCleanse'){
-        removeStatus(p,'cleanse');if(action.status==='timeBomb')blackWidow.removeBomb(p,action.index);else removeStatus(p,action.status,action.index);
+        removeStatus(p,'cleanse',undefined,'Spent');if(action.status==='timeBomb')removalCapture(p,'timeBomb',()=>blackWidow.removeBomb(p,action.index),'Deliberate removal',seat,'Cleanse');else removeStatus(p,action.status,action.index,'Deliberate removal',seat,'Cleanse');
         if(action.status==='bounty')removeBountyBonus(s,seat);
         if(action.status==='constrict'&&seat===s.active)delete s.wasConstricted;
         if(action.status==='decrepify'&&seat===s.active)delete s.wasDecrepified;
@@ -1974,7 +1974,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(action.status==='prey')removePreyBonus(s,seat,0);
         s.log.unshift(`${heroNames(s)[seat]} cleanses ${statusLabel(action.status)}.`);
       } else {
-        const n=action.amount;p.chi-=n;
+        const n=action.amount;removalCapture(p,'chi',()=>{p.chi-=n;},'Spent');
         if(action.type==='boostChi'){
           mechanicMeasure(p,'Status effect','Chi','Bonus damage (nominal)',n);
           if(hit.grossDamage===undefined)hit.chiBoost=(hit.chiBoost??0)+n;
@@ -2058,7 +2058,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   function consumeVine(){
     const damage=vineDamage(state);
     state.vinePaid=(state.vinePaid??0)+damage;
-    if(attacker.barbed)removeStatus(attacker,'barbed');
+    if(attacker.barbed)removeStatus(attacker,'barbed',undefined,'Natural resolution');
     state.vineAttempts=0;
     return damage;
   }
@@ -2098,18 +2098,18 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       hit.spiderAfterWebDone=true;
       if(!hit.spiderWebBlocked&&!hit.dryadBlocked?.includes('webbed')&&psylocke.withAbility(state,()=>spiderMan.inflict(state,1-state.active,state.active,false))){state.stage='spiderAfter';return;}
     }
-    if(attacker.paralyze)removeStatus(attacker,'paralyze');
+    if(attacker.paralyze)removeStatus(attacker,'paralyze',undefined,'Natural expiry');
     delete state.stormDice;
     delete state.realityDie;
-    if(attacker.boundAbilities){attacker.boundAbilities=attacker.boundAbilities.filter(b=>!(state.spellboundExpires??[]).includes(b.id));loki.sync(attacker);}delete state.spellboundExpires;
-    if(state.bandsTurn===state.turn){if(attacker.crimsonBands)removeStatus(attacker,'crimsonBands');delete state.bandsTurn;}
-    if (state.wasEntangled ?? state.budget === 2) attacker.entangle = false;
+    if(attacker.boundAbilities){removalCapture(attacker,'spellbound',()=>{attacker.boundAbilities=attacker.boundAbilities.filter(b=>!(state.spellboundExpires??[]).includes(b.id));loki.sync(attacker);},'Natural expiry');}delete state.spellboundExpires;
+    if(state.bandsTurn===state.turn){if(attacker.crimsonBands)removeStatus(attacker,'crimsonBands',undefined,'Natural expiry');delete state.bandsTurn;}
+    if (state.wasEntangled ?? state.budget === 2) removalCapture(attacker,'entangle',()=>{attacker.entangle=false;},'Natural expiry');
     if(state.wasDecrepified){
-      removeStatus(attacker,'decrepify');
+      removeStatus(attacker,'decrepify',undefined,'Natural expiry');
       delete state.wasDecrepified;
     }
     if(state.wasConstricted){
-      removeStatus(attacker,'constrict');
+      removeStatus(attacker,'constrict',undefined,'Natural expiry');
       delete state.wasConstricted;
     }
     if(state.offenceFlight)delete state.offenceFlight;
@@ -2120,7 +2120,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       add('Headless Mayhem grants Grim Pursuit after a roll phase with no damage dealt.');
     }
     const damage=consumeVine();
-    if(attacker.parlay)removeStatus(attacker,'parlay');
+    if(attacker.parlay)removeStatus(attacker,'parlay',undefined,'Natural expiry');
     if(hit)delete hit.rollLock;
     if(state.cards&&attack&&hit?.spiderSettled&&attacker.combo&&attacker.comboTurn!==state.turn&&attacker.hp&&defender.hp)state.stage='spiderCombo';
     if(iceman.path(state))state.stage='iceGlideOffer';
@@ -2176,8 +2176,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.krampusCoalApplied&&p.dryadBlocked?.includes('coal'))defender.coal=Math.min(defender.coal??0,p.krampusCoalPrior??0);
     if(p.strangeBandsApplied)p.priorStatus.crimsonBands=p.strangeBandsPrior;
     if(p.scarletWarpApplied)p.priorStatus.realityWarp=p.scarletWarpPrior;
-    if(p.scarletWarpApplied&&p.dryadBlocked?.includes('realityWarp')&&!p.scarletWarpPrior)removeStatus(defender,'realityWarp');
-    if(p.strangeBandsApplied&&p.dryadBlocked?.includes('crimsonBands')&&!p.strangeBandsPrior)removeStatus(defender,'crimsonBands');
+    if(p.scarletWarpApplied&&p.dryadBlocked?.includes('realityWarp')&&!p.scarletWarpPrior)removeStatus(defender,'realityWarp',undefined,'Infliction cancelled',1-state.active,'Dryad');
+    if(p.strangeBandsApplied&&p.dryadBlocked?.includes('crimsonBands')&&!p.strangeBandsPrior)removeStatus(defender,'crimsonBands',undefined,'Infliction cancelled',1-state.active,'Dryad');
     if(p.timeBomb)p.priorBombIds=(defender.timeBombTimers??[]).map(b=>b.id);
     if(p.jawsTargeted&&p.incomingStatus.includes('prey'))p.priorStatus.prey=p.jawsPrior;
     for(const k of p.incomingStatus){
@@ -2550,14 +2550,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   }
   function acceptAbility(){
     if(attacker.blind){
-      attacker.blind=false;
+      removalCapture(attacker,'blind',()=>{attacker.blind=false;},'Natural resolution');
       [state.effectDie]=rollToken(roll,'blind',state.active);
       state.stage='blind';
     }else checkBlindingLight();
   }
   function checkBlindingLight(){
     if(attacker.blindingLight&&!state.pending.ultimate){
-      removeStatus(attacker,'blindingLight');
+      removeStatus(attacker,'blindingLight',undefined,'Natural resolution');
       startSeraphRoll(state,state.active,'blinding',1,roll);
       return;
     }
@@ -2752,11 +2752,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         add(`${names[state.active]} discards ${seatCard(state,state.active,action.id).name} for Disarm.`);
       } else if(action.status==='skip')state.disarmSkip=true;
       else return previous;
-      removeStatus(attacker,'disarm');
+      removeStatus(attacker,'disarm',undefined,'Natural resolution');
       break;
     }
     case 'spendGuardBreak':
-      removeStatus(attacker,'guardBreak');
+      removeStatus(attacker,'guardBreak',undefined,'Spent');
       state.guardBreakRoll=[detailSingle(roll,state.active,'Guard Break')];
       state.stage='guardBreakRoll';
       break;
@@ -2805,7 +2805,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'checkRegenerate': {
       const two=attacker.regenerate??0, one=attacker.regenerate1??0;
       mechanicScope(state,'Status effect','Regenerate',()=>druid.heal(attacker,2*two+one));
-      attacker.regenerate=0;
+      removalCapture(attacker,'regenerate',()=>{attacker.regenerate=0;},'Converted');
+      removalNote(attacker,'regenerate1',one,'Natural resolution');
       attacker.regenerate1=two;
       state.regenerateChecked=true;
       add(`Regenerate heals up to ${2*two+one} Health.`);
@@ -2822,7 +2823,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       delete state.woundRoll;
       state.stage='upkeep';
       if(face>=4&&attacker.wound){
-        removeStatus(attacker,'wound');
+        removeStatus(attacker,'wound',undefined,'Natural resolution');
         state.woundsRemoved=(state.woundsRemoved??0)+1;
       }
       add(`Wound rolls ${face||'a blank'}.`);
@@ -2922,7 +2923,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(action.choice!==0&&action.choice!==1)return previous;
       if(action.choice===1){
         if(!attacker.wellspring)return previous;
-        removeStatus(attacker,'wellspring');
+        removeStatus(attacker,'wellspring',undefined,'Spent');
         state.pending.undefendable=true;
       }
       state.pending.overgrowth=false;
@@ -2970,7 +2971,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       activate();break;
     }
     case 'spendSneak':
-      removeStatus(attacker,'sneak');
+      removeStatus(attacker,'sneak',undefined,'Spent');
       state.effectDie=detailSingle(roll,state.active,'Sneak Attack');state.stage='sneakRoll';
       if(state.pending.ultimate){
         state.pending.damage+=dieValue(state.effectDie,attacker);state.effectDie=null;activate();
@@ -2985,9 +2986,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(state.pending.ultimate||state.pending.stun)activate();
       else enterTargeting(state.pending);
       break;
-    case 'payKnockdown': setTrackedCP(attacker, attacker.cp-(2),'effect','Knockdown');attacker.knockdown=false;startOffensiveRoll(state,roll);break;
+    case 'payKnockdown': setTrackedCP(attacker, attacker.cp-(2),'effect','Knockdown');removalCapture(attacker,'knockdown',()=>{attacker.knockdown=false;},'Deliberate removal',state.active,'Knockdown CP payment');startOffensiveRoll(state,roll);break;
     case 'skipKnockdown':
-      attacker.knockdown=false;
+      removalCapture(attacker,'knockdown',()=>{attacker.knockdown=false;},'Natural resolution');
       delete state.iceGlideTarget;
       state.stage='main';
       add(`${names[state.active]} skips the Offensive Roll Phase due to Knockdown.`);
@@ -3012,7 +3013,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         add(`Scrap Collector II rolls ${result.dice[0]} and grants ${amount} Synth.`);
       } else if(result.kind==='nanites'){
         const removed=Math.min(player.nanite??0,dice.filter(value=>value===6).length);
-        if(removed)player.nanite-=removed;
+        if(removed)removalCapture(player,'nanite',()=>{player.nanite-=removed;},'Natural resolution');
         add(`${names[result.seat]} rolls ${result.dice.join(', ')} and clears ${removed} Nanite${removed===1?'':'s'}.`);
       } else {
         const healing=!dice[0]?0:counts.Wrench?1:2;
@@ -3024,7 +3025,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'chooseSpanner':
       if(![0,1].includes(action.choice)||action.choice===1&&!attacker.synth)return previous;
-      if(action.choice===1){attacker.synth--;state.pending.effectCount=3;}
+      if(action.choice===1){removalCapture(attacker,'synth',()=>{attacker.synth--;},'Spent');state.pending.effectCount=3;}
       state.stage='effect';
       break;
     case 'scratchBuild':
@@ -3084,7 +3085,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.stage='upkeep';
       if(!attacker.powderKeg)break;
       if(die>0&&die<=2){
-        attacker.powderKeg=false;
+        removalCapture(attacker,'powderKeg',()=>{attacker.powderKeg=false;},'Natural resolution');
         startSideDamage(state,state.active,3,'Powder Keg',false,{},detailStatusOwner(attacker,'powderKeg'));
       } else if(die===6)cursedPirate.choose(state,state.active,'passKeg');
       break;
@@ -3096,9 +3097,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'resolveTacticalRemoval': {
-      const {seat}=state.tacticalRemoval;
+      const {seat,source}=state.tacticalRemoval;
       delete state.tacticalRemoval;
-      removeStatus(state.players[seat],'tactical');
+      removeStatus(state.players[seat],'tactical',undefined,source===undefined?'Unclassified decrease':'Deliberate removal',source,'Buh, Bye!');
       break;
     }
     case 'restartTacticalOffence':
@@ -3140,7 +3141,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(action.choice===0)hit.bleed=1;
         else hit.mesmerize=true;
       } else if(action.choice===1&&attacker.mesmerize){
-        removeStatus(attacker,'mesmerize');
+        removeStatus(attacker,'mesmerize',undefined,'Spent');
         hit.undefendable=true;
       } else if(action.choice!==0)return previous;
       continueOffence(hit);
@@ -3176,7 +3177,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const dice=effectiveDice(state.bleedRoll,attacker);
       delete state.bleedRoll;
       const removed=Math.min(attacker.bleed??0,dice.filter(value=>value>=5).length);
-      if(removed)attacker.bleed-=removed;
+      if(removed)removalCapture(attacker,'bleed',()=>{attacker.bleed-=removed;},'Natural resolution');
       const amount=Math.min(attacker.bleed??0,dice.filter(value=>value>0&&value<=4).length);
       add(`Bleed rolls ${dice.join(', ')}. Remove ${removed} Bleed.`);
       queueUpkeepDamage(state,state.active,'Bleed',amount,detailStatusOwner(attacker,'bleed'));
@@ -3245,7 +3246,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         grantStatus(attacker,'dreadful');
       }
       if(action.status==='terrorize'){
-        attacker.dreadful-=4;
+        removalCapture(attacker,'dreadful',()=>{attacker.dreadful-=4;},'Spent');
         attacker.hauntedHeadSeat=state.active;
         startSideDamage(state,1-state.active,3,'Terrorize',false,{terrorize:true},state.active);
       }
@@ -3272,7 +3273,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'resolveCosmicFlare':
       queueUpkeepDamage(state,1-state.active,'Cosmic Flare',attacker.cosmicFlare,state.active);
-      removeStatus(attacker,'cosmicFlare');
+      removeStatus(attacker,'cosmicFlare',undefined,'Natural resolution');
       state.cosmicFlareChecked=true;
       break;
     case 'jeanSwitch':
@@ -3286,7 +3287,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.jeanBurnRoll.dice=[detailSingle(roll,state.jeanBurnRoll.seat,'Phoenix Burn')];break;
     case 'resolvePhoenixBurn': {
       const event=state.jeanBurnRoll,p=state.players[event.seat],face=dieValue(event.dice[0],p);
-      if(face>=5&&p.phoenixBurn&&(p.phoenixBurnEpoch??0)===event.epoch)removeStatus(p,'phoenixBurn');
+      if(face>=5&&p.phoenixBurn&&(p.phoenixBurnEpoch??0)===event.epoch)removeStatus(p,'phoenixBurn',undefined,'Natural resolution');
       delete state.jeanBurnRoll;state.stage='upkeep';add(`Phoenix Burn removal rolls ${face||'a blank'}.`);
       if(state.upkeepSettled)continueUpkeepAfterDamage(state,roll,random);
       break;
@@ -3335,7 +3336,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const seat=cardActor(previous);
       state.response=null;
       state.evasionSeat=seat;state.evasionReturnStage='upkeep';
-      removeStatus(state.players[seat],'evasive');state.effectDie=detailSingle(roll,seat,'Evasive');state.stage='evasion';
+      removeStatus(state.players[seat],'evasive',undefined,'Spent');state.effectDie=detailSingle(roll,seat,'Evasive');state.stage='evasion';
       logStatusSpend(state,seat,'evasive',1,'against Upkeep damage');
       break;
     }
@@ -3351,7 +3352,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const p=state.pending,i=action.index;
       if(!Number.isInteger(i)||i<0||i>=p.effectDice.length)return previous;
       if(p.tempestChi){
-        removeStatus(attacker,'chi');
+        removeStatus(attacker,'chi',undefined,'Spent');
         p.tempestChi=false;
       }
       if(canRerollMaul(state))p.maulRerolled=true;
@@ -3400,7 +3401,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'resolvePrey': {
       const face=dieValue(state.preyRoll[0],attacker), p=state.pending;
       delete state.preyRoll;
-      if(face===1)removeStatus(defender,'prey');
+      if(face===1)removeStatus(defender,'prey',undefined,'Natural resolution');
       else if(p.preyBonuses.length<(defender.prey??0)){
         const bonus=face===6?2:face>1?1:0;
         p.preyBonuses.push(bonus);
@@ -3519,7 +3520,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const hit=state.pending, target=hit.seraphTarget;
       if(action.status&&(!statusKeys.includes(action.status)||!state.players[target][action.status]))return state;
       if(action.status){
-        removeMatchStatus(state,target,action.status);
+        removeMatchStatus(state,target,action.status,undefined,state.active,'Purify');
         add(`Purify removes ${statusLabel(action.status)} from ${names[target]}.`);
       }
       hit.purifyDone=true;
@@ -3576,7 +3577,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         p.evasive=1;
       } else if(action.status){
         if(!statusKeys.includes(action.status)||!attacker[action.status])return previous;
-        removeStatus(attacker,action.status);
+        removeStatus(attacker,action.status,undefined,'Deliberate removal',state.active,state.pending?.name??'Ability removal');
       }
       activate();break;
     }
@@ -3746,14 +3747,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'end':
       telemetryAdd(attacker,'emptyRolls');
-      attacker.blind = false;
-      if(attacker.blindingLight)removeStatus(attacker,'blindingLight');
+      removalCapture(attacker,'blind',()=>{attacker.blind=false;},'Natural expiry');
+      if(attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural expiry');
       add(`${names[state.active]} ends the roll without an ability.`);
       finishRoll();
       break;
     case 'finishSpiderAfter': finishRoll();break;
     case 'spendCombo':
-      removeStatus(attacker,'combo');attacker.comboTurn=state.turn;startOffensiveRoll(state,roll);add('Combo starts an additional Offensive Roll Phase against the same opponent, without Income.');break;
+      removeStatus(attacker,'combo',undefined,'Spent');attacker.comboTurn=state.turn;startOffensiveRoll(state,roll);add('Combo starts an additional Offensive Roll Phase against the same opponent, without Income.');break;
     case 'skipCombo': state.stage='main';break;
     case 'finishScarletAbility':
       continueOffence(state.pending);break;
@@ -3766,9 +3767,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'collectIncome':
       collectIncome(state,roll,random);break;
     case 'spendDejaVu':
-      if(state.rogueRoll?.kind==='influence'){attacker.influence=0;delete state.rogueRoll;}
+      if(state.rogueRoll?.kind==='influence'){removalCapture(attacker,'influence',()=>{attacker.influence=0;},'Natural expiry');delete state.rogueRoll;}
       state.response=null;
-      removeStatus(attacker,'dejaVu');attacker.blind=false;if(attacker.blindingLight)removeStatus(attacker,'blindingLight');
+      removeStatus(attacker,'dejaVu',undefined,'Spent');removalCapture(attacker,'blind',()=>{attacker.blind=false;},'Natural expiry');if(attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural expiry');
       // Déjà Vu skips targeting and defence, including the Cursed passive check.
       restartOffensiveRoll(false);
       add(`${names[state.active]} spends Déjà Vu to start a new Offensive Roll Phase.`);break;
@@ -3802,7 +3803,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'skipGlide': state.stage='main';break;
     case 'spendGlide': {
       const target=iceman.path(state);
-      removeStatus(attacker,'glide');attacker.glideTurn=state.turn;startOffensiveRoll(state,roll);
+      removeStatus(attacker,'glide',undefined,'Spent');attacker.glideTurn=state.turn;startOffensiveRoll(state,roll);
       state.iceGlideTarget=target;
       if(!attacker.knockdown)state.stage='iceGlideReady';
       logStatusSpend(state,state.active,'glide',1,`to follow the path to ${target}`);
@@ -3825,7 +3826,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if (state.effectDie <= 2&&dieValue(state.effectDie,attacker)) {
         mechanicMeasure(attacker,'Status effect','Blind','Roll successes');mechanicMeasure(attacker,'Status effect','Blind','Abilities blocked');
         add(`Blind roll ${state.effectDie}. ${state.pending.name} fails.`);
-        if(attacker.blindingLight)removeStatus(attacker,'blindingLight');
+        if(attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural resolution');
         failOffence();
       } else {
         add(`Blind roll ${state.effectDie}. ${state.pending.name} resolves.`);
@@ -3980,8 +3981,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(action.status==='webbed'&&p.webAfter)p.spiderWebBlocked=true;
       const replacementKeg=action.status==='powderKeg'&&defender.powderKeg;
       if(action.status && !(action.status==='webbed'&&p.webAfter) && (replacementKeg||(defender[action.status]||0)>p.priorStatus[action.status])){
-        if(action.status==='timeBomb'){const bomb=(defender.timeBombTimers??[]).find(b=>!p.priorBombIds?.includes(b.id));if(bomb)blackWidow.removeBomb(defender,bomb.id);}
-        else removeStatus(defender,action.status);
+        if(action.status==='timeBomb'){const bomb=(defender.timeBombTimers??[]).find(b=>!p.priorBombIds?.includes(b.id));if(bomb)removalCapture(defender,'timeBomb',()=>blackWidow.removeBomb(defender,bomb.id),'Infliction cancelled',1-state.active,'Status prevention');}
+        else removeStatus(defender,action.status,undefined,'Infliction cancelled',1-state.active,'Status prevention');
         if(action.status==='prey')removePreyBonus(state,1-state.active,0);
         if(action.status==='bounty')removeBountyBonus(state,1-state.active);
         if(action.status==='targeted'&&p.targetBonus){
@@ -4017,7 +4018,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'evadeReturn':
       state.evasionReturnStage=state.stage;
       state.evasionSeat=action.type==='evadeReturn'?state.active:1-state.active;
-      state.players[state.evasionSeat].evasive--;
+      removalCapture(state.players[state.evasionSeat],'evasive',()=>{state.players[state.evasionSeat].evasive--;},'Spent');
       state.effectDie = detailSingle(roll,state.evasionSeat,'Evasive');
       state.stage = 'evasion';
       logStatusSpend(state,state.evasionSeat,'evasive',1,`against ${action.type==='evadeReturn'?'return':'incoming'} damage`);
@@ -4103,15 +4104,15 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       const toNyra=state.stage==='nyraDamage'?(Number.isInteger(action.amount)?action.amount:0):0;
       if(toNyra<0||toNyra>eligible||toNyra>0&&toNyra<eligible&&!defender.nyraBond)return previous;
-      if(toNyra>0&&toNyra<eligible)removeStatus(defender,'nyraBond');
+      if(toNyra>0&&toNyra<eligible)removeStatus(defender,'nyraBond',undefined,'Spent');
       const nyraHeal=p.nyraDefenceHeal??0;
       if(toNyra||nyraHeal){
         huntress.changeHealth(defender,nyraHeal-toNyra);
         if(toNyra)add(`Nyra takes ${toNyra} damage${nyraHeal?` with ${nyraHeal} defence healing`:''}.`);
         else add(`Maternal Bond heals Nyra for up to ${nyraHeal}.`);
       }
-      if(p.clearShameOnSettle)attacker.shame=0;
-      if(p.spendBlindingOnSettle&&attacker.blindingLight)removeStatus(attacker,'blindingLight');
+      if(p.clearShameOnSettle)removalCapture(attacker,'shame',()=>{attacker.shame=0;},'Natural resolution');
+      if(p.spendBlindingOnSettle&&attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural resolution');
       if(p.mountainBonus!==undefined)p.mountainSettled=true;
       const damage=incomingDamage(state);
       if(heroId(state,state.active)===headlessHorseman.id)p.horseDealtDamage=damage>0;
@@ -4197,7 +4198,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       logDamageTotal(state,event.seat,event.source,event.amount,damage);
       if(event.cosmicFlare){
         state.upkeepFlareDamage=damage;state.cosmicFlareChecked=true;
-        removeStatus(attacker,'cosmicFlare');
+        removeStatus(attacker,'cosmicFlare',undefined,'Natural resolution');
         state.sideDamage=event.parent??null;state.stage=event.resume;
         add(`Cosmic Flare will deal ${damage} damage at the end of Upkeep.`);
         break;
@@ -4273,7 +4274,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         state.stage='turnEnd';
       }else if(attacker.delayedPoison){
         const amount=3*attacker.delayedPoison;
-        attacker.delayedPoison=0;
+        removalCapture(attacker,'delayedPoison',()=>{attacker.delayedPoison=0;},'Natural resolution');
         startSideDamage(state,state.active,amount,'Delayed Poison',true,{},detailStatusOwner(attacker,'delayedPoison'));
       } else advanceTurn(state,roll,random);
       break;

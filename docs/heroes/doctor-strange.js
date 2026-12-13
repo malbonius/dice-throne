@@ -151,8 +151,8 @@ const doctorStrange=(()=>{
       if(t.kind==='heal')setTrackedHealth(s.players[choice.target], bounded(s.players[choice.target].hp+t.amount,60));
       if(t.kind==='dejaTarget')grantStatus(s.players[choice.target],'dejaVu');
       if(t.kind==='remove'){
-       if(choice.status==='timeBomb')blackWidow.removeBomb(s.players[choice.target],choice.bombId);
-       else removeMatchStatus(s,choice.target,choice.status,choice.tokenId);
+       if(choice.status==='timeBomb')removalCapture(s.players[choice.target],'timeBomb',()=>blackWidow.removeBomb(s.players[choice.target],choice.bombId),'Deliberate removal',seat,spells[20]);
+       else removeMatchStatus(s,choice.target,choice.status,choice.tokenId,seat,spells[20]);
        if(choice.status==='crimsonBands'&&choice.target!==s.active&&s.pending?.strangeBandsApplied)s.pending.crimsonBands=false;
       }
      }
@@ -161,7 +161,7 @@ const doctorStrange=(()=>{
    if(type==='choosePremonition'){
     const amount=action.amount;if(![0,1,3].includes(amount)||p.premonition<amount)return previous;
     const task=s.premonitionTask,priorCP=p.cp,priorHand=p.hand.length,coalBlocked=p.coal===4&&p.cp<15&&!p.resurrected;
-    p.premonition-=amount;if(!p.resurrected)gainCP(p,1);
+    removalCapture(p,'premonition',()=>{p.premonition-=amount;},'Spent');if(!p.resurrected)gainCP(p,1);
     drawCards(p,amount===3?3:amount===1?2:1,random);
     task.drawn=p.hand.slice(priorHand);task.kind=amount&&task.drawn.length?'return':'done';
     s.income={cp:p.cp-priorCP,drawn:task.drawn.length,premonition:amount,...(coalBlocked?{coal:true}:{})};

@@ -82,8 +82,8 @@ const iceman=(()=>{
   delete s.iceFreezeChoice;
  }
  function capture(s){if(s.players.some(p=>p.hero===id||p.diceCube)){s.iceFirstRoll={seat:s.active,phase:s.icePhaseSerial??0,values:s.dice.slice(),selected:[]};}}
- function onStart(s){if(s.iceFirstRoll?.seat===s.active&&s.players[s.active].diceCube)s.players[s.active].diceCube=0;delete s.iceFirstRoll;delete s.iceFreezeChoice;if(s.players.some(p=>p.hero===id||p.diceCube))s.icePhaseSerial=(s.icePhaseSerial??0)+1;}
- function clear(s){if(s.players[s.active].diceCube)s.players[s.active].diceCube=0;delete s.iceFirstRoll;delete s.iceFreezeChoice;}
+ function onStart(s){if(s.iceFirstRoll?.seat===s.active&&s.players[s.active].diceCube)removalCapture(s.players[s.active],'diceCube',()=>{s.players[s.active].diceCube=0;},'Natural expiry');delete s.iceFirstRoll;delete s.iceFreezeChoice;if(s.players.some(p=>p.hero===id||p.diceCube))s.icePhaseSerial=(s.icePhaseSerial??0)+1;}
+ function clear(s){if(s.players[s.active].diceCube)removalCapture(s.players[s.active],'diceCube',()=>{s.players[s.active].diceCube=0;},'Natural expiry');delete s.iceFirstRoll;delete s.iceFreezeChoice;}
  function permitted(before,after){const f=before.iceFirstRoll,g=after.iceFirstRoll;if(!f||!g||f.seat!==g.seat||f.phase!==g.phase||before.turn!==after.turn)return true;return !before.dice.some((v,i)=>locked(before,before.active,i)&&after.dice[i]!==v);}
  return {
   leafletPositives: {
@@ -106,7 +106,7 @@ const iceman=(()=>{
   },
   applyCard({id:card,s,seat,p}){
    if(card===26){p.freezer.shards--;return false;}
-   if(card===27){removeStatus(p,'iceShard');startSideDamage(s,1-seat,3,'Freeze the Day!',false,{keepPending:true},seat);return true;}
+   if(card===27){removeStatus(p,'iceShard',undefined,'Spent');startSideDamage(s,1-seat,3,'Freeze the Day!',false,{keepPending:true},seat);return true;}
    if(card===28){begin(s,seat,[{kind:'transfer'}],s.stage,{exclude:card});return true;}
    if(card===30){changeDamage(s,p.iceShard??0);return true;}
    if(card===31){grantStatus(p,'glide');return true;}
@@ -130,7 +130,7 @@ const iceman=(()=>{
    if(a.type==='iceCollect'&&(h.kind!=='gain'||!h.overflow)||a.type==='iceStoreDone'&&(h.kind!=='store'||!h.overflow)||a.type==='iceTransferDone'&&h.kind!=='transfer'||a.type==='iceChill'&&(h.kind!=='chill'||!['damage','draw'].includes(a.status))||a.type==='iceFrost'&&(h.kind!=='frost'||!['glide','draw'].includes(a.status)))return previous;
    const transfer=a.type==='iceTransfer'&&h?.kind==='transfer'?transferOptions(previous)[a.choice]:null;if(a.type==='iceTransfer'&&!transfer)return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
-   if(a.type==='iceConvert'){p.iceShard-=5;grantStatus(p,'glide');}
+   if(a.type==='iceConvert'){removalCapture(p,'iceShard',()=>{p.iceShard-=5;},'Spent');grantStatus(p,'glide');}
    if(a.type==='iceFreezerConvert'){p.freezer.shards-=5;p.freezer.glide=true;}
    if(a.type==='iceCollect')s.iceTask.queue[0].collect=true;
    if(a.type==='iceStoreDone')s.iceTask.queue.shift();

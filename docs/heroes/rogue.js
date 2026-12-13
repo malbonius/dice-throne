@@ -90,11 +90,11 @@ const rogue=(()=>{
    if(a.type==='expandIonic'){setTrackedCP(p, p.cp-1,'effect','Ionic limit');p.ionicLimitTurn=s.turn;}
    if(a.type==='rogueCollect'){delete s.rogueGain;psylocke.withoutAbility(s,()=>{rawGain(p,'ionicEnergy',c.ones);rawGain(p,'ionicEnergy2',c.twos);});}
    if(a.type==='rogueLeachBoost'){setTrackedCP(p, p.cp-1,'dice','Leach boost');const ctx={dice:s.pending.effectDice,seat};ctx.dice[0]=detailChange(roll,ctx,0,ctx.dice[0]+1,seat,'Leach');}
-   if(a.type==='spendSkyward'){p.skyward--;s.rogueRoll={kind:'skyward',seat,dice:rollBatch(roll,2,[seat,1-seat]),resume:s.stage};s.stage='rogueSkyward';}
+   if(a.type==='spendSkyward'){removalCapture(p,'skyward',()=>{p.skyward--;},'Spent');s.rogueRoll={kind:'skyward',seat,dice:rollBatch(roll,2,[seat,1-seat]),resume:s.stage};s.stage='rogueSkyward';}
    if(a.type==='rerollSkyward'){setTrackedCP(p, p.cp-1,'dice','Skyward reroll');s.rogueRoll.dice[0]=rerollDie(roll,s.rogueRoll.dice,0,false,{owner:seat,actor:seat,source:'Skyward'});}
    if(a.type==='resolveRogueRoll'){
     delete s.rogueRoll;
-    if(r.kind==='influence'){const lost=effectiveDice(r.dice,s.players[r.seat]).filter(v=>v>0&&v<=3).length;s.budget=Math.max(0,s.budget-lost);s.players[r.seat].influence=0;s.stage='offence';s.log.unshift(`Influence removes ${lost} Roll Attempt${lost===1?'':'s'}; ${s.budget} remain.`);}
+    if(r.kind==='influence'){const lost=effectiveDice(r.dice,s.players[r.seat]).filter(v=>v>0&&v<=3).length;s.budget=Math.max(0,s.budget-lost);removalCapture(s.players[r.seat],'influence',()=>{s.players[r.seat].influence=0;},'Natural resolution');s.stage='offence';s.log.unshift(`Influence removes ${lost} Roll Attempt${lost===1?'':'s'}; ${s.budget} remain.`);}
     else {const own=dieValue(r.dice[0],s.players[r.seat]),other=dieValue(r.dice[1],s.players[1-r.seat]);s.stage=r.resume;const outcome=own>other?'return':own===other?'prevent':'none',amount=outcome==='return'?3:outcome==='prevent'?4:0;s.pending.skywardResult={seat:r.seat,outcome,amount};if(outcome==='return')s.pending.returnDamage+=3;if(outcome==='prevent'){s.pending.prevention=(s.pending.prevention??0)+4;updateDamage(s.pending);}s.log.unshift(`Skyward rolls ${own} against ${other}: ${outcome==='return'?'return 3 damage':outcome==='prevent'?'prevent 4 damage':'no effect'}.`);}
    }
    return s;

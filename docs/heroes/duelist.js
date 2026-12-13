@@ -82,7 +82,7 @@ const duelist=(()=>{
         case 27:if(choice.apply)grantStatus(opponent,'disarm');break;
         case 29:move(p,1);break;
         case 30:
-          removeStatus(opponent,'disarm');
+          removeStatus(opponent,'disarm',undefined,'Deliberate removal',seat,seatCard(s,seat,card).name);
           s.pending.grossDamage+=3;
           updateDamage(s.pending);
           break;

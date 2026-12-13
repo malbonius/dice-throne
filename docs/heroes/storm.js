@@ -67,8 +67,8 @@ const storm=(()=>{
    if(card===25){p.lightningCharges[choice.key]=false;return false;}
    if(card===26){grantStatus(p,'tornado',3);return true;}
    if(card===28){chargeEffect(s,random);return true;}
-   if(card===29){p.tornado-=3;borrow(s,5);return true;}
-   if(card===30){removeStatus(p,'tornado');p.ragingWindsTurn=s.turn;return true;}
+   if(card===29){removalCapture(p,'tornado',()=>{p.tornado-=3;},'Spent');borrow(s,5);return true;}
+   if(card===30){removeStatus(p,'tornado',undefined,'Spent');p.ragingWindsTurn=s.turn;return true;}
    if(card===31||card===32){const c=rollContext(s),before=c.dice.slice();c.dice[choice.i]=card===31?detailChange(roll,c,choice.i,choice.v,seat,'Card '+card):rerollDie(roll,c.dice,choice.i,c.scalar,detailDieMeta(c,choice.i,seat,'Tsunami'));if(c.scalar)s.effectDie=c.dice[0];if(card===32)s.retry={seat,before,remaining:2};else releaseChangedAnnouncement(s,c,before);return true;}return false;
   },
   cardRollSize:card=>({25:3,27:4,33:1})[card]??0,
@@ -86,8 +86,8 @@ const storm=(()=>{
    if(a.type==='stormPlace'&&!places(previous).includes(a.status)||a.type==='stormPlaceDone'&&!t.queue[0]?.optional)return previous;
    if(a.type==='stormOppReroll'&&(!oppReroll(previous,seat)||!Array.isArray(a.indices)||!a.indices.length||a.indices.length>2||new Set(a.indices).size!==a.indices.length||!a.indices.every(i=>i===0||i===1)))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
-   if(a.type==='spendTornado'){p.tornado--;borrow(s,1);}
-   if(a.type==='spendWindShear'){removeStatus(p,'windShear');const amount=p.ragingWindsTurn===s.turn?4:2;delete p.ragingWindsTurn;s.pending.prevention=(s.pending.prevention??0)+amount;updateDamage(s.pending);startSideDamage(s,1-seat,amount,'Wind Shear',false,{keepPending:true},seat);}
+   if(a.type==='spendTornado'){removalCapture(p,'tornado',()=>{p.tornado--;},'Spent');borrow(s,1);}
+   if(a.type==='spendWindShear'){removeStatus(p,'windShear',undefined,'Spent');const amount=p.ragingWindsTurn===s.turn?4:2;delete p.ragingWindsTurn;s.pending.prevention=(s.pending.prevention??0)+amount;updateDamage(s.pending);startSideDamage(s,1-seat,amount,'Wind Shear',false,{keepPending:true},seat);}
    if(a.type==='stormUseCharge'){p.lightningCharges[r.key]=false;psylocke.withoutAbility(s,()=>chargeEffect(s,random));s.stage='stormAbility';}
    if(a.type==='stormKeepCharge')s.stage='stormAbility';
    if(a.type==='stormPlaceDone')s.stormTask.queue.shift();

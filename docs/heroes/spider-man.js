@@ -25,7 +25,7 @@ const spiderMan=(()=>{
  }
  function convert(s){
   const h=s.pending,p=s.players[1-s.active];
-  if(h?.attack&&!h.pure&&!h.ultimate&&!h.undefendable&&p.webbed){removeStatus(p,'webbed');h.undefendable=true;h.webbedConverted=true;s.log.unshift('Webbed makes the normal attack undefendable, then is removed.');}
+  if(h?.attack&&!h.pure&&!h.ultimate&&!h.undefendable&&p.webbed){removeStatus(p,'webbed',undefined,'Natural resolution');h.undefendable=true;h.webbedConverted=true;s.log.unshift('Webbed makes the normal attack undefendable, then is removed.');}
  }
  function busy(s){return !!(s.cardRoll||s.retry||s.conjureTask||s.scarletJinx||s.lokiTask||s.lokiIllusion||s.lokiBag||s.strangeTask||s.premonitionTask||s.widowTask||s.widowReveal||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.growth||s.mainChoice||s.mainAction||s.sideDamage||s.forgeTask||s.shapeOverflow||s.ravenFeathers||s.grimOverflow||s.tacticalOverflow||s.tacticalRemoval||s.honorOverflow||s.bloodOverflow||s.mesmerizeRoll);}
  function canInvisibility(s,seat){const h=s.pending;return !!(s.cards&&!busy(s)&&seat!==s.active&&s.players[seat].invisibility&&s.stage===(january2027(s)?'defenceException':'damage')&&h?.attack&&(h.undefendable||h.pure)&&!h.ultimate&&!h.stun&&!h.parlayBlocked&&!h.spiderDefenceUsed&&!attackLocked(s)&&!shadowAvoids(s));}
@@ -64,9 +64,9 @@ const spiderMan=(()=>{
    if(card===25){inflict(s,1-seat,seat);return true;}
    if(card===26){grantStatus(p,'combo');return true;}
    if(card===27){s.pending.spiderSwing=true;return true;}
-   if(card===28){removeStatus(p,'invisibility');addAttackDamage(s.pending,3);return true;}
+   if(card===28){removeStatus(p,'invisibility',undefined,'Spent');addAttackDamage(s.pending,3);return true;}
    if(card===29){s.pending.spiderInvisiblePunch=true;return true;}
-   if(card===30){removeStatus(p,'invisibility');blackPanther.prevent(s,seat,3,'attack');return true;}
+   if(card===30){removeStatus(p,'invisibility',undefined,'Spent');blackPanther.prevent(s,seat,3,'attack');return true;}
    if(card===31){grantStatus(p,'invisibility');return true;}
    return false;
   },
@@ -81,7 +81,7 @@ const spiderMan=(()=>{
    const seat=cardActor(previous);
    if(type==='spendInvisibility'&&!canInvisibility(previous,seat))return previous;
    if(type==='spiderSenseReroll'&&(!canSenseReroll(previous,seat)||!Array.isArray(action.indices)||!action.indices.length||new Set(action.indices).size!==action.indices.length||!action.indices.every(i=>Number.isInteger(i)&&i>=0&&i<previous.defenceDice.length)))return previous;
-   const s=structuredClone(previous);s.response=null;removeStatus(s.players[seat],'invisibility');
+   const s=structuredClone(previous);s.response=null;removeStatus(s.players[seat],'invisibility',undefined,'Spent');
    if(type==='spendInvisibility'){s.pending.spiderInvisibleDefence=true;s.stage='defence';s.log.unshift(`${heroNames(s)[seat]} spends Invisibility to activate a defence.`);}
    if(type==='spiderSenseReroll'){s.pending.spiderSenseRerolled=true;for(const i of action.indices)s.defenceDice[i]=rerollDie(roll,s.defenceDice,i,false,{owner:seat,actor:seat,source:'Spider-Sense'});s.log.unshift(`Spider-Sense additional Roll Attempt: ${s.defenceDice.join(', ')}.`);}
    return s;

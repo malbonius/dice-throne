@@ -1,6 +1,26 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.118. This patch builds on 0.53.117.
+Current version is Playtest 0.53.119. This patch builds on 0.53.118.
+
+## Reason-specific token removals
+
+New tracked matches initialise matchRemovals per player. Explicit mutation
+hooks use removalCapture/removalNote; the optional v1 telemetryRemovals
+packet is independent of prior Phase 5 mechanics. Rows encode holder,
+actor (2 unknown/natural), reason, token index, source index, positive amount
+and event count. Shared card single/bulk removal, Cleanse and audited
+hero-specific removals are attributed to the actual acting seat. Natural
+resolution/expiry and spending use explicit hooks. A transfer is reported
+only when actual stock is gained by the other seat; unmatched losses stay
+unclassified. Prevented inflictions and Regenerate-side conversions are not
+credited as deliberate removals. The observer captures remaining observed
+net decreases without double-counting instrumented losses. Direct resource
+paths without provenance remain unclassified; within-action offsetting
+untracked gains/losses may be missed by net observation. Older in-progress
+saves have no reason-specific coverage. Test-mode exports omit gameplay
+telemetry. The existing large-result file transfer handles the new packet.
+See tests/status-removals.test.cjs.
+
 
 ## Phase 5 — mechanic and source telemetry
 

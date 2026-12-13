@@ -141,7 +141,7 @@ const cyclops=(()=>{
   },
   applyCard({id:card,s,seat,p,choice,random,roll}){
    if(card===25){changeDamage(s,2);begin(s,seat,[{kind:'then',label:'Resolve No Matter What! additional damage'},{kind:'noMatterBonus'}],s.stage,{exclude:card});return true;}
-   if(card===27){if(Number.isInteger(choice.i)){removeStatus(p,'support');removeStatus(p,'battlePlan');const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);}return true;}
+   if(card===27){if(Number.isInteger(choice.i)){removeStatus(p,'support',undefined,'Spent');removeStatus(p,'battlePlan',undefined,'Spent');const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);}return true;}
    if(card===28){blackPanther.prevent(s,choice.target,3,incoming(s,choice.target));return true;}
    if(card===29){focus(s,1-seat);if(count(s,seat)===1)gain(s,seat,'support',1,card);return true;}
    if(card===30){begin(s,seat,[{kind:'gain',key:'support',amount:3},{kind:'needHandBonus'}],s.stage,{exclude:card});return true;}
@@ -171,7 +171,7 @@ const cyclops=(()=>{
    if(a.type==='cyclopsContinue'&&!bypass&&!attackLocked(previous)&&hasResponse(previous,1-t.seat))return {...previous,response:{seat:1-t.seat,action:a}};
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='spendSupport'){
-    p.support-=option.cost;
+    removalCapture(p,'support',()=>{p.support-=option.cost;},'Spent');
     if(option.kind==='cp'){const gained=gainCP(s.players[option.target],1);mechanicMeasure(p,'Status effect','Support','CP gained',gained);}
     if(option.kind==='draw'){
      const {target}=option, task=s.cyclopsTask;
@@ -185,13 +185,13 @@ const cyclops=(()=>{
     s.log.unshift(`${heroNames(s)[seat]} spends Support: ${option.label}.`);
    }
    if(a.type==='spendBattlePlan'){
-    p.battlePlan-=option.cost;if(p.battlePlanTurn!==s.turn){p.battlePlanTurn=s.turn;p.battlePlanUsed=[];}p.battlePlanUsed.push(option.kind);
+    removalCapture(p,'battlePlan',()=>{p.battlePlan-=option.cost;},'Spent');if(p.battlePlanTurn!==s.turn){p.battlePlanTurn=s.turn;p.battlePlanUsed=[];}p.battlePlanUsed.push(option.kind);
     if(option.kind==='focus')focus(s,1-seat);
     if(option.kind==='hand')begin(s,seat,[{kind:'hand',target:1-seat,cards:s.players[1-seat].hand.slice()}],s.stage);
     if(option.kind==='scout'){const cards=p.deck.splice(-3).reverse();detailCard(p,'reveal',cards);begin(s,seat,[{kind:'scout',cards,order:[],picking:true}],s.stage);}
     s.log.unshift(`${heroNames(s)[seat]} spends Battle Plan: ${option.label}.`);
    }
-   if(a.type==='cyclopsRecourse'){p.battlePlan-=2;s.pending.cyclopsSpecialDefence=true;s.stage='defence';}
+   if(a.type==='cyclopsRecourse'){removalCapture(p,'battlePlan',()=>{p.battlePlan-=2;},'Spent');s.pending.cyclopsSpecialDefence=true;s.stage='defence';}
    if(['cyclopsContinue','cyclopsHandDone'].includes(a.type))s.cyclopsTask.queue.shift();
    if(a.type==='cyclopsCollect')s.cyclopsTask.queue[0].collect=true;
    if(a.type==='cyclopsTokenChoice')s.cyclopsTask.queue[0]={kind:'gain',key:a.status,amount:1};

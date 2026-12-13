@@ -30,7 +30,7 @@ const artificer = (() => {
   function detonate(state) {
     return state.players.map(player=>{
       const damage=naniteDamage(player.nanite);
-      if(damage)player.nanite=0;
+      if(damage)removalCapture(player,'nanite',()=>{player.nanite=0;},'Natural resolution');
       return damage;
     });
   }
@@ -97,7 +97,7 @@ const artificer = (() => {
       switch(card){
         case 27:
         case 32:
-          if(choice.amount===3)p.synth--;
+          if(choice.amount===3)removalCapture(p,'synth',()=>{p.synth--;},'Spent');
           s.pending.prevention=(s.pending.prevention??0)+(choice.amount??2);
           if(card===32)grantStatus(opponent,'nanite');
           updateDamage(s.pending);

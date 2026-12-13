@@ -66,11 +66,11 @@ const mysticBrawler=(()=>{
   applyCard({id:card,s,seat,p,choice,random,roll}){
    if(card===26){if(choice.kind==='mountain')grantStatus(p,'strengthMountain');else startSideDamage(s,1-seat,2,'Explosive Flex!',false,{keepPending:true},seat);return true;}
    if(card===27){if(choice.kind==='sky')grantStatus(p,'strengthSky');else setTrackedHealth(p, bounded(p.hp+2,60));return true;}
-   if(card===29){removeStatus(p,'strengthSky');s.pending.undefendable=true;if(s.stage==='defence')s.stage='damage';return true;}
-   if(card===30){removeStatus(p,'strengthMountain');s.pending.prevention=(s.pending.prevention??0)+4;updateDamage(s.pending);return true;}
+   if(card===29){removeStatus(p,'strengthSky',undefined,'Spent');s.pending.undefendable=true;if(s.stage==='defence')s.stage='damage';return true;}
+   if(card===30){removeStatus(p,'strengthMountain',undefined,'Spent');s.pending.prevention=(s.pending.prevention??0)+4;updateDamage(s.pending);return true;}
    if(card===31){const d=rollContext(s),before=d.dice.slice();d.dice[choice.i]=detailChange(roll,d,choice.i,choice.v,seat,'Card '+card);if(d.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,d,before);return true;}
    if(card===32){setTrackedCP(p, p.cp-(choice.extra),'effect','Strength');begin(s,seat,[{kind:'strengths',left:choice.extra?2:1}],s.stage,random);return true;}
-   if(card===33){removeStatus(p,'strengthOcean');gainCP(p,2);return true;}return false;
+   if(card===33){removeStatus(p,'strengthOcean',undefined,'Spent');gainCP(p,2);return true;}return false;
   },
   cardRollSize:card=>({25:1,28:5,34:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts:c,random}){
@@ -90,9 +90,9 @@ const mysticBrawler=(()=>{
    if(a.type==='mysticWildReroll'){const r=previous.cardRoll,idx=a.indices;if(!r||heroId(previous,r.seat)!==id||r.id!==28||r.mysticWildUsed||seat!==r.seat||previous.response||previous.retry||previous.mysticTask||!Array.isArray(idx)||!idx.length||idx.length>wildLimit(previous)||new Set(idx).size!==idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=5))return previous;}
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='mysticStrength'){const q=s.mysticTask.queue[0];q.left--;q.allocation[a.status]=(q.allocation[a.status]??0)+1;}
-   if(a.type==='mysticTectonic'){s.mysticTask.queue.shift();if(a.status==='gain')psylocke.withAbility(s,()=>grantStatus(p,'strengthMountain'));else{removeStatus(p,'strengthMountain');s.pending.damage+=3;}}
+   if(a.type==='mysticTectonic'){s.mysticTask.queue.shift();if(a.status==='gain')psylocke.withAbility(s,()=>grantStatus(p,'strengthMountain'));else{removeStatus(p,'strengthMountain',undefined,'Spent');s.pending.damage+=3;}}
    if(a.type==='spendOcean'){
-    p.strengthOcean-=a.amount;p.oceanUsedTurn=s.turn;gainCP(p,1);
+    removalCapture(p,'strengthOcean',()=>{p.strengthOcean-=a.amount;},'Spent');p.oceanUsedTurn=s.turn;gainCP(p,1);
     if(a.amount===2){
      if(january2027(s))setTrackedHealth(p, bounded(p.hp+2,60),"Status effect","Strength of the Ocean");
      else s.upkeepOceanHeal=(s.upkeepOceanHeal??0)+2;

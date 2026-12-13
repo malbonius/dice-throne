@@ -98,7 +98,7 @@ const jeanGrey=(()=>{
    if(card===27){grantStatus(s.players[1-seat],'phoenixBurn',1,seat);return true;}
    if(card===28){p.flameTurn=s.turn;if(!p.darkPhoenix)gain(s,seat,'flameBlast',1,card);return true;}
    if(card===31){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}
-   if(card===32){p.acuity-=2;gainCP(p,3);return true;}return false;
+   if(card===32){removalCapture(p,'acuity',()=>{p.acuity-=2;},'Spent');gainCP(p,3);return true;}return false;
   },
   cardRollSize:card=>({25:1,29:4,30:5,33:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts,dice,drawCards,random}){
@@ -116,7 +116,7 @@ const jeanGrey=(()=>{
    if(a.type==='jeanCollect'&&(h.kind!=='gain'||!h.overflow)||a.type==='jeanPassive'&&(h.kind!=='passive'||!['damage','burn'].includes(a.status)||a.status==='damage'&&previous.pending.pure)||a.type==='jeanEssence'&&(h.kind!=='essence'||!['acuity','flameBlast'].includes(a.status)))return previous;
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='spendAcuity'){
-    p.acuity-=option.cost;
+    removalCapture(p,'acuity',()=>{p.acuity-=option.cost;},'Spent');
     if(option.kind==='reroll'){
      const ctx=rollContext(s),before=ctx.dice.slice();
      const face=rerollDie(roll,ctx.dice,option.index,ctx.scalar,detailDieMeta(ctx,option.index,seat));
@@ -131,11 +131,11 @@ const jeanGrey=(()=>{
     if(option.kind==='burn')logStatusSpend(s,seat,'acuity',4,`for Phoenix Burn on ${heroNames(s)[1-seat]}`);
    }
    if(a.type==='spendFlameBlast'){
-    p.flameBlast-=option.cost;changeDamage(s,option.damage);
+    removalCapture(p,'flameBlast',()=>{p.flameBlast-=option.cost;},'Spent');changeDamage(s,option.damage);
     logStatusSpend(s,seat,'flameBlast',option.cost,`to add ${option.damage} attack damage`);
    }
    if(a.type==='spendForceField'){
-    removeStatus(p,'forceField');removeStatus(p,option.key,option.tokenId);
+    removeStatus(p,'forceField',undefined,'Spent');removeStatus(p,option.key,option.tokenId,'Deliberate removal',seat,'Force Field');
     if(option.kind==='side')s.sideDamage.protect=(s.sideDamage.protect??0)+1;
     else if(option.kind==='upkeep')preventUpkeepDamage(s,option.target,'halves');
     else if(option.kind==='return')s.pending.returnProtect=(s.pending.returnProtect??0)+1;

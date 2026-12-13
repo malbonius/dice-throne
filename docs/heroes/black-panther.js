@@ -28,7 +28,7 @@ const blackPanther=(()=>{
   function gain(p,n){if(psylocke.blockDirect(p,'kineticEnergy',n))return;
     const cap=p.upgrades?.['Energy Absorption']?7:8;
     p.kineticEnergy=Math.min(cap,(p.kineticEnergy??0)+n);
-    if(p.kineticEnergy>=cap){p.kineticEnergy=0;p.kineticBursts=(p.kineticBursts??0)+1;}
+    if(p.kineticEnergy>=cap){removalCapture(p,'kineticEnergy',()=>{p.kineticEnergy=0;},'Natural resolution');p.kineticBursts=(p.kineticBursts??0)+1;}
   }
   function incoming(s,seat){
     if(seat!==s.active&&attackLocked(s))return null;
@@ -67,13 +67,13 @@ const blackPanther=(()=>{
     },
     applyCard({id:card,s,p,seat,grantStatus,bounded}){
       switch(card){
-        case 27:p.kineticEnergy-=2;gainCP(p,3);break;
+        case 27:removalCapture(p,'kineticEnergy',()=>{p.kineticEnergy-=2;},'Spent');gainCP(p,3);break;
         case 29:
           s.pending.undefendable=true;
           if(s.stage==='defence')s.stage='damage';
           break;
-        case 31:p.kineticEnergy-=2;grantStatus(p,'vibraniumSuit');break;
-        case 32:removeStatus(p,'vibraniumSuit');prevent(s,seat,6,incoming(s,seat));break;
+        case 31:removalCapture(p,'kineticEnergy',()=>{p.kineticEnergy-=2;},'Spent');grantStatus(p,'vibraniumSuit');break;
+        case 32:removeStatus(p,'vibraniumSuit',undefined,'Spent');prevent(s,seat,6,incoming(s,seat));break;
         default:return false;
       }
       return true;

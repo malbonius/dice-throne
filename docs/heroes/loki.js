@@ -92,7 +92,7 @@ const loki=(()=>{
    if(card===27){begin(s,seat,[{kind:'bind',target:1-seat,left:3}]);return true;}
    if(card===28){setTrackedCP(p, p.cp-(choice.extra),'effect','Illusion');grantStatus(p,'illusion',choice.extra?2:1);return true;}
    if(card===30){const h=s.pending;addAttackDamage(h,h.lokiLiar?4:2);h.lokiPants=true;return true;}
-   if(card===31){removeBag(s.players[choice.target],choice.bagId);bagRoll(s,choice.target,seat,roll,true);return true;}
+   if(card===31){removalCapture(s.players[choice.target],'bagOfTricks',()=>removeBag(s.players[choice.target],choice.bagId),'Natural resolution',seat,'Outwit!');bagRoll(s,choice.target,seat,roll,true);return true;}
    if(card===32){p.discard.splice(p.discard.indexOf(choice.card),1);p.hand.push(choice.card);detailCard(p,'retrieve',choice.card);s.log.unshift(`${heroNames(s)[seat]} takes back ${seatCard(s,seat,choice.card).name}, revealing it to the opponent.`);return true;}
    return false;
   },
@@ -133,7 +133,7 @@ const loki=(()=>{
    }
    if(type==='rollTrickBag'){
     const target=s.active,p=s.players[target],bag=(p.trickBags??[]).find(b=>b.id===action.index)??p.trickBags?.[0];if(!bag)return previous;
-    removeBag(p,bag.id);bagRoll(s,target,bag.owner,roll);
+    removalCapture(p,'bagOfTricks',()=>removeBag(p,bag.id),'Natural resolution');bagRoll(s,target,bag.owner,roll);
    }
    if(type==='resolveTrickBag'){
     const t=s.lokiBag,p=s.players[t.seat],value=dieValue(t.dice[0],p);
@@ -158,7 +158,7 @@ const loki=(()=>{
     }
     else {if(action.status==='heal')setTrackedHealth(p, bounded(p.hp+t.amount,60),"Card","Outwit!");finishBag(s);if(action.status==='damage'){const parent=s.lokiBag;s.lokiBag=null;startSideDamage(s,t.seat,t.amount,'Outwit!',false,{keepPending:true,lokiBagResume:parent,pantherLocked:t.locked},t.owner);}}
    }
-   if(type==='spendIllusion'){s.players[seat].illusion--;s.lokiIllusion={seat,kind:'arrange',order:[],resume:s.stage};s.stage='lokiIllusion';}
+   if(type==='spendIllusion'){removalCapture(s.players[seat],'illusion',()=>{s.players[seat].illusion--;},'Spent');s.lokiIllusion={seat,kind:'arrange',order:[],resume:s.stage};s.stage='lokiIllusion';}
    if(type==='arrangeIllusion'){
     const t=s.lokiIllusion;if(![0,1,2].includes(action.index)||t.order.includes(action.index))return previous;
     t.order.push(action.index);if(t.order.length===2){t.order.push([0,1,2].find(i=>!t.order.includes(i)));t.kind='pick';}

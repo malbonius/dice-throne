@@ -81,7 +81,7 @@ const krampus=(()=>{
    if([28,29,30,31].includes(card)){if(!a||a.seat!==seat)return [];if(card===28)return a.reject===4?one:[];if(card===29)return a.reject===2?one:[];if(card===30)return a.reject===0&&(s.players[1-seat].coal??0)>=2?one:[];return !a.free?one:[];}return one;
   },
   applyCard({id:card,s,seat,p,random}){if(card===26){begin(s,seat,[{kind:'draw',amount:2}],s.stage,random);return true;}
-   if(card===27){removeStatus(p,'gift');startSideDamage(s,1-seat,3,'Give a Little!',false,{keepPending:true},seat);return true;}
+   if(card===27){removeStatus(p,'gift',undefined,'Spent');startSideDamage(s,1-seat,3,'Give a Little!',false,{keepPending:true},seat);return true;}
    if(card===28){s.krampusActivation.multiplier*=2;return true;}
    if(card===29){s.krampusActivation.bonus+=Math.min(4,s.players[1-seat].coal??0);return true;}
    if(card===30){const n=s.players[1-seat].coal??0;if(n>=2)gainCP(p,2);if(n>=4)drawCards(p,1,random,card);return true;}
@@ -102,7 +102,7 @@ const krampus=(()=>{
    if(a.type==='collectGifts'&&(previous.stage!=='krampusChoices'||h?.kind!=='gift'||!h.window||seat!==t.seat))return previous;
    if(a.type==='discardReject'&&(previous.krampusOverflow!==seat||!previous.players[seat].rejects.includes(a.index)))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
-   if(a.type==='spendGift'){removeStatus(p,'gift');begin(s,seat,[{kind:'draw',amount:1}],s.stage,random);}
+   if(a.type==='spendGift'){removeStatus(p,'gift',undefined,'Spent');begin(s,seat,[{kind:'draw',amount:1}],s.stage,random);}
    if(a.type==='activateReject')activate(s,seat,c.reject);
    if(a.type==='krampusFree'){s.krampusTask.queue.shift();activate(s,seat,c.reject,true);}
    if(a.type==='krampusFreeSkip')s.krampusTask.queue.shift();

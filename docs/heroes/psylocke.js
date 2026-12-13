@@ -92,7 +92,7 @@ const psylocke=(()=>{
    if(card===25){startSideDamage(s,1-seat,2,'Shattered!',false,{keepPending:true},seat);return true;}
    if(card===26){s.psyReveal={seat,cards:s.players[1-seat].hand.slice()};return true;}
    if(card===constructId){p.manifestDie=rerollDie(roll,[p.manifestDie],0,false,{owner:seat,actor:seat,source:'Construct'});return true;}
-   if(card===29){removeStatus(p,'agility');blackWidow.half(s,'attack');return true;}
+   if(card===29){removeStatus(p,'agility',undefined,'Spent');blackWidow.half(s,'attack');return true;}
    if(card===30){if(s.pending.manifestBonus)setTrackedHealth(p, bounded(p.hp+s.pending.manifestBonus,60));else s.pending.manifestHeal=true;return true;}
    if(card===31){s.pending.forcedUsed=true;gainCopiedStatus(s,seat,choice.key,s.active);return true;}
    if(card===32){grantStatus(p,'agility');return false;}return false;
@@ -121,7 +121,7 @@ const psylocke=(()=>{
     s.log.unshift(`Manifest adds ${n} attack damage for ${heroNames(s)[seat]}.`);
    }
    if(a.type==='spendInfiltration'){
-    p.infiltration--;const c=rollContext(s);c.dice[choice.index]=rerollDie(roll,c.dice,choice.index,c.scalar,detailDieMeta(c,choice.index,seat,'Infiltration'));
+    removalCapture(p,'infiltration',()=>{p.infiltration--;},'Spent');const c=rollContext(s);c.dice[choice.index]=rerollDie(roll,c.dice,choice.index,c.scalar,detailDieMeta(c,choice.index,seat,'Infiltration'));
     logStatusSpend(s,seat,'infiltration',1,`to reroll defence die ${choice.index+1} to ${c.dice[choice.index]}`);
    }
    if(a.type==='psyRevealDone')s.psyReveal=null;

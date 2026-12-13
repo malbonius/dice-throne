@@ -87,7 +87,7 @@ const sunElf=(()=>{
         case 31:setDial(p,0);return false;
         case 32:increase(p,2);break;
         case 33:
-          removeStatus(p,'chargedGem');
+          removeStatus(p,'chargedGem',undefined,'Spent');
           if(choice.kind==='side')s.sideDamage.prevention=(s.sideDamage.prevention??0)+3;
           else if(choice.kind==='upkeep')preventUpkeepDamage(s,seat,'flat',3);
           else {
