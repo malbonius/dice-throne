@@ -21,82 +21,20 @@ activations now permit their owner's Regift! without reopening general
 non-active-player actions. Insufficient CP is shown if Regift! is held.
 Existing saves, result telemetry and sync are unchanged.
 
-## 0.53.121 (offensive ability layout)
-
-Apply over 0.53.120. The Offensive Roll Phase now orders abilities by their
-printed board panels: left side in row order, right side in column order,
-and Ultimate last. Small/large variants and upgrade extras stay together.
-Wide desktops show both two-by-two sides with the Ultimate centred below;
-narrower desktops use two side-by-side lists and phones use separated
-single-column sections. Passive and defensive panels do not become offence
-buttons. Only display order changes; ability actions retain their original
-engine indices, and gameplay, saves, telemetry and integration are unchanged.
-
-## 0.53.120 (board viewer fit)
-
-Apply over 0.53.119. Rogue, Gunslinger and both Cursed Pirate forms now fill
-the board viewer without the excess transparent margins. Alchemist's
-unnecessary top margin is also removed. Fit and zoom use the visible board
-bounds; original board scans, ability crops and other reference images are
-unchanged. No gameplay, statistics, save format or integration changes.
-
-## 0.53.119 (reason-specific token removals)
-
-Apply over 0.53.118 after Tournament Manager 1.0.17. Newly started
-non-Test games record a separate optional removal packet: confirmed token
-spends, natural resolution, natural expiry, deliberate self/opponent
-removals and their source, successful transfers, cancelled inflictions,
-conversions and unclassified decreases. Phase 5 Shared removals remains
-in the original data for compatibility. No gameplay or rule changes are
-intended; existing saves and results retain their previous coverage.
-
-## 0.53.118 (Phase 5)
-
-- Apply the changed-files patch over 0.53.117 after updating Tournament Manager
-  to 1.0.15. Start a fresh game for full Phase 5 coverage.
-- New optional mechanic packet tracks observed token/resource balances, explicit
-  shared grants/removals, confirmed spends, known inflicted tokens and audited
-  outcomes. Actual Health restored and settlement damage/prevention are grouped
-  by source; mixed attribution stays mixed. Nominal bonuses are separate.
-- Older saves and results retain their existing data. No gameplay rule, save
-  schema or link protocol change; long results still use existing result-file
-  transfer. Test-mode results exclude telemetry.
-
-## 0.53.117
-
-- Correct failed-ability telemetry: a declared ability which loses eligibility
-  before resolution, is replaced with a different declaration, or is abandoned
-  now counts as failed. Reopening the announcement screen while the same
-  ability remains eligible is not a second logical declaration.
-- Blind and Blinding Light failures still count once; activated abilities
-  whose damage is prevented count as activated, not failed.
-- Apply this changed-files patch over 0.53.116. Tournament Manager 1.0.14 remains
-  compatible; no result schema, rules or storage changes. Older recorded results
-  cannot be reliably reconstructed, but compatible saves in progress retain
-  their existing summary and recover any still-pending announcement.
-
-## 0.53.116
-
-- Phase 4 detailed event collection: ordered natural dice, reactive rerolls and non-random changes; source-aware damage settlement, special card movements and CP costs.
-- The optional event packet extends Bridge v1 without changing the existing result, storage or backup schema. For large records, download the full result JSON and import in Tournament Manager 1.0.14 under Settings → Transfers and CSV exports → Import Offline game result.
-- Apply this changed-files patch over 0.53.115. Update the Manager first. Old in-progress matches retain the summary statistics they were already collecting; newly started non-test games acquire event detail.
-
-## 0.53.115
-
-- Optional detailed statistics for newly started non-Test games, paired with Tournament Manager 1.0.13.
-- Actual health and CP changes, resolved damage categories, health progression, ability and standard card usage, offensive and initial defensive natural dice. Legacy saves and result packets remain valid.
-- Apply this changed-files patch over 0.53.114. Update Tournament Manager first; do not clear saved data.
-
-## 0.53.114
-
-- Mesmerize shows a single die and the correct token reference when interrupting a Bleed roll.
-
-Apply this patch over 0.53.113.
-
 ## Previous releases
+
+<!-- Release-note maintenance: keep only the current release in full above; move previous release notes into this table as concise summaries. -->
 
 | Version | Summary |
 |---|---|
+| 0.53.121 | Ordered offensive abilities by physical board panel, kept variants and upgrade extras together, and added responsive desktop left/right layouts with the Ultimate below. |
+| 0.53.120 | Improved board fit and zoom for Rogue, Gunslinger, both Cursed Pirate forms and Alchemist without changing artwork or ability crops. |
+| 0.53.119 | Added optional reason-specific token-removal telemetry (spends, resolution/expiry, self/opponent removals, transfers, cancellations, conversions and unclassified decreases); paired with Manager 1.0.17. |
+| 0.53.118 | Phase 5 source and mechanic telemetry for new non-Test games: status/resource activity, confirmed spends and source-aware damage, healing and prevention; paired with Manager 1.0.15. |
+| 0.53.117 | Counted failed declarations that lose eligibility, are replaced or abandoned; avoided duplicate announcements and retained Blind/Blinding Light failure handling. |
+| 0.53.116 | Phase 4 detailed dice, damage, card and CP events, with optional Bridge v1 event packets and full result-file export; paired with Manager 1.0.14. |
+| 0.53.115 | Added optional match telemetry for health/CP changes, damage, health history, abilities, cards and natural dice in new non-Test games; paired with Manager 1.0.13. |
+| 0.53.114 | Corrected Mesmerize’s single-die display and token reference when interrupting a Bleed roll. |
 | 0.53.113 | Added Krampus’s permanent Reject count and Treant’s Spirit discard previews. |
 | 0.53.112 | Added previews of alternate hero boards and forms. |
 | 0.53.111 | Made Support rerolls optional for the chosen opponent. |
