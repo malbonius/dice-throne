@@ -241,16 +241,17 @@ function cardActor(state) {
   return actor(state);
 }
 
-function rerollDie(roll, dice, index, scalar = false) {
-  const face = roll.forDie ? roll.forDie(dice,index,scalar) : roll();
+function rerollDie(roll, dice, index, scalar = false, meta) {
+  const face = roll.detailReroll ? roll.detailReroll(dice,index,scalar,meta) : roll.forDie ? roll.forDie(dice,index,scalar) : roll();
   roll.onReroll?.(dice, index, scalar);
   return face;
 }
 
 // The app can pause an action at the first roll while the engine and its tests
 // continue to accept an ordinary synchronous die roller.
-function rollBatch(roll, count, owners, source) {
+function rollBatch(roll, count, owners, source, meta) {
   if (!count) return [];
+  if (roll.detailBatch) return roll.detailBatch(count,owners,source,meta);
   if (roll.requestBatch) return roll.requestBatch(count, owners, source);
   return Array.from({length: count}, () => roll());
 }
@@ -260,3 +261,40 @@ function rollBatch(roll, count, owners, source) {
 function rollToken(roll, token, seat, count = 1, owners) {
   return rollBatch(roll, count, owners, {token, seat});
 }
+
+// The supplied roller is wrapped per transition, not globally. Natural values
+// are captured before Hex, face replacements, or other deterministic effects.
+function detailRoller(previous,action,original){
+ const events=[];
+ const effective=action.type==='passResponse'?previous.response?.action??action:action;
+ const label=effective.type==='playCard'&&Number.isInteger(effective.id)?'Card '+effective.id:effective.type;
+ const push=(kind,owner,actor,before,after,index,source)=>{
+  if(Number.isInteger(after)&&after>=1&&after<=(kind==='change'?100:6)&&Number.isInteger(before)&&before>=0&&before<=100)
+    events.push([previous.turn,detailDiceKinds.indexOf(kind),detailSeat(owner),detailSeat(actor),before,after,Number.isInteger(index)&&index>=0?index+1:0,String(source??label??'Unknown')]);
+ };
+ const roll=()=>{const face=original();push('supplementary',2,2,0,face,undefined,label);return face;};
+ // Preserve callbacks, including pauses before dice and the test replay roller.
+ if(original.requestBatch)roll.requestBatch=(...args)=>original.requestBatch(...args);
+ if(original.forDie)roll.forDie=(...args)=>original.forDie(...args);
+ if(original.onReroll)roll.onReroll=(...args)=>original.onReroll(...args);
+ roll.detailSingle=(owner,source,kind,index,actor)=>{const face=original();push(kind,owner,actor??owner,0,face,index,source);return face;};
+ roll.detailBatch=(count,owners,source,meta)=>{
+  const faces=original.requestBatch?original.requestBatch(count,owners,source):Array.from({length:count},()=>original());
+  faces.forEach((face,i)=>{const owner=owners?.[i]??meta?.owner??source?.seat;
+   push(meta?.kind??'supplementary',owner,meta?.actor??source?.seat??owner,0,face,i,meta?.source??(source?.token?statusLabel(source.token):source?.id!=null?'Card '+source.id:source?.ace?'Ace '+source.ace:label));});
+  return faces;
+ };
+ roll.detailReroll=(dice,index,scalar,meta)=>{
+  const before=dice[index]??0,face=original.forDie?original.forDie(dice,index,scalar):original();
+  push(meta?.kind??'reactiveReroll',meta?.owner,meta?.actor,before,face,index,meta?.source??label);return face;
+ };
+ roll.detailChange=(ctx,index,value,actor,source)=>{push('change',dieOwner(ctx,index),actor,ctx.dice[index]??0,value,index,source??label);return value;};
+ return {roll,commit(next){if(next===previous||!next.telemetryDetail||!events.length)return;
+  // A response handoff can share the previous object. Never mutate an earlier save.
+  if(next.telemetryDetail===previous.telemetryDetail)next.telemetryDetail=structuredClone(next.telemetryDetail);
+  const d=next.telemetryDetail;for(const event of events){const source=event.pop();d.dice.push([...event,detailSource(d,source)]);}
+ }};
+}
+function detailSingle(roll,owner,source,kind='supplementary',index,actor){return roll.detailSingle?roll.detailSingle(owner,source,kind,index,actor):roll();}
+function detailDieMeta(ctx,index,actor,source,kind='reactiveReroll'){return {owner:dieOwner(ctx,index),actor,source,kind};}
+function detailChange(roll,ctx,index,value,actor,source){return roll.detailChange?roll.detailChange(ctx,index,value,actor,source):value;}

@@ -83,7 +83,7 @@ function logStatusSpend(state, seat, key, amount = 1, detail = '') {
 const paladinBuffs=['protect','retribution','crit','accuracy'];
 const statusLabel = s=>s==='rps'?'RPS':s==='donut'?'Donut':s==='onomatopoeia'?'Onomatopoeia':s==='cheer'?'Cheer':s==='eggNog'?'Egg Nog':s==='strengthOcean'?'Strength of the Ocean':s==='strengthMountain'?'Strength of the Mountain':s==='strengthSky'?'Strength of the Sky':s==='windShear'?'Wind Shear':s==='ionicEnergy'?'Ionic Energy (1)':s==='ionicEnergy2'?'Ionic Energy (2)':s==='forceField'?'Force Field':s==='flameBlast'?'Flame Blast':s==='phoenixBurn'?'Phoenix Burn':s==='iceShard'?'Ice Shard':s==='diceCube'?'Dice Cube':s==='battlePlan'?'Battle Plan':s==='focusFire'?'Focus Fire':s==='probabilityManipulation'?'Probability Manipulation':s==='realityWarp'?'Reality Warp':s==='bagOfTricks'?'Bag of Tricks':s==='dejaVu'?'Déjà Vu':s==='crimsonBands'?'Crimson Bands':s==='cosmicRay'?'Cosmic Ray':s==='cosmicFlare'?'Cosmic Flare':s==='covertOps'?'Covert Ops':s==='timeBomb'?'Time Bomb':s==='kineticEnergy'?'Kinetic Energy':s==='vibraniumSuit'?'Vibranium Suit':s==='chargedGem'?'Charged Gem':s==='sunMarked'?'Sun Marked':s==='guardBreak'?'Guard Break':s==='regenerate1'?'Regenerate (1)':s==='regenerate'?'Regenerate (2)':s==='decrepify'?'Decrep-ify':s==='grim'?'Grim Pursuit':s==='nyraBond'?'Nyra’s Bond':s==='tactical'?'Tactical Advantage':s==='backStrike'?'Back Strike':s==='bloodPower'?'Blood Power':s==='mesmerize'?'Mesmerize':s==='blindingLight'?'Blinding Light':s==='holyPresence'?'Holy Presence':s==='powderKeg'?'Powder Keg':s==='doubloon'?'Cursed Doubloon':s==='barbed'?'Barbed Vine':s==='smoke'?'Smoke Bomb':s==='delayedPoison'?'Delayed Poison':s==='blessing'?'Blessing of Divinity':s==='fireMastery'?'Fire Mastery':s==='sneak'?'Sneak Attack':s[0].toUpperCase()+s.slice(1);
 const statusCap=(p,key)=>['donut','onomatopoeia'].includes(key)?2:key==='rps'?1:key==='cheer'?3:key==='eggNog'?5:mysticBrawler.keys.includes(key)?mysticBrawler.caps[key]:key==='coal'?4:key==='gift'?3:alchemist.types.includes(key)?alchemist.limits[key]:key==='rage'?3:key==='tornado'?4:key==='influence'?3:key==='skyward'?2:['ionicEnergy','ionicEnergy2'].includes(key)?rogue.cap(p):key==='infiltration'?2:key==='acuity'?4:key==='flameBlast'?5:key==='iceShard'?5:key==='diceCube'?2:key==='dissolution'?2:key==='battlePlan'?4:key==='support'?3:key==='focusFire'?2:key==='electrokinesis'?4:key==='probabilityManipulation'?2:key==='crackle'?3:key==='spellbound'?3:['illusion','bagOfTricks'].includes(key)?2:key==='premonition'?3:key==='cosmicRay'||key==='radiance'?2:key==='cosmicFlare'?3:key==='covertOps'?3:['agility','timeBomb'].includes(key)?2:key==='kineticEnergy'?(p.upgrades?.['Energy Absorption']?7:8):key==='feather'?(p.featherCap??5):key==='dreadful'?5:key==='synth'?7:key==='tactical'?(p.tacticalCap??5):key==='bloodPower'?5:key==='chi'?(p.chiCap??5):key==='fireMastery'?(p.masteryCap??5):['delayedPoison','wither','holyPresence','bleed','reload','honor','shame','prey','wound','regenerate','regenerate1','guardBreak'].includes(key)?2:['evasive','poison','cleanse','ninjutsu','nanite','flight','grim'].includes(key)?3:1;
-const grantStatus = (p,key,amount=1)=>{
+const grantStatus = (p,key,amount=1,sourceSeat)=>{
  if(alchemist.types.includes(key))return;
  if(psylocke.blockDirect(p,key,amount))return;
  if(['ionicEnergy','ionicEnergy2'].includes(key)){rogue.rawGain(p,key,amount);return;}
@@ -94,6 +94,7 @@ const grantStatus = (p,key,amount=1)=>{
  if(key==='regenerate1'){p.regenerate1=(p.regenerate1??0)+Math.min(amount,2-druid.regenTotal(p));return;}
  const prior=p[key]||0, cap=statusCap(p,key);
  p[key]=cap>1?bounded(prior+amount,cap):true;
+ detailStatusGrant(p,key,prior,sourceSeat);
  if(key==='chi')p.chiFresh=(p.chiFresh??0)+p.chi-prior;
 };
 const removeStatus = (p,key,tokenId)=>{if(alchemist.types.includes(key)){alchemist.remove(p,key,tokenId);return;}if(key==='spellbound'){loki.removeBound(p,tokenId);return;}if(key==='bagOfTricks'){loki.removeBag(p,tokenId);return;}if(key==='covertOps'||key==='cosmicRay')return;if(key==='timeBomb'){blackWidow.removeBomb(p,tokenId);return;}p[key]=statusCap(p,key)>1?Math.max(0,(p[key]||0)-1):false;if(key==='shadows')p.shadowsStarted=false;if(key==='chi')p.chiFresh=Math.max(0,(p.chiFresh??0)-1);};
@@ -120,10 +121,10 @@ function drawCards(p,count,random,excluded) {
    if(p.noDeckReshuffle) break;
    const refill=p.discard.filter(id=>id!==excluded);
    if(!refill.length) break;
-   p.deck=shuffle(refill,random);
+   detailCard(p,'recycle',refill);p.deck=shuffle(refill,random);
    p.discard=p.discard.filter(id=>id===excluded);
   }
-  p.hand.push(p.deck.pop());
+  const drawn=p.deck.pop();p.hand.push(drawn);detailCard(p,'draw',drawn);
   telemetryAdd(p,'drawn');
  }
 }
@@ -177,7 +178,7 @@ const isMain=s=>s.stage==='main1'||s.stage==='main';
 function discardRandom(p,random){
  if(!p.hand.length)return;
  const [discarded]=p.hand.splice(Math.floor(random()*p.hand.length),1);
- p.discard.push(discarded);
+ p.discard.push(discarded);detailCard(p,'discard',discarded);
  return discarded;
 }
 const attackLocked=s=>s.pending?.rollLock||s.deadpoolTask?.locked||s.deadpoolFourthResume?.locked||s.santaTask?.locked||s.santaNogRoll?.locked||s.mysticTask?.locked||s.krampusTask?.locked||s.krampusActivation?.locked||s.jeanTask?.locked||s.pending?.ultimate&&['jeanAbility','jeanResolved','psyAbility','paralyzeAfter','rogueAbility','rogueInfluence','rogueSkyward','stormCharge','stormAbility','stormResolved','stormChoices','deadpoolAbility','deadpoolPrepared','deadpoolResolved','santaAbility','santaTarget','santaRoll','santaPrepared','mysticAbility','mysticStrongTarget','mysticContest','mysticPrepared','mysticResolved','krampusAbility','krampusPrepared','krampusResolved','alchemistAbility','alchemistChoices','alchemistPotions','alchemistDefence','wolverineAbility','wolverineResolved','wolverineBarrage','wolverineRemove','wolverineSevere','alphaRoll'].includes(s.stage)||s.iceTask?.locked||s.pending?.ultimate&&['iceAbility','iceResolved'].includes(s.stage)||s.gambitTask?.locked||s.pending?.ultimate&&s.stage==='gambitAbility'||s.cyclopsTask?.locked||s.pending?.ultimate&&s.stage==='cyclopsAbility'||s.thorTask?.locked||s.pending?.ultimate&&s.stage==='thorAbility'||s.lokiBag?.locked||s.pending?.ultimate&&['lokiChoices','lokiAbility'].includes(s.stage)||s.pending?.ultimate&&['strangeSpells','strangeAbility'].includes(s.stage)||s.cosmicRayRoll?.locked||s.pending?.ultimate&&['widowAbility','widowSearch'].includes(s.stage)||s.sideDamage?.pantherLocked||s.pending?.ultimate&&s.stage==='pantherAbility'||(s.pending?.ultimate||s.pending?.stun)&&s.stage==='sunMarked'||s.pending?.ultimate&&['forgeSearch','forgeAbility'].includes(s.stage)||s.pending?.ultimate&&s.stage==='duelMove'||s.ravenActivation?.locked||s.pending?.ultimate&&['ravenAbility','prey','druidReady'].includes(s.stage)||s.undeadRoll?.resume==='locked'||s.stage==='undeadRemove'&&s.undeadResume==='locked'||s.stage==='locked'||s.horseRoll?.resume==='locked'||s.gunReload?.resume==='locked'||s.artRoll?.resume==='locked'||s.seraphRoll?.resume==='locked'||s.stage==='sideDamage'&&s.sideDamage.resume==='locked'||s.ninjutsuReturnStage==='locked'||s.pending?.ultimate&&['sneakOffer','growSpirits','evasion'].includes(s.stage);
@@ -538,10 +539,10 @@ function flushPowderKegs(state) {
  if(state.sideDamage || state.stage==='finished' || !state.powderExplosions?.length) return state;
  const event=state.powderExplosions.shift();
  const seat=typeof event==='number'?event:event.seat;
- startSideDamage(state,seat,3,'Powder Keg',false,{keepPending:true,pantherLocked:event.locked});
+ startSideDamage(state,seat,3,'Powder Keg',false,{keepPending:true,pantherLocked:event.locked},event.detailOwner);
  return state;
 }
-function grantPirateStatus(state,seat,status,afterRoll=false) {
+function grantPirateStatus(state,seat,status,afterRoll=false,sourceSeat) {
  if(psylocke.block(state,state.players[seat],status))return;
  if(['support','battlePlan'].includes(status)){cyclops.gain(state,seat,status);return;}
  if(['acuity','flameBlast'].includes(status)){jeanGrey.gain(state,seat,status);return;}
@@ -552,10 +553,10 @@ function grantPirateStatus(state,seat,status,afterRoll=false) {
  if(status==='webbed'){spiderMan.inflict(state,seat);return;}
  const player=state.players[seat];
  if(status==='powderKeg'&&player.powderKeg)
-  (state.powderExplosions??=[]).push({seat,locked:!!attackLocked(state)});
+  (state.powderExplosions??=[]).push({seat,locked:!!attackLocked(state),...(state.telemetryDetail?{detailOwner:detailStatusOwner(state.players[seat],'powderKeg')}:{})});
  if(afterRoll&&['defence','defenceResponse'].includes(state.stage))
-  grantAttackStatus(state,player,status);
- else grantStatus(player,status);
+  grantAttackStatus(state,player,status,1,sourceSeat);
+ else grantStatus(player,status,1,sourceSeat);
 }
 const titheDrawCost=p=>p.upgrades?.Tithe?2:3;
 function titheChoices(s,seat) {
@@ -708,7 +709,7 @@ function applyTactical(s,seat,option,roll,random){
    case 'cp': gainCP(p,1);break;
    case 'reroll': {
      const ctx=rollContext(s), before=ctx.dice.slice();
-     ctx.dice[option.index]=rerollDie(roll,ctx.dice,option.index,ctx.scalar);
+     ctx.dice[option.index]=rerollDie(roll,ctx.dice,option.index,ctx.scalar,detailDieMeta(ctx,option.index,seat));
      if(ctx.scalar)s.effectDie=ctx.dice[0];
      releaseChangedAnnouncement(s,ctx,before);
      s.log.unshift(`${names[seat]} rerolls die ${option.index+1} to ${ctx.dice[option.index]}.`);
@@ -826,19 +827,20 @@ const hasEffectResponse=(s,seat)=>{
 };
 const hasResponse=(s,seat)=>hasEffectResponse(s,seat)||!!handPlays(s,seat).length;
 const isSelling=s=>s.cards&&!s.deadpoolTask&&!s.deadpoolRps&&!s.deadpoolDonutRoll&&!s.deadpoolLucky&&!s.santaRemoval&&!s.santaTask&&!s.santaRoll&&!s.santaNogRoll&&!s.santaGift&&!s.mysticTask&&!s.mysticContest&&!s.krampusTask&&!s.krampusActivation&&s.krampusOverflow===undefined&&!alchemist.busy(s)&&!s.wolverineGain&&!s.wolverineRageRoll&&!s.alphaRoll&&!s.wolverineIntimidate&&!s.stormTask&&!s.rogueGain&&!s.rogueRoll&&!s.psyReveal&&!s.jeanTask&&!s.jeanBurnRoll&&!s.iceTask&&!s.iceFreezeChoice&&!s.gambitTask&&!s.gambitRoll&&!s.cyclopsTask&&!s.thorTask&&!s.thorOverflow&&!s.conjureTask&&!s.scarletJinx&&!s.lokiTask&&!s.lokiBag&&!s.lokiIllusion&&!s.strangeTask&&!s.premonitionTask&&!s.cosmicRayRoll&&!s.cosmicRayOverflow&&!s.widowTask&&!s.widowReveal&&!s.widowAgility&&!s.widowBombRoll&&!s.forgeTask&&!s.shapeOverflow&&!s.ravenFeathers && (isMain(s)||s.stage==='discard')&&!s.mainAction&&!s.mainChoice&&!s.cardRoll&&!s.artRoll&&!s.bloodOverflow&&!s.honorOverflow&&!s.tacticalOverflow&&!s.tacticalRemoval&&!s.retry&&!s.response;
-function grantAttackStatus(s,defender,key,amount=1){
+function grantAttackStatus(s,defender,key,amount=1,sourceSeat){
  if(psylocke.block(s,defender,key,amount))return;
  const p=s.pending;
  if(s.stage==='targeting'&&p.grossDamage===undefined){
   const statuses=p.cardStatuses??={};
   statuses[key]=(statuses[key]??0)+amount;
+  if(s.telemetryDetail){const origins=p.detailCardOrigins??={},owner=detailSeat(sourceSeat);origins[key]=Object.hasOwn(origins,key)&&origins[key]!==owner?2:owner;}
   return;
  }
  if(['defence','defenceResponse'].includes(s.stage) && !p.incomingStatus.includes(key)){
   p.incomingStatus.push(key);
   p.priorStatus[key]=defender[key]||0;
  }
- grantStatus(defender,key,amount);
+ grantStatus(defender,key,amount,sourceSeat);
 }
 function completeCardRoll(s,roll,random,add){
  const {id,seat,dice:rawDice,target,roller}=s.cardRoll;
@@ -874,7 +876,7 @@ function applyCard(s,seat,id,choice,roll,random,add,bypassSanta=false) {
    p.coveredUpgrades??=[];
    p.coveredUpgrades.push(p.upgrades[c.slot]);
   }
-  p.upgrades[c.slot]=id;
+  p.upgrades[c.slot]=id;detailCard(p,'install',id);
   if(hero===blackPanther.id&&c.slot==='Energy Absorption')blackPanther.gain(p,0);
   return;
  }
@@ -895,7 +897,7 @@ function applyCard(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   removeStatus(s.players[choice.target],choice.status,choice.tokenId);
   if(choice.status==='prey')removePreyBonus(s,choice.target,choice.preyIndex);
   if(choice.status==='barbed'&&choice.target===s.active)s.vineAttempts=0;
-  if(id===1)grantPirateStatus(s,1-choice.target,choice.status);
+  if(id===1)grantPirateStatus(s,1-choice.target,choice.status,false,seat);
   if(choice.status==='bounty')removeBountyBonus(s,choice.target);
   if(choice.status==='shadows'&&choice.target!==s.active&&s.stage==='damage'&&s.pending?.shadowSkippedDefence&&!s.pending.parlayBlocked&&!s.players[choice.target].shadows){
    s.pending.shadowSkippedDefence=false;s.stage='defence';
@@ -956,12 +958,12 @@ function applyCard(s,seat,id,choice,roll,random,add,bypassSanta=false) {
  if(!ctx)return;
  const {dice}=ctx, before=dice.slice();
  if(id===12||id===16){
-  dice[choice.i]=rerollDie(roll,dice,choice.i,ctx.scalar);
-  if(Number.isInteger(choice.j))dice[choice.j]=rerollDie(roll,dice,choice.j);
+  dice[choice.i]=rerollDie(roll,dice,choice.i,ctx.scalar,detailDieMeta(ctx,choice.i,seat,c.name));
+  if(Number.isInteger(choice.j))dice[choice.j]=rerollDie(roll,dice,choice.j,false,detailDieMeta(ctx,choice.j,seat,c.name));
   else if(id===12)s.retry={seat,before};
  } else {
-  dice[choice.i]=choice.v;
-  if(Number.isInteger(choice.j))dice[choice.j]=choice.w;
+  dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,c.name);
+  if(Number.isInteger(choice.j))dice[choice.j]=detailChange(roll,ctx,choice.j,choice.w,seat,c.name);
  }
  if(ctx.scalar)s.effectDie=dice[0];
  add(`${names[seat]} changes the roll to ${dice.join(', ')}.`);
@@ -1018,8 +1020,8 @@ function sameCardChoice(first,second){
 function playOneCard(s,seat,id,choice,roll,random,add,chooseRecipient,confirmedChoice){
  const names=heroNames(s),p=s.players[seat],c=seatCard(s,seat,id);
  const paid=price(s,seat,id);
- setTrackedCP(p, p.cp-(paid),'card');
- telemetryAdd(p,'played');telemetryAdd(p,'cardCP',paid);if(c.phase==='upgrade')telemetryAdd(p,'upgrades');
+ setTrackedCP(p, p.cp-(paid),'card',c.name);
+ telemetryAdd(p,'played');telemetryAdd(p,'cardCP',paid);detailCard(p,'play',id);if(c.phase==='upgrade')telemetryAdd(p,'upgrades');
  heroRoster[heroId(s,seat)].onCardPlayed?.(s,seat,id);
  p.hand.splice(p.hand.indexOf(id),1);
  if(c.phase!=='upgrade')p.discard.push(id);
@@ -1382,7 +1384,7 @@ function startSeraphRoll(s,seat,kind,count,roll){
  s.stage='seraphRoll';
 }
 function startArtRoll(s,seat,kind,count,roll) {
- s.artRoll={seat,kind,dice:rollBatch(roll,count),resume:s.stage};
+ s.artRoll={seat,kind,dice:rollBatch(roll,count,undefined,undefined,{owner:seat,source:kind}),resume:s.stage};
  s.stage='artRoll';
 }
 function commitAttackShame(state) {
@@ -1400,7 +1402,10 @@ function commitAttackShame(state) {
 
 function transition(previous, action, roll, random=Math.random, responseMode=false){
  const context=psylocke.enter(previous,action);
- try{return observeMatchTelemetry(previous,transitionStep(previous,action,roll,random,responseMode));}finally{psylocke.leave(context);}
+ try{const recorder=previous.telemetryDetail?detailRoller(previous,action,roll):null;
+  const next=observeMatchTelemetry(previous,transitionStep(previous,action,recorder?.roll??roll,random,responseMode));
+  recorder?.commit(next);return next;
+ }finally{psylocke.leave(context);}
 }
 function inlineEffectSeat(view) {
  if(view.supportReroll||view.response||!view.cards||attackLocked(view)||view.retry)return null;
@@ -1474,7 +1479,7 @@ function transitionStep(previous, action, roll, random, responseMode){
    blackWidow.refresh(next);spiderMan.refresh(next);
    if(next.stage!=='finished'&&!next.sideDamage&&!next.widowTask&&!next.widowReveal&&next.widowExplosions?.length){
      const event=next.widowExplosions.shift();
-     startSideDamage(next,event.seat,4,'Time Bomb',false,{keepPending:true,pantherLocked:event.locked});
+     startSideDamage(next,event.seat,4,'Time Bomb',false,{keepPending:true,pantherLocked:event.locked},event.detailOwner);
    }
    const hit=next.pending, player=next.players[next.active];
    if(hit&&(hit.kineticBonus!==undefined||player.kineticEnergy!==undefined)&&hit.grossDamage!==undefined&&!['main','main1','discard','finished','postHit'].includes(next.stage)&&!hit.kineticSettled){
@@ -1491,14 +1496,14 @@ function transitionStep(previous, action, roll, random, responseMode){
        gainCP(p,2);
        drawCards(p,2,random);
        next.log.unshift(`${heroNames(next)[seat]} bursts Kinetic Energy, gaining 2 CP and drawing 2 cards.`);
-       startSideDamage(next,1-seat,5,'Kinetic Energy',false,{keepPending:true,pantherLocked:locked});
+       startSideDamage(next,1-seat,5,'Kinetic Energy',false,{keepPending:true,pantherLocked:locked},seat);
      }
    }
  }
  if(next!==previous){
    next.players.forEach((p,seat)=>{const old=previous.players[seat];if((old.cursed!==p.cursed||old.werewolf!==p.werewolf)&&p.boundAbilities?.length){p.boundAbilities=[];loki.sync(p);}});
    if(next.stage!=='finished'&&!next.sideDamage&&next.spiderWebHits?.length){
-     const event=next.spiderWebHits.shift();startSideDamage(next,event.target,2,'Webbed',false,{keepPending:true,pantherLocked:event.locked});
+     const event=next.spiderWebHits.shift();startSideDamage(next,event.target,2,'Webbed',false,{keepPending:true,pantherLocked:event.locked},event.source);
    }
    if(next.pending?.scarletWarpApplied&&!next.players[1-next.active].realityWarp)next.pending.realityWarp=false;
    loki.pump(next);doctorStrange.pump(next);thor.pump(next);thor.refresh(next);cyclops.pump(next,random);cyclops.refresh(next);gambit.pump(next,roll,random);iceman.pump(next,random);jeanGrey.pump(next,random);storm.pump(next);wolverine.pump(next);alchemist.pump(next,random);krampus.pump(next,random);mysticBrawler.pump(next,random);mysticBrawler.refresh(next);santa.pump(next,random);deadpool.pump(next,random);iceman.freeze(next);
@@ -1597,7 +1602,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       s.log.unshift(`Dawn adds ${p.sunDial} damage.`);
     } else {
       removeStatus(p,'chargedGem');
-      s.sunGemRoll={dice:[roll()],resume:s.stage};
+      s.sunGemRoll={dice:[detailSingle(roll,s.active,'Charged Gem')],resume:s.stage};
       s.stage='sunGemRoll';
     }
     return s;
@@ -1625,7 +1630,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       raveness.activate(s,seat,1,s.ravenFeathers?'featherSpent':undefined);
     } else {
       const dice=s.nevermoreRoll.dice;
-      dice[0]=option.kind==='reroll'?rerollDie(roll,dice,0):dice[0]+(option.kind==='up'?1:-1);
+      dice[0]=option.kind==='reroll'?rerollDie(roll,dice,0,false,{owner:s.nevermoreRoll.target,actor:seat,source:'Feather'}):detailChange(roll,{dice,seat:s.nevermoreRoll.target},0,dice[0]+(option.kind==='up'?1:-1),seat,'Feather');
     }
     s.log.unshift(`${heroNames(s)[seat]} spends ${option.cost} Feather to ${option.label.toLowerCase()}.`);
     return s;
@@ -1641,25 +1646,25 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       s.response=null;
       const {kind,card}=option;
       if(kind==='draw'){
-        setTrackedCP(p, p.cp-(3),'effect');
+        setTrackedCP(p, p.cp-(3),'effect','Mine draw');
         p.minesDrawTurn=s.turn;
         drawCards(p,1,random);
       } else if(kind==='deposit'){
         p.hand.splice(p.hand.indexOf(card),1);
-        p.forgeOre.push(card);
+        p.forgeOre.push(card);detailCard(p,'store',card);
       } else if(kind==='craft'){
         p.armor[option.slot]=option.tier;
         p.forgeOre=p.forgeOre.filter(id=>!option.ids.includes(id));
-        p.deck.unshift(...option.ids);
+        p.deck.unshift(...option.ids);detailCard(p,'returnDeck',option.ids);
       } else {
         p.forgeOre.splice(p.forgeOre.indexOf(card),1);
-        p.discard.push(card);
+        p.discard.push(card);detailCard(p,'release',card);
         if(kind==='heal')setTrackedHealth(p, bounded(p.hp+1,60));
         if(kind==='cp')gainCP(p,1);
         if(kind==='oreDraw')drawCards(p,2,random,card);
         if(kind==='reroll'||kind==='six'){
           const ctx=rollContext(s), before=ctx.dice.slice();
-          ctx.dice[option.index]=kind==='reroll'?rerollDie(roll,ctx.dice,option.index,ctx.scalar):6;
+          ctx.dice[option.index]=kind==='reroll'?rerollDie(roll,ctx.dice,option.index,ctx.scalar,detailDieMeta(ctx,option.index,seat,'Ore')):detailChange(roll,ctx,option.index,6,seat,'Ore');
           if(ctx.scalar)s.effectDie=ctx.dice[0];
           releaseChangedAnnouncement(s,ctx,before);
         }
@@ -1711,7 +1716,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         s.log.unshift('Grim Pursuit grants an additional Roll Attempt.');
       } else {
         p.grimDamageTurn=s.turn;
-        s.horseRoll={seat,dice:rollBatch(roll,5),resume:s.stage};
+        s.horseRoll={seat,dice:rollBatch(roll,5,undefined,undefined,{owner:seat,source:'Head Toss'}),resume:s.stage};
         s.stage='horseRoll';
       }
       return s;
@@ -1733,7 +1738,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       s.response=null;
       p.nyra.rerollTurn=s.turn;
       huntress.changeHealth(p,-1);
-      ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar);
+      ctx.dice[index]=rerollDie(roll,ctx.dice,index,ctx.scalar,detailDieMeta(ctx,index,seat));
       if(ctx.scalar)s.effectDie=ctx.dice[0];
       releaseChangedAnnouncement(s,ctx,before);
       s.log.unshift(`Nyra takes 1 damage. Huntress rerolls die ${index+1} to ${ctx.dice[index]}.`);
@@ -1764,7 +1769,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous);
       s.response=null;
       removeStatus(s.players[seat],'backStrike');
-      s.samuraiRoll={seat,dice:[roll()],resume:s.stage};
+      s.samuraiRoll={seat,dice:[detailSingle(roll,seat,'Samurai roll')],resume:s.stage};
       s.stage='samuraiRoll';
       s.log.unshift(`${heroNames(s)[seat]} spends Back Strike.`);
       return s;
@@ -1774,7 +1779,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous);
       s.response=null;
       removeStatus(s.players[seat],'reload');
-      s.gunReload={seat,dice:[roll()],resume:s.stage,used:[],extra:0};
+      s.gunReload={seat,dice:[detailSingle(roll,seat,'Reload')],resume:s.stage,used:[],extra:0};
       s.stage='gunReload';
       s.log.unshift(`${heroNames(s)[seat]} spends Reload.`);
       return s;
@@ -1799,7 +1804,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous);
       s.response=null;
       removeStatus(s.players[seat],'mesmerize');
-      s.mesmerizeRoll={seat,dice:[roll()],resume:s.stage};
+      s.mesmerizeRoll={seat,dice:[detailSingle(roll,seat,'Mesmerize')],resume:s.stage};
       s.stage='mesmerizeRoll';
       s.log.unshift(`${heroNames(s)[seat]} spends Mesmerize.`);
       return s;
@@ -1824,11 +1829,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       p.synth-=selected.cost;
       if(key==='nanite'){
         if(seat===s.active&&hit?.incomingStatus&&['defence','defenceResponse'].includes(s.stage))
-          grantAttackStatus(s,s.players[1-seat],'nanite');
-        else grantStatus(s.players[1-seat],'nanite');
+          grantAttackStatus(s,s.players[1-seat],'nanite',1,seat);
+        else grantStatus(s.players[1-seat],'nanite',1,seat);
       } else if(key==='nano'){
         artificer.upkeep(s).nanoTurn=s.turn;
-        artificer.detonate(s).forEach((amount,target)=>queueUpkeepDamage(s,target,'Nanobot',amount));
+        artificer.detonate(s).forEach((amount,target)=>queueUpkeepDamage(s,target,'Nanobot',amount,seat));
       } else if(key==='shock'){
         p.shockTurn=s.turn;
         addAttackDamage(hit,3);
@@ -1848,12 +1853,12 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(draw?!choices.draw:!Number.isInteger(action.index)||!choices.dice?.[action.index])return previous;
       const s=structuredClone(previous),p=s.players[seat];
       if(draw){
-        setTrackedCP(p, p.cp-(titheDrawCost(p)),'effect');
+        setTrackedCP(p, p.cp-(titheDrawCost(p)),'effect','Tithe draw');
         drawCards(p,1,random,pendingRollCard(s,seat));
       } else {
-        setTrackedCP(p, p.cp-1,'effect');
+        setTrackedCP(p, p.cp-1,'dice','Tithe reroll');
         const ctx=rollContext(s),before=ctx.dice.slice();
-        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar);
+        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar,detailDieMeta(ctx,action.index,seat));
         if(ctx.scalar)s.effectDie=ctx.dice[0];
         releaseChangedAnnouncement(s,ctx,before);
       }
@@ -1872,7 +1877,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(action.type==='seedling'){
         spendSpirit(p,'seedling');
         const ctx=rollContext(s),before=ctx.dice.slice();
-        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar);
+        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar,detailDieMeta(ctx,action.index,seat));
         if(ctx.scalar)s.effectDie=ctx.dice[0];
         releaseChangedAnnouncement(s,ctx,before);
       } else if(action.type==='dryadPrevent'){
@@ -1884,10 +1889,10 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(hit.grossDamage!==undefined){hit.grossDamage+=3;updateDamage(hit);}
       } else if(action.type==='wellspring'){
         removeStatus(p,'wellspring');
-        s.cardRoll={seat,id:null,dice:[roll()]};
+        s.cardRoll={seat,id:null,dice:[detailSingle(roll,seat,'Wellspring')]};
       } else {
         spendSpirit(p,'sapling');
-        if(action.type==='saplingDraw'){setTrackedCP(p, p.cp-1,'effect');drawCards(p,1,random,pendingRollCard(s,seat));}
+        if(action.type==='saplingDraw'){setTrackedCP(p, p.cp-1,'effect','Sapling draw');drawCards(p,1,random,pendingRollCard(s,seat));}
         else {setTrackedHealth(p, bounded(p.hp+1,60));gainCP(p,1);}
       }
       const label=action.type==='saplingDraw'?'sapling':action.type==='dryadPrevent'?'dryad':action.type;
@@ -1899,7 +1904,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const s=structuredClone(previous),token=action.type==='evadeSide'?'evasive':action.type;
       removeStatus(s.players[seat],token);
       s.response=null;
-      s.effectDie=roll();
+      s.effectDie=detailSingle(roll,seat,token);
       if(token==='ninjutsu'){
         s.ninjutsuReturnStage=s.stage;
         s.stage='ninjutsuRoll';
@@ -1986,7 +1991,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(action.type==='sell'){
       if(!isSelling(previous)||!previous.players[previous.active].hand.includes(action.id))return previous;
       const state=structuredClone(previous),p=state.players[state.active];
-      p.hand.splice(p.hand.indexOf(action.id),1);p.discard.push(action.id);gainCP(p,1);telemetryAdd(p,'sold');
+      p.hand.splice(p.hand.indexOf(action.id),1);p.discard.push(action.id);gainCP(p,1);telemetryAdd(p,'sold');detailCard(p,'sell',action.id);
       state.log.unshift(`${heroNames(state)[state.active]} sells ${seatCard(state,state.active,action.id).name} for 1 CP.`);
       return state;
     }
@@ -2021,7 +2026,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     state.stage=state.ninjutsuReturnStage;
     if(outcome==='delayedPoison'){
       if(p.grossDamage===undefined)p.delayedPoison=(p.delayedPoison??0)+1;
-      else grantAttackStatus(state,defender,'delayedPoison');
+      else grantAttackStatus(state,defender,'delayedPoison',1,state.active);
     } else if(outcome==='undefendable'){
       p.undefendable=true;
       if(state.stage==='defence')state.stage='damage';
@@ -2047,7 +2052,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(hit?.cursedChecked)return;
     if(hit)hit.cursedChecked=true;
     if(defender.cursed&&!attack&&!attackLocked(state)){
-      psylocke.withoutAbility(state,()=>grantPirateStatus(state,state.active,'powderKeg'));
+      psylocke.withoutAbility(state,()=>grantPirateStatus(state,state.active,'powderKeg',false,1-state.active));
       add(`${names[1-state.active]} inflicts Powder Keg through Cursed.`);
     }
   }
@@ -2104,7 +2109,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(state.cards&&attack&&hit?.spiderSettled&&attacker.combo&&attacker.comboTurn!==state.turn&&attacker.hp&&defender.hp)state.stage='spiderCombo';
     if(iceman.path(state))state.stage='iceGlideOffer';
     if(hit?.santaExtra&&!hit.santaExtraDone&&attacker.hp&&defender.hp){hit.santaExtraDone=true;state.stage='santaExtraRoll';}
-    if(damage)startSideDamage(state,state.active,damage,'Barbed Vine');
+    if(damage)startSideDamage(state,state.active,damage,'Barbed Vine',false,{},detailStatusOwner(state.players[state.active],'barbed'));
   }
   function gainMastery(p) {
     if(p.masteryCap)attacker.masteryCap=statusCap(attacker,'fireMastery')+p.masteryCap;
@@ -2161,14 +2166,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.jawsTargeted&&p.incomingStatus.includes('prey'))p.priorStatus.prey=p.jawsPrior;
     for(const k of p.incomingStatus){
       if(p.cardStatuses?.[k])psylocke.withoutAbility(state,()=>{
-        if(k==='powderKeg')grantPirateStatus(state,1-state.active,k);
-        else grantStatus(defender,k,p.cardStatuses[k]);
+        if(k==='powderKeg')grantPirateStatus(state,1-state.active,k,false,p.detailCardOrigins?.[k]);
+        else grantStatus(defender,k,p.cardStatuses[k],p.detailCardOrigins?.[k]);
       });
       if(!p[k])continue;
       if(k==='prey'&&p.jawsTargeted)continue;
       if(k==='prey'&&p.damage>0&&!p.pure&&!attacker.parlay&&defender.prey+p.prey>2)
         p.preyOverflow=p.prey;
-      else if(k==='powderKeg')grantPirateStatus(state,1-state.active,k,true);
+      else if(k==='powderKeg')grantPirateStatus(state,1-state.active,k,true,state.active);
       else if(k==='coal'&&p.krampusCoalApplied)continue;
       else if(k==='crimsonBands'&&p.strangeBandsApplied)continue;
       else if(k==='realityWarp'&&p.scarletWarpApplied)continue;
@@ -2176,12 +2181,12 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       else if(k==='timeBomb')blackWidow.inflict(state,1-state.active);
       else if(k==='phoenixBurn'&&p.phoenixBurnPassive){
         const alreadyBurning=defender.phoenixBurn;
-        psylocke.withoutAbility(state,()=>grantStatus(defender,k));
+        psylocke.withoutAbility(state,()=>grantStatus(defender,k,1,state.active));
         if(!alreadyBurning&&defender.phoenixBurn)add(`Dark Phoenix inflicts Phoenix Burn on ${names[1-state.active]} after targeting.`);
       }
-      else grantStatus(defender,k,k==='delayedPoison'||k==='nanite'||k==='bleed'||k==='shame'||k==='prey'||k==='wound'||k==='focusFire'||k==='diceCube'||k==='influence'?p[k]:1);
+      else grantStatus(defender,k,k==='delayedPoison'||k==='nanite'||k==='bleed'||k==='shame'||k==='prey'||k==='wound'||k==='focusFire'||k==='diceCube'||k==='influence'?p[k]:1,state.active);
     }
-    delete p.cardStatuses;
+    delete p.cardStatuses;delete p.detailCardOrigins;
     if(p.lokiCardBags){
       psylocke.withoutAbility(state,()=>loki.give(state,1-state.active,state.active,p.lokiCardBags));
       delete p.lokiCardBags;
@@ -2207,7 +2212,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.draw&&!p.afterShadows&&state.cards)drawCards(attacker,p.draw,random);
     if (p.cpLoss) {
       const loss=Math.min(defender.cp,p.cpLoss);
-      setTrackedCP(defender, defender.cp-(loss));
+      setTrackedCP(defender, defender.cp-(loss),undefined,'Attack CP loss');
       add(`${names[1-state.active]} loses ${loss} CP.`);
     }
     if (p.attack && !p.pure && defender.targeted) {
@@ -2227,7 +2232,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     const parlayBlocked=!!attacker.parlay;
     p.damage+=(p.collateral??0);
     if(parlayBlocked){
-      logDamageTotal(state,1-state.active,`${p.name} (Parlay)`,p.damage,0);
+      logDamageTotal(state,1-state.active,`${p.name} (Parlay)`,p.damage,0);detailDamage(state,1-state.active,'primary',p.name??'Attack',state.active,p.damage,0,0);
       p.damage=0;p.parlayBlocked=true;
     }
     if(state.cards){
@@ -2584,7 +2589,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const damagePending=state.players.some((_,seat)=>upkeepIncoming(state,seat)+upkeepUnpreventable(state,seat)>0);
       if(!damagePending&&(!january2027(state)||!januaryUpkeepEffects(state).length))finishUpkeep(state,roll,random);
     }
-    else if(g.collateral)startSideDamage(state,1-g.seat,g.collateral,g.source);
+    else if(g.collateral)startSideDamage(state,1-g.seat,g.collateral,g.source,false,{},g.seat);
   }
   function resolveUpkeepTrigger(key) {
     if(key==='bleed'){
@@ -2592,7 +2597,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.bleedRoll=rollToken(roll,'bleed',state.active,attacker.bleed);
     }else if(key==='holyPresence'){
       state.holyPresenceChecked=true;
-      queueUpkeepDamage(state,1-state.active,'Holy Presence',attacker.holyPresence);
+      queueUpkeepDamage(state,1-state.active,'Holy Presence',attacker.holyPresence,state.active);
     }else if(key==='powderKeg'){
       state.pirateKegChecked=true;
       [state.effectDie]=rollToken(roll,'powderKeg',state.active);
@@ -2626,7 +2631,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.stage=resume;
       delete state.sunGemRoll;
       if([1,2,5,6].includes(face))gainCP(attacker,1);
-      if(face>=3)startSideDamage(state,1-state.active,2,'Charged Gem');
+      if(face>=3)startSideDamage(state,1-state.active,2,'Charged Gem',false,{},state.active);
       add(`Charged Gem rolls ${face||'a blank'}.`);
       break;
     }
@@ -2669,7 +2674,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'forgeSearch': {
       const index=attacker.deck.indexOf(action.id);
       if(index<0||!forgemaster.oreType(action.id))return previous;
-      attacker.forgeOre.push(attacker.deck.splice(index,1)[0]);
+      const ore=attacker.deck.splice(index,1)[0];attacker.forgeOre.push(ore);detailCard(attacker,'store',ore);
       attacker.deck=shuffle(attacker.deck,random);
       add(`Final Touches puts ${seatCard(state,state.active,action.id).name} on the Forge.`);
       continueOffence(state.pending);
@@ -2725,7 +2730,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         const index=attacker.hand.indexOf(action.id);
         if(index<0)return previous;
         attacker.hand.splice(index,1);
-        attacker.discard.push(action.id);
+        attacker.discard.push(action.id);detailCard(attacker,'discard',action.id);
         add(`${names[state.active]} discards ${seatCard(state,state.active,action.id).name} for Disarm.`);
       } else if(action.status==='skip')state.disarmSkip=true;
       else return previous;
@@ -2734,7 +2739,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'spendGuardBreak':
       removeStatus(attacker,'guardBreak');
-      state.guardBreakRoll=[roll()];
+      state.guardBreakRoll=[detailSingle(roll,state.active,'Guard Break')];
       state.stage='guardBreakRoll';
       break;
     case 'skipGuardBreak':
@@ -2791,7 +2796,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'checkWound':
       state.woundsAtStart??=attacker.wound;
       state.woundsResolved=(state.woundsResolved??0)+1;
-      queueUpkeepDamage(state,state.active,'Wound',1);
+      queueUpkeepDamage(state,state.active,'Wound',1,detailStatusOwner(attacker,'wound'));
       state.upkeepWoundChecks=(state.upkeepWoundChecks??0)+1;
       break;
     case 'resolveWound': {
@@ -2814,7 +2819,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'rollNevermore':
       state.nevermoreChecked=true;
-      state.nevermoreRoll={owner:nevermoreOwner(state),target:state.active,dice:[roll()]};
+      state.nevermoreRoll={owner:nevermoreOwner(state),target:state.active,dice:[detailSingle(roll,state.active,'Nevermore')]};
       state.stage='ravenNevermoreRoll';
       break;
     case 'resolveNevermore': {
@@ -2833,7 +2838,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const id=action.id, index=attacker.hand.indexOf(id);
       if(index<0)return previous;
       attacker.hand.splice(index,1);
-      attacker.discard.push(id);
+      attacker.discard.push(id);detailCard(attacker,'discard',id);
       add(`${names[state.active]} discards ${seatCard(state,state.active,id).name} for Nevermore.`);
       state.stage='upkeep';
       break;
@@ -2843,7 +2848,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(action.status==='absorb'){
         if(owner===target)return previous;
         p.nevermoreVitality=Math.min(3,p.nevermoreVitality+1);
-        startSideDamage(state,target,1,'Absorb Vitality',false,{keepPending:true,ravenActivation:true});
+        startSideDamage(state,target,1,'Absorb Vitality',false,{keepPending:true,ravenActivation:true},nevermoreOwner(state));
       } else if(action.status==='move'){
         if(![0,1].includes(action.target)||target===action.target)return previous;
         raveness.move(state,owner,action.target);
@@ -2858,7 +2863,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       delete state.ravenAttackChoice;
       state.stage=resume;
       if(action.status==='heal')setTrackedHealth(state.players[target], bounded(state.players[target].hp+2,60));
-      else startSideDamage(state,target,2,'Nevermore Attack!',false,{keepPending:true});
+      else startSideDamage(state,target,2,'Nevermore Attack!',false,{keepPending:true},nevermoreOwner(state));
       break;
     }
     case 'finishRavenAbility':
@@ -2942,13 +2947,13 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'chooseStolenCP': {
       const amount=action.amount;
       if(!Number.isInteger(amount)||amount<0||amount>Math.min(state.pending.pickLimit,defender.cp))return previous;
-      setTrackedCP(defender, defender.cp-(amount));
+      setTrackedCP(defender, defender.cp-(amount),undefined,'Pickpocket');
       if(amount)add(`${names[1-state.active]} loses ${amount} CP to Pickpocket.`);
       activate();break;
     }
     case 'spendSneak':
       removeStatus(attacker,'sneak');
-      state.effectDie=roll();state.stage='sneakRoll';
+      state.effectDie=detailSingle(roll,state.active,'Sneak Attack');state.stage='sneakRoll';
       if(state.pending.ultimate){
         state.pending.damage+=dieValue(state.effectDie,attacker);state.effectDie=null;activate();
       }
@@ -2962,7 +2967,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(state.pending.ultimate||state.pending.stun)activate();
       else enterTargeting(state.pending);
       break;
-    case 'payKnockdown': setTrackedCP(attacker, attacker.cp-(2),'effect');attacker.knockdown=false;startOffensiveRoll(state,roll);break;
+    case 'payKnockdown': setTrackedCP(attacker, attacker.cp-(2),'effect','Knockdown');attacker.knockdown=false;startOffensiveRoll(state,roll);break;
     case 'skipKnockdown':
       attacker.knockdown=false;
       delete state.iceGlideTarget;
@@ -3038,7 +3043,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       if(bot==='healbot'){
         if(p.ultimate){
-          const die=dieValue(roll(),attacker),healing=!die?0:die<=3?1:2;
+          const die=dieValue(detailSingle(roll,state.active,'Heal Bot'),attacker),healing=!die?0:die<=3?1:2;
           const health=attacker.hp;
           setTrackedHealth(attacker, bounded(health+healing,60));
           add(`Heal Bot rolls ${die} and heals ${attacker.hp-health}.`);
@@ -3062,7 +3067,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(!attacker.powderKeg)break;
       if(die>0&&die<=2){
         attacker.powderKeg=false;
-        startSideDamage(state,state.active,3,'Powder Keg');
+        startSideDamage(state,state.active,3,'Powder Keg',false,{},detailStatusOwner(attacker,'powderKeg'));
       } else if(die===6)cursedPirate.choose(state,state.active,'passKeg');
       break;
     }
@@ -3105,7 +3110,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const id=action.id;
       if(!attacker.deck.includes(id))return previous;
       attacker.deck=shuffle(attacker.deck.filter(card=>card!==id),random);
-      attacker.hand.push(id);
+      attacker.hand.push(id);detailCard(attacker,'search',id);
       add(`${names[state.active]} takes ${seatCard(state,state.active,id).name} from the deck and shuffles it.`);
       continueOffence(state.pending);
       break;
@@ -3142,7 +3147,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const context=rollContext(state);
       if(!context||!Number.isInteger(index)||!context.dice[index]||dieOwner(context,index)===result.seat)return previous;
       const before=context.dice.slice();
-      context.dice[index]=rerollDie(roll,context.dice,index,context.scalar);
+      context.dice[index]=rerollDie(roll,context.dice,index,context.scalar,detailDieMeta(context,index,result.seat,'Mesmerize'));
       if(context.scalar)state.effectDie=context.dice[0];
       releaseChangedAnnouncement(state,context,before);
       add(`Mesmerize rerolls die ${index+1} to ${context.dice[index]}.`);
@@ -3155,7 +3160,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(removed)attacker.bleed-=removed;
       const amount=Math.min(attacker.bleed??0,dice.filter(value=>value>0&&value<=4).length);
       add(`Bleed rolls ${dice.join(', ')}. Remove ${removed} Bleed.`);
-      queueUpkeepDamage(state,state.active,'Bleed',amount);
+      queueUpkeepDamage(state,state.active,'Bleed',amount,detailStatusOwner(attacker,'bleed'));
       break;
     }
     case 'unearth': {
@@ -3192,7 +3197,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'rerollUndead': {
       const d=state.undeadRoll,i=action.index;
       if(!Number.isInteger(i)||!d.dice[i])return previous;
-      d.dice[i]=rerollDie(roll,d.dice,i);d.rerolls--;
+      d.dice[i]=rerollDie(roll,d.dice,i,false,{owner:d.seat,actor:d.seat,source:'Undead'});d.rerolls--;
       break;
     }
     case 'resolveUndead': {
@@ -3223,7 +3228,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(action.status==='terrorize'){
         attacker.dreadful-=4;
         attacker.hauntedHeadSeat=state.active;
-        startSideDamage(state,1-state.active,3,'Terrorize',false,{terrorize:true});
+        startSideDamage(state,1-state.active,3,'Terrorize',false,{terrorize:true},state.active);
       }
       break;
     case 'chooseHorrify':
@@ -3247,7 +3252,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'resolveCosmicFlare':
-      queueUpkeepDamage(state,1-state.active,'Cosmic Flare',attacker.cosmicFlare);
+      queueUpkeepDamage(state,1-state.active,'Cosmic Flare',attacker.cosmicFlare,state.active);
       removeStatus(attacker,'cosmicFlare');
       state.cosmicFlareChecked=true;
       break;
@@ -3255,11 +3260,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       attacker.darkPhoenix=!attacker.darkPhoenix;attacker.jeanFormTurn=state.turn;add(`${names[state.active]} becomes ${attacker.darkPhoenix?'Dark Phoenix':'Jean Grey'} in Upkeep.`);break;
     case 'checkPhoenixBurn':
       state.jeanBurnChecked=attacker.phoenixBurnEpoch??0;
-      queueUpkeepDamage(state,state.active,'Phoenix Burn',2);
+      queueUpkeepDamage(state,state.active,'Phoenix Burn',2,detailStatusOwner(attacker,'phoenixBurn'));
       state.upkeepPhoenixCheck=state.jeanBurnChecked;
       break;
     case 'rollPhoenixBurn':
-      state.jeanBurnRoll.dice=[roll()];break;
+      state.jeanBurnRoll.dice=[detailSingle(roll,state.jeanBurnRoll.seat,'Phoenix Burn')];break;
     case 'resolvePhoenixBurn': {
       const event=state.jeanBurnRoll,p=state.players[event.seat],face=dieValue(event.dice[0],p);
       if(face>=5&&p.phoenixBurn&&(p.phoenixBurnEpoch??0)===event.epoch)removeStatus(p,'phoenixBurn');
@@ -3311,7 +3316,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const seat=cardActor(previous);
       state.response=null;
       state.evasionSeat=seat;state.evasionReturnStage='upkeep';
-      removeStatus(state.players[seat],'evasive');state.effectDie=roll();state.stage='evasion';
+      removeStatus(state.players[seat],'evasive');state.effectDie=detailSingle(roll,seat,'Evasive');state.stage='evasion';
       logStatusSpend(state,seat,'evasive',1,'against Upkeep damage');
       break;
     }
@@ -3331,7 +3336,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         p.tempestChi=false;
       }
       if(canRerollMaul(state))p.maulRerolled=true;
-      p.effectDice[i]=rerollDie(roll,p.effectDice,i);p.effectRetry=false;
+      p.effectDice[i]=rerollDie(roll,p.effectDice,i,false,{owner:state.active,actor:state.active,source:p.name});p.effectRetry=false;
       add(`${p.name} reroll: ${p.effectDice.join(', ')}.`);
       break;
     }
@@ -3342,7 +3347,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const ctx=rollContext(state), {before,seat}=state.retry;
       if(action.type==='retryDie'){
         if(!Number.isInteger(action.index)||action.index<0||action.index>=ctx.dice.length||dieOwner(ctx,action.index)!==seat||iceman.contextLocked(state,ctx,action.index))return previous;
-        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar);
+        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar,detailDieMeta(ctx,action.index,seat));
         if(ctx.scalar)state.effectDie=ctx.dice[0];
         add(`${names[seat]} uses ${state.retry.remaining?'a Tsunami reroll':'the second reroll'}: ${ctx.dice.join(', ')}.`);
         if(state.retry.remaining>1){state.retry.remaining--;break;}
@@ -3371,7 +3376,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.stage='prey';
       break;
     case 'rollPrey':
-      state.preyRoll=[roll()];
+      state.preyRoll=[detailSingle(roll,state.active,'Prey')];
       break;
     case 'resolvePrey': {
       const face=dieValue(state.preyRoll[0],attacker), p=state.pending;
@@ -3441,7 +3446,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     }
     case 'rerollDuel':
-      state.gunContest.dice[0]=rerollDie(roll,state.gunContest.dice,0);
+      state.gunContest.dice[0]=rerollDie(roll,state.gunContest.dice,0,false,{owner:state.gunContest.seat,actor:state.gunContest.seat,source:'Duel'});
       state.extraDefence--;
       break;
     case 'chooseDuel':
@@ -3457,7 +3462,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const reload=state.gunReload, hit=state.pending;
       if(!reloadRerolls(state).some(([key])=>key===action.status))return previous;
       reload.used.push(action.status);
-      reload.dice[0]=rerollDie(roll,reload.dice,0);
+      reload.dice[0]=rerollDie(roll,reload.dice,0,false,{owner:reload.seat,actor:reload.seat,source:'Reload'});
       if(action.status==='wildWest'){
         hit.wildWestUsed=true;
         reload.extra++;
@@ -3475,7 +3480,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'resolveTarget':
       if(state.pending.showdown){
-        state.gunContest={seat:state.active,kind:'showdown',dice:rollBatch(roll,2,[state.active,1-state.active])};
+        state.gunContest={seat:state.active,kind:'showdown',dice:rollBatch(roll,2,[state.active,1-state.active],undefined,{source:'Showdown',actor:state.active})};
         state.stage='gunContest';
       } else activate();
       break;
@@ -3556,13 +3561,13 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'roll': {
       telemetryAdd(attacker,'offensiveAttempts');if(constrictCost(state)){
-        setTrackedCP(attacker, attacker.cp-1,'effect');
+        setTrackedCP(attacker, attacker.cp-1,'dice','Constrict');
         add(`${names[state.active]} pays 1 CP to reroll under Constrict.`);
       }
       const dice = Array.from({length:5+(state.stormDice?.count??0)}, (_,i) => state.dice[i]);
       for (let index = 0; index < dice.length; index++) {
         if (state.held[index] || iceman.locked(state,state.active,index)) continue;
-        dice[index] = state.attempts ? rerollDie(roll,dice,index) : roll();
+        dice[index] = state.attempts ? rerollDie(roll,dice,index,false,{owner:state.active,actor:state.active,kind:'offensiveReroll',source:'Offensive Roll Attempt'}) : detailSingle(roll,state.active,'Offensive Roll Attempt','offensive',index);
         if(attacker.matchTelemetry&&Number.isInteger(dice[index])&&dice[index]>=1&&dice[index]<=6){attacker.matchTelemetry.offensiveFaces[dice[index]-1]++;if(state.attempts)telemetryAdd(attacker,'offensiveRerolls');}
       }
       state.dice = dice;
@@ -3807,7 +3812,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     case 'rollEffect': {
       const p=state.pending;
-      p.effectDice=rollBatch(roll,effectDiceCount(p,attacker));
+      p.effectDice=rollBatch(roll,effectDiceCount(p,attacker),undefined,undefined,{owner:state.active,source:p.name});
       add(`${p.name} rolls ${p.effectDice.join(', ')} for its effect.`);
       if(state.cards){state.stage='effectResponse';break;}
       // The card-free scenarios resolve effect rolls immediately.
@@ -3925,14 +3930,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(hero===3&&action.defence&& !['shadowDefence','counterStrike'].includes(action.defence))return previous;
       if(hero===gunslinger.id){
         state.defenceKind='defence';
-        state.gunContest={seat,kind:'duel',dice:rollBatch(roll,2,[seat,1-seat])};
+        state.gunContest={seat,kind:'duel',dice:rollBatch(roll,2,[seat,1-seat],undefined,{kind:'defence',actor:seat,source:'Duel'})};
         for(const [i,face] of state.gunContest.dice.entries()){const p=state.players[i===0?seat:1-seat];if(p.matchTelemetry&&Number.isInteger(face)&&face>=1&&face<=6)p.matchTelemetry.defensiveFaces[face-1]++;}
         state.stage='gunContest';
         break;
       }
       state.defenceKind=hero===spiderMan.id?(action.defence??'counterpunch'):hero===3?(action.defence??'shadowDefence'):'defence';
       const diceCount = heroRoster[hero].defenceDiceCount(defender,state.defenceKind);
-      state.defenceDice = rollBatch(roll,diceCount);
+      state.defenceDice = rollBatch(roll,diceCount,undefined,undefined,{owner:seat,kind:'defence',source:'Defensive roll'});
       if(defender.matchTelemetry)for(const face of state.defenceDice)if(Number.isInteger(face)&&face>=1&&face<=6)defender.matchTelemetry.defensiveFaces[face-1]++;
       if(hero===seraph.id&&defender.upgrades?.defence===28)state.pending.seraphDefenceReroll=1;
       if(hero===6)state.pending.ninjaDefenceRerolls=defender.upgrades?.defence?2:1;
@@ -3968,7 +3973,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const source=card??p,indices=action.indices;
       if(!Array.isArray(indices)||!indices.length||indices.length>source[key]||new Set(indices).size!==indices.length||
         !indices.every(i=>Number.isInteger(i)&&i>=0&&i<ctx.dice.length&&(!card||heroId(state,card.seat)===paleLady.id||![4,5].includes(ctx.dice[i]))))return previous;
-      for(const i of indices)ctx.dice[i]=rerollDie(roll,ctx.dice,i,ctx.scalar);
+      for(const i of indices)ctx.dice[i]=rerollDie(roll,ctx.dice,i,ctx.scalar,detailDieMeta(ctx,i,ctx.seat));
       source[key]=0;
       add(`${names[ctx.seat]} rerolls ${indices.length} dice: ${ctx.dice.join(', ')}.`);
       break;
@@ -3976,7 +3981,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'extraDefence': {
       if(!Array.isArray(action.indices)||!action.indices.length||new Set(action.indices).size!==action.indices.length||
          !action.indices.every(i=>Number.isInteger(i)&&i>=0&&i<state.defenceDice.length)) return previous;
-      for(const i of action.indices)state.defenceDice[i]=rerollDie(roll,state.defenceDice,i);
+      for(const i of action.indices)state.defenceDice[i]=rerollDie(roll,state.defenceDice,i,false,{owner:1-state.active,actor:1-state.active,source:'Extra defence'});
       state.extraDefence--;break;
     }
     case 'skipDefence':
@@ -3990,7 +3995,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.evasionReturnStage=state.stage;
       state.evasionSeat=action.type==='evadeReturn'?state.active:1-state.active;
       state.players[state.evasionSeat].evasive--;
-      state.effectDie = roll();
+      state.effectDie = detailSingle(roll,state.evasionSeat,'Evasive');
       state.stage = 'evasion';
       logStatusSpend(state,state.evasionSeat,'evasive',1,`against ${action.type==='evadeReturn'?'return':'incoming'} damage`);
       break;
@@ -4092,11 +4097,13 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(p.focusBonus!==undefined)p.focusSettled=true;
       if(p.kineticBonus!==undefined)p.kineticSettled=true;
       const thorSaved=!!(p.thorWill&&p.attack&&defenderDamage>=defender.hp);
+      const actualBefore=defender.matchTelemetry?.hpLost??0;
       const defenderSaved=thorSaved?false:takeDamage(defender,defenderDamage,!p.stun&&!p.ultimate&&!attackLocked(state));
       if(thorSaved)setTrackedHealth(defender, 1);
+      if(state.telemetryDetail){const primaryGross=Math.max(0,(p.grossDamage??damage)-toNyra);detailDamage(state,1-state.active,'primary',p.name??'Attack',state.active,primaryGross,defenderDamage,detailLost(defender,actualBefore));}
       rogue.drive(state,1-state.active,defenderDamage);
       const returnDamage=returnDamageFor(state);
-      const returnGross=returnDamageFor(state,true);
+      const returnGross=returnDamageFor(state,true),returnComponents=state.telemetryDetail?detailReturnComponents(state):[];
       telemetryAdd(attacker,'returnReceived',returnDamage);
       const vine=consumeVine();
       if(vine)add(`Barbed Vine adds ${vine} to ${names[state.active]}’s incoming damage.`);
@@ -4110,7 +4117,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         grantStatus(attacker,'shadows');grantStatus(attacker,'sneak');
         if(p.draw&&state.cards)drawCards(attacker,p.draw,random);
       }
-      const attackerSaved=takeDamage(attacker,returnDamage);
+      const returnBefore=attacker.matchTelemetry?.hpLost??0;const attackerSaved=takeDamage(attacker,returnDamage);
+      detailCombinedDamage(state,state.active,'return','Combined return damage',returnGross,returnDamage,detailLost(attacker,returnBefore),returnComponents);
       p.damageOpen=false;
       if(p.webAfter||p.spiderInvisiblePunch||attacker.combo)p.spiderSettled=true;
       if(p.dawnUsed)sunElf.setDial(attacker,attacker.sunDial-4);
@@ -4184,7 +4192,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       // Saves can still be paused at one of the former per-source Upkeep damage windows.
       if(event.resume==='upkeep'&&['Bleed','Wound','Phoenix Burn','Holy Presence'].includes(event.source)){
-        queueUpkeepDamage(state,event.seat,event.source,damage);
+        queueUpkeepDamage(state,event.seat,event.source,damage,event.detailOwner);
         if(event.woundCheck)state.upkeepWoundChecks=(state.upkeepWoundChecks??0)+1;
         if(event.jeanBurnCheck!==undefined)state.upkeepPhoenixCheck=event.jeanBurnCheck;
         state.sideDamage=event.parent??null;
@@ -4192,7 +4200,8 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         break;
       }
       telemetryAdd(receiver,'sideReceived',damage);
-      const saved=takeDamage(receiver,damage,!event.suppressPassives&&!(event.seat!==state.active&&attackLocked(state)));
+      const sideBefore=receiver.matchTelemetry?.hpLost??0;const saved=takeDamage(receiver,damage,!event.suppressPassives&&!(event.seat!==state.active&&attackLocked(state)));
+      detailDamage(state,event.seat,'side',event.source,event.detailOwner,event.amount,damage,detailLost(receiver,sideBefore));
       add(`${names[event.seat]} takes ${damage} damage from ${event.source}.`);
       if(saved)add(`${names[event.seat]} survives through Blessing of Divinity.`);
       state.sideDamage=event.parent??null;
@@ -4239,7 +4248,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }else if(attacker.delayedPoison){
         const amount=3*attacker.delayedPoison;
         attacker.delayedPoison=0;
-        startSideDamage(state,state.active,amount,'Delayed Poison',true);
+        startSideDamage(state,state.active,amount,'Delayed Poison',true,{},detailStatusOwner(attacker,'delayedPoison'));
       } else advanceTurn(state,roll,random);
       break;
   }

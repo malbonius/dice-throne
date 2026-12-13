@@ -15,6 +15,7 @@ function needsTurnStartUpkeep(state, opening = false) {
 }
 
 function resetUpkeepDamage(state) {
+  delete state.detailUpkeepOwners;
   delete state.upkeepSources;
   delete state.orderedUpkeepDamage;
   delete state.upkeepMitigation;
@@ -255,7 +256,7 @@ function resolveTurnEndEffect(state, key) {
   if(key==='delayedPoison'){
     const amount=3*attacker.delayedPoison;
     attacker.delayedPoison=0;
-    startSideDamage(state,state.active,amount,'Delayed Poison');
+    startSideDamage(state,state.active,amount,'Delayed Poison',false,{},detailStatusOwner(attacker,'delayedPoison'));
   } else if(key==='twilight'){
     if(!attacker.keepMoonShard)attacker.moonShard=Math.max(0,attacker.moonShard-1);
     if(!attacker.moonShard){attacker.werewolf=false;add('Twilight returns Werewolf to Pale Lady.');}
@@ -357,13 +358,14 @@ function finishUpkeep(state, roll, random) {
     const unpreventable = upkeepUnpreventable(state, seat);
     if (unpreventable) sources.push('Cursed');
     const gross = Object.values(damageSources).reduce((total, amount) => total + amount, unpreventable);
-    return {amount: upkeepIncoming(state, seat) + unpreventable, gross, sources};
+    return {amount: upkeepIncoming(state, seat) + unpreventable, gross, sources,components:state.telemetryDetail?detailUpkeepComponents(state,seat,damageSources,unpreventable):[]};
   });
-  for (const [seat, {amount, gross, sources}] of settlements.entries()) {
+  for (const [seat, {amount, gross, sources,components}] of settlements.entries()) {
     logDamageTotal(state, seat, `Upkeep (${sources.join(', ')})`, gross, amount);
-    if (!amount) continue;
+    if (!amount){detailCombinedDamage(state,seat,'upkeep','Combined upkeep',gross,0,0,components);continue;}
     telemetryAdd(state.players[seat],'upkeepReceived',amount);
-    const saved = takeDamage(state.players[seat], amount);
+    const before=state.players[seat].matchTelemetry?.hpLost??0;const saved = takeDamage(state.players[seat], amount);
+    detailCombinedDamage(state,seat,'upkeep','Combined upkeep',gross,amount,detailLost(state.players[seat],before),components);
     add(`${names[seat]} takes ${amount} Upkeep damage from ${sources.join(', ')}.`);
     if (saved) add(`${names[seat]} survives through Blessing of Divinity.`);
   }
