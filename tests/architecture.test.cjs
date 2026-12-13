@@ -2091,7 +2091,8 @@ function checkMatchInterface() {
   assert.ok(element('view-all-deck').hidden);
   const rejectList = element('deck-content');
   const listedRejects = [...rejectList.innerHTML.matchAll(/aria-label="View (\w+)"/g)].map(([,name])=>name);
-  assert.deepEqual(listedRejects,['Bitey','Dotty','Sargey','Sproingy','Squishy','Wormy']);
+  const firstReject=vm.runInContext('krampus.names[state.players[0].rejects[0]]',context);
+  assert.deepEqual(listedRejects,[firstReject,...['Bitey','Dotty','Sargey','Sproingy','Squishy','Wormy'].filter(name=>name!==firstReject)]);
   assert.equal((rejectList.innerHTML.match(/<small>Draw pile<\/small>/g) ?? []).length,5);
   assert.equal((rejectList.innerHTML.match(/<small>In play<\/small>/g) ?? []).length,1);
   rejectList.click('inspect-reject',0);
@@ -2116,6 +2117,10 @@ function checkMatchInterface() {
   assert.match(rejectCount(),/aria-label="Rejects · 1\/3 in play/);
   match.click('open-deck',0,'data-location="rejects"');
   assert.ok(rejectList.innerHTML.includes(`${discardedReject}<small>In discard</small>`));
+  assert.deepEqual([...rejectList.innerHTML.matchAll(/<small>(In play|Draw pile|In discard)<\/small>/g)].map(m=>m[1]),
+    ['In play','Draw pile','Draw pile','Draw pile','Draw pile','In discard']);
+  assert.deepEqual([...rejectList.innerHTML.matchAll(/aria-label="View (\w+)"/g)].map(m=>m[1]),
+    [firstReject,...['Bitey','Dotty','Sargey','Sproingy','Squishy','Wormy'].filter(name=>name!==firstReject&&name!==discardedReject),discardedReject]);
   element('deck-dialog').close();
   const requirements = [
     ['Scavenge II', '2 × Present'], ['Bad Tidings', '1 × Switch + 1 × Jingle + 1 × Present + 1 × Horns'],
@@ -2125,6 +2130,76 @@ function checkMatchInterface() {
   for (const [name, requirement] of requirements) {
     assert.ok(match.innerHTML.includes(`<strong class="ability-name">${name}</strong><small class="ability-requirement">${requirement}</small>`), name);
   }
+
+  // Make the Sproingy + Regift! timing visible and exercise the same click
+  // handler as the app, including when the opponent's hand was last opened.
+  const rejectWindow=start(engine,[41,0]);
+  rejectWindow.rules='jan2027';
+  rejectWindow.stage='damage';
+  rejectWindow.pending={name:'Swat',attack:true,grossDamage:5,damage:5,prevention:0,returnDamage:0};
+  Object.assign(rejectWindow.players[0],{cp:3,hand:[29,31],rejects:[2],rejectDeck:[0,1,3,4,5],rejectDiscard:[],rejectUsed:{}});
+  rejectWindow.players[1].hand=[];
+  context.testMatch=plain(rejectWindow);
+  vm.runInContext('state=testMatch; names=heroNames(state); render();',context);
+  match.click('open-hand',1);
+  element('hand-dialog').close();
+  match.click('activateReject',undefined,'data-choice="0"');
+  assert.equal(savedMatch().stage,'krampusActivation');
+  assert.match(match.innerHTML,/Play before resolving/);
+  assert.match(match.innerHTML,/Play Sproingy’s Surprise! · 2 CP/);
+  assert.match(match.innerHTML,/Play Regift! · 1 CP/);
+  assert.match(match.innerHTML,/Resolve Reject effect · discard Reject/);
+  match.click('play-reject-card',29);
+  assert.equal(savedMatch().players[0].cp,1);
+  assert.equal(savedMatch().krampusActivation.bonus,2);
+  assert.match(match.innerHTML,/Play Regift! · 1 CP/);
+  assert.doesNotMatch(match.innerHTML,/Play Sproingy’s Surprise! · 2 CP/);
+  match.click('play-reject-card',31);
+  assert.equal(savedMatch().players[0].cp,0);
+  assert.equal(savedMatch().krampusActivation.free,true);
+  assert.match(match.innerHTML,/Resolve Reject effect · keep Reject/);
+  assert.doesNotMatch(match.innerHTML,/Play Regift! · 1 CP/);
+  match.click('finishReject');
+  assert.deepEqual(savedMatch().players[0].rejects,[2]);
+  assert.deepEqual(savedMatch().players[0].rejectDiscard,[]);
+  assert.equal(savedMatch().players[0].rejectUsed[2],savedMatch().turn);
+  assert.equal(savedMatch().pending.damage,8);
+  assert.equal(savedMatch().krampusActivation,undefined);
+
+  // If Surprise consumes the remaining CP, explain why Regift is disabled.
+  context.testMatch=plain(rejectWindow);
+  context.testMatch.players[0].cp=2;
+  vm.runInContext('state=testMatch; names=heroNames(state); render();',context);
+  match.click('activateReject',undefined,'data-choice="0"');
+  match.click('play-reject-card',29);
+  assert.match(match.innerHTML,/Regift! is in hand, but requires 1 CP/);
+  assert.doesNotMatch(match.innerHTML,/Play Regift! · 1 CP/);
+  match.click('finishReject');
+  assert.deepEqual(savedMatch().players[0].rejectDiscard,[2]);
+  assert.deepEqual(savedMatch().players[0].hand,[31]);
+
+  // January Squishy response: the defender's own Regift window is legal
+  // even after the original response has been consumed by activation.
+  const defenceReject=start(engine,[0,41]);
+  defenceReject.rules='jan2027';
+  defenceReject.stage='damage';
+  defenceReject.pending={name:'Smack',attack:true,grossDamage:5,damage:5,prevention:0,returnDamage:0};
+  defenceReject.players[0].hand=[];
+  Object.assign(defenceReject.players[1],{hand:[31],cp:1,rejects:[1],rejectDeck:[0,2,3,4,5],rejectDiscard:[],rejectUsed:{}});
+  context.testMatch=plain(defenceReject);
+  vm.runInContext('state=testMatch; names=heroNames(state); render();',context);
+  match.click('open-hand',0);
+  element('hand-dialog').close();
+  match.click('settle');
+  assert.equal(savedMatch().response.seat,1);
+  match.click('activateReject',undefined,'data-choice="0"');
+  assert.equal(savedMatch().krampusActivation.seat,1);
+  assert.match(match.innerHTML,/Play Regift! · 1 CP/);
+  match.click('play-reject-card',31);
+  match.click('finishReject');
+  assert.equal(savedMatch().players[1].cp,0);
+  assert.deepEqual(savedMatch().players[1].rejects,[1]);
+  assert.equal(savedMatch().pending.damage,2);
 
   const illusion = start(engine, [0, 28]);
   illusion.stage = 'lokiIllusion';

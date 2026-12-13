@@ -1938,3 +1938,56 @@ test('Storm can roll Gale Force! before targeting with a fixed-damage ability', 
   state = step(state, 'resolveTarget');
   assert.equal(state.pending.damage, 7);
 });
+
+test('Regift is legal for each activating Reject owner only, before resolution', () => {
+  for (const rules of ['classic','jan2027']) for (const owner of [0,1]) {
+    for (let reject=0;reject<6;reject++) {
+      const defending=reject===1;
+      const active=defending?1-owner:owner;
+      const heroes=owner?[0,41]:[41,0];
+      let state=begin(heroes,rules,active);
+      const player=state.players[owner];
+      Object.assign(player,{cp:5,hand:[31,29,6],rejects:[reject],rejectDeck:[0,1,2,3,4,5].filter(id=>id!==reject),rejectDiscard:[],rejectUsed:{}});
+      state.stage=reject===5?'offence':'damage';
+      if(reject!==5)state.pending={name:'Test attack',attack:true,grossDamage:5,damage:5,prevention:0,returnDamage:0};
+      assert.equal(cardChoices(state,owner,31).length,0);
+      if(defending&&rules==='jan2027') {
+        state=step(state,'settle');
+        assert.equal(state.response?.seat,owner);
+      }
+      const effectSeat=cardActor(state)===owner?undefined:owner;
+      state=step(state,'activateReject',{choice:0,...(effectSeat===undefined?{}:{effectSeat})});
+      assert.equal(state.krampusActivation?.seat,owner, `${rules} owner ${owner}, reject ${reject}`);
+      assert.equal(state.krampusActivation?.reject,reject);
+      assert.equal(cardChoices(state,owner,31).length,1);
+      assert.equal(cardChoices(state,owner,6).length,0,'unrelated card');
+      assert.equal(cardChoices(state,1-owner,31).length,0);
+      if(reject===2){
+        const reverse=play(plain(state),owner,31);
+        assert.equal(cardChoices(reverse,owner,29).length,1,'can play Surprise after Regift');
+        state=play(state,owner,29);
+        assert.equal(state.krampusActivation.bonus,2);
+        assert.equal(cardChoices(state,owner,31).length,1,'can play Regift after Surprise');
+      }
+      // Inadequate CP, a free activation, and a finished activation do not
+      // offer Regift; keeping a Reject never resets its once-per-turn marker.
+      const poor=plain(state);poor.players[owner].cp=0;
+      assert.equal(cardChoices(poor,owner,31).length,0);
+      const free=plain(state);free.krampusActivation.free=true;
+      assert.equal(cardChoices(free,owner,31).length,0);
+      const discarded=step(plain(state),'finishReject');
+      assert.deepEqual(plain(discarded.players[owner].rejectDiscard),[reject]);
+      assert.equal(cardChoices(discarded,owner,31).length,0);
+      const priorCP=state.players[owner].cp;
+      state=play(state,owner,31);
+      assert.equal(state.players[owner].cp,priorCP-1);
+      assert.equal(state.krampusActivation.free,true);
+      state=step(state,'finishReject');
+      assert.deepEqual(plain(state.players[owner].rejects),[reject]);
+      assert.deepEqual(plain(state.players[owner].rejectDiscard),[]);
+      assert.equal(state.players[owner].rejectUsed[reject],state.turn);
+      assert.equal(state.krampusActivation,undefined);
+      assert.equal(cardChoices(state,owner,31).length,0);
+    }
+  }
+});
