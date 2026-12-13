@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.117
+# Dice Throne Offline — Playtest 0.53.118
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,7 +9,19 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.117
+## Latest update — 0.53.118 (Phase 5)
+
+- Apply the changed-files patch over 0.53.117 after updating Tournament Manager
+  to 1.0.15. Start a fresh game for full Phase 5 coverage.
+- New optional mechanic packet tracks observed token/resource balances, explicit
+  shared grants/removals, confirmed spends, known inflicted tokens and audited
+  outcomes. Actual Health restored and settlement damage/prevention are grouped
+  by source; mixed attribution stays mixed. Nominal bonuses are separate.
+- Older saves and results retain their existing data. No gameplay rule, save
+  schema or link protocol change; long results still use existing result-file
+  transfer. Test-mode results exclude telemetry.
+
+## 0.53.117
 
 - Correct failed-ability telemetry: a declared ability which loses eligibility
   before resolution, is replaced with a different declaration, or is abandoned

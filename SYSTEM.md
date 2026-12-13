@@ -1,6 +1,28 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.117. This patch builds on 0.53.116.
+Current version is Playtest 0.53.118. This patch builds on 0.53.117.
+
+## Phase 5 — mechanic and source telemetry
+
+New tracked games initialise per-player matchMechanics, matchMechanicInflict
+and matchMechanicInitial in startMatchTelemetry. The optional independent
+telemetryMechanics v1 result packet uses a name dictionary and six-column
+compact rows (seat, category, name index, metric, amount, event count).
+No historical reconstruction or partial coverage for pre-update saves.
+The observer records committed net balance changes; shared grant/removal hooks
+are independent evidence and are not additive. Confirmed spend counts are
+limited to identifiable spend paths; expiry is not a spend. Source categories
+use audited explicit labels and contexts; primary settlements include modifiers.
+Return/upkeep pools and unknown sources retain ambiguity. Prevention is only
+assigned to an individual source when the known mitigation is the sole cause,
+otherwise grouped. Actual Health restored is capped; health transfer is separate
+from settled damage. Nominal bonus contributions are not actual HP lost.
+Scoped card/defence healing, selected status/hero-specific outcomes and
+resource stock snapshots are included. Async/custom hero branches without
+explicit credit stay unclassified; not every hero-specific side-effect or
+token use has a dedicated outcome counter. Detailed Phase 4 data remains intact.
+See tests/phase5-mechanics.test.cjs and Manager STATISTICS-OVERHAUL.md.
+
 
 ## Failed ability telemetry correction — Playtest 0.53.117
 
