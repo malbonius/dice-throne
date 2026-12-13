@@ -425,10 +425,12 @@ function forgeArmorKey(slot,tier) {
 
 function forgeArmorButtons(action,seat,choices) {
   const {armor} = state.players[seat];
-  return choices.map(({label,slots},i)=>{
-    const tokens = slots.map(slot=>forgeArmorKey(slot,armor[slot]));
-    return button(action,tokenChoiceLabel(state,{tokens,label},seat),`data-choice="${i}"`);
-  }).join('');
+  const renderChoice=({label,slots},i)=>button(action,tokenChoiceLabel(state,{
+    tokens:slots.map(slot=>forgeArmorKey(slot,armor[slot])),label
+  },seat),`data-choice="${i}"`);
+  const main=[],alternative=[];
+  choices.forEach((choice,i)=>(choice.preferred?main:alternative).push(renderChoice(choice,i)));
+  return main.join('')+(alternative.length?`<details class="board-upgrades"><summary>Other armour combinations</summary><div class="controls">${alternative.join('')}</div></details>`:'');
 }
 
 function playerPair(controls) {
@@ -3451,15 +3453,14 @@ function arena(seat, responding, decisionSeat) {
       break;
     case 'forgeMasterwork': {
       phase='Defensive Roll';heading=abilityName(defenceName(state,seat));
-      detail=p.armorDoubleLimit===2?'Double up to two armour effects.':'Double one armour effect.';
-      const slots=Object.keys(state.players[seat].armor).filter(slot=>state.players[seat].armor[slot]);
-      const canDoubleBoth = p.armorDoubleLimit===2;
-      content=forgeArmorButtons('forgeMasterwork',seat,forgemaster.selections(slots,canDoubleBoth,canDoubleBoth));
+      detail=p.armorDoubleLimit===2?'Choose up to two different armour pieces to double and activate.':'Choose one armour piece to double. You may also activate the other normally.';
+      content=forgeArmorButtons('forgeMasterwork',seat,forgemaster.armorChoices(state,true));
       break;
     }
     case 'forgeArmor':
       phase='Damage response';heading='Armour';
-      content=forgeArmorButtons('forgeArmor',seat,forgemaster.selections(forgemaster.eligibleArmor(state),true));
+      detail='Choose the armour effects to activate.';
+      content=forgeArmorButtons('forgeArmor',seat,forgemaster.armorChoices(state));
       break;
     case 'duelMove': {
       const {max}=state.duelMovement;
@@ -5526,7 +5527,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.122'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.123'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};

@@ -387,7 +387,8 @@ function detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,component
 function detailLost(p,before){return Math.max(0,(p.matchTelemetry?.hpLost??0)-before);}
 function detailReturnComponents(s){
  const h=s.pending,def=1-s.active;
- return [['Defence / return effects',def,h.returnDamage??0],['Undead return',def,h.necroReturn??0],
+ return [['Defence / return effects',def,(h.returnDamage??0)-(h.armorReturn?.amount??0)],
+  [h.armorReturn?.name,def,h.armorReturn?.amount??0],['Undead return',def,h.necroReturn??0],
   ['Disengage',def,h.disengageDamage??0],['Back Strike',def,h.backStrikeDamage??0],
   ['Artificer self damage',s.active,h.artSelfDamage??0],['Barbed Vine',detailStatusOwner(s.players[s.active],'barbed'),vineDamage(s)],
   ['Absolution',def,h.absolutionReturn??0],['Retribution',def,h.retribution?retributionDamage({...h,damage:incomingDamage(s)},shadowAvoids(s)):0],
@@ -450,14 +451,18 @@ function mechanicStockEntries(p){
  if(p.pirateCoins&&[0,1].includes(p.matchMechanicsSeat)){put('Hero mechanic','Own Doubloons',p.pirateCoins[p.matchMechanicsSeat]??0);put('Status effect','Cursed Doubloon',p.pirateCoins[1-p.matchMechanicsSeat]??0);}
  if(typeof p.druidForm==='string')for(const form of ['druid','bear','cat'])put('Hero mechanic','Druid form: '+form,Number(p.druidForm===form));
  if(p.freezer){put('Hero mechanic','Freezer Ice Shards',p.freezer.shards);put('Hero mechanic','Freezer Glide',p.freezer.glide);}
- if(p.armor)for(const [k,v] of Object.entries(p.armor))put('Hero mechanic',k==='helm'?'Helmet tier':'Shield tier',v);
+ if(p.armor){
+  if(p.matchArmourTracked)for(const slot of ['helm','shield'])for(let tier=1;tier<=3;tier++)
+    put('Status effect',forgemaster.armorName(slot,tier),Number(p.armor[slot]===tier));
+  else for(const [k,v] of Object.entries(p.armor))put('Hero mechanic',k==='helm'?'Helmet tier':'Shield tier',v);
+ }
  if(p.bots)for(const [k,v] of Object.entries(p.bots))put('Hero mechanic','Bot: '+k,v);
  if(p.undead)for(const [k,v] of Object.entries(p.undead))put('Hero mechanic','Undead: '+k,v);
  if(p.lightningCharges)for(const [k,v] of Object.entries(p.lightningCharges))put('Hero mechanic','Lightning: '+k,v);
  if(p.aces)for(const [k,v] of Object.entries(p.aces)){put('Hero mechanic','Ace '+k+' face up',v.up);put('Hero mechanic','Ace '+k+' charge',v.charge);}
  return out;
 }
-function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchMechanicInitial=mechanicStockEntries(p);}
+function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
 function mechanicBalance(p,key){const v=p[key];return typeof v==='number'||typeof v==='boolean'?Number(v):0;}
 function mechanicGrant(p,key,prior,sourceSeat){
  const amount=mechanicBalance(p,key)-prior;if(!p.matchMechanics||amount<=0)return;
@@ -506,7 +511,7 @@ const mechanicDamageResources=new Set(['Cursed','Lightning','Mjölnir','Nanobot'
 function mechanicDamageSource(s,kind,name,owner){
  if(kind==='healthTransfer')return ['Health transfer',name];
  if(kind==='primary')return ['Offensive ability (combined)',name];
- if(mechanicDamageTokenNames.has(name))return ['Status effect',name];
+ if(mechanicDamageTokenNames.has(name)||forgemaster.armorNames.includes(name))return ['Status effect',name];
  if(mechanicDamageResources.has(name))return ['Hero mechanic',name];
  if(typeof name==='string'&&name.startsWith('Combined'))return ['Mixed / unclassified',name];
  if(kind==='return')return ['Defensive ability / mixed return',name];
@@ -558,7 +563,7 @@ function matchMechanicsPacket(s){
   for(const [cat,name,metric,n,count] of p.matchMechanics)put(seat,cat,name,metric,n,count);
   const a=p.matchMechanicInitial,b=mechanicStockEntries(p),keys=new Set([...Object.keys(a),...Object.keys(b)]);
   for(const r of p.matchMechanics)if(['Observed increase','Observed decrease'].includes(r[2]))keys.add(JSON.stringify(r.slice(0,2)));
-  for(const k of keys){const [cat,name]=JSON.parse(k);if(!(a[k]||b[k]||p.matchMechanics.some(r=>r[0]===cat&&r[1]===name&&['Observed increase','Observed decrease'].includes(r[2]))))continue;put(seat,cat,name,'Starting stock',a[k]??0,1);put(seat,cat,name,'Ending stock',b[k]??0,1);}
+  for(const k of keys){const [cat,name]=JSON.parse(k);if(!(p.matchArmourTracked&&cat==='Status effect'&&forgemaster.armorNames.includes(name)||a[k]||b[k]||p.matchMechanics.some(r=>r[0]===cat&&r[1]===name&&['Observed increase','Observed decrease'].includes(r[2]))))continue;put(seat,cat,name,'Starting stock',a[k]??0,1);put(seat,cat,name,'Ending stock',b[k]??0,1);}
   for(const [actor,name,amount,count] of p.matchMechanicInflict)put(actor,'Status effect',name,'Inflicted (known grant)',amount,count);
  }
  return {v:1,names,rows:DTBridge.packDetailRows(rows,6)};

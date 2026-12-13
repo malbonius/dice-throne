@@ -1,6 +1,28 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.122. This patch builds on 0.53.121.
+Current version is Playtest 0.53.123. This patch builds on 0.53.122.
+
+## Forgemaster armour
+
+Masterwork now commits activation and doubling together through
+forgemaster.armorChoices/applyArmor. A Forge doubles one piece and optionally
+activates the other normally; an Anvil supports up to two different doubled
+pieces. Lesser legal combinations and skip remain available. The choice
+sets armorResolved and applies return/prevention before damage settlement,
+so settle cannot ask again. Ordinary armour uses the same effect calculator
+and preserved damage eligibility. A pre-update save already past its
+Masterwork choice can resume the old pending final activation.
+
+New tracked Forgemaster games set matchArmourTracked at match start.
+Six named material-specific armour stock rows are Status effects (zero
+start/end rows are explicit coverage evidence); old saves retain numeric
+tiers and no new complete armour outcome coverage. Confirmed activation
+records nominal return damage/prevention. Helmet return is separated from
+generic defence components; shield flat prevention is attributed by name
+when it is the sole mitigation. Existing settlement accounting preserves
+mixed pools without arbitrary splits or duplicate actual totals. The
+mechanics v1 packet and bridge format are unchanged; see the paired
+Manager 1.0.19 for material views and outcome-specific coverage.
 
 ## Krampus Reject activation
 

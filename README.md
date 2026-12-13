@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.122
+# Dice Throne Offline — Playtest 0.53.123
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.122 (Krampus Reject activation)
+## Latest update — 0.53.123 (Forgemaster armour)
 
-Apply over 0.53.121. The Reject deck lists in-play cards first, then the
-draw pile and then discarded Rejects, alphabetically within each location.
-The Reject activation screen offers eligible associated cards with their
-CP costs directly before resolution. Regift! may be played before or after
-Sproingy’s Surprise! while Sproingy is still activating; the Resolve button
-states whether the Reject will be kept or discarded. January-rules Squishy
-activations now permit their owner's Regift! without reopening general
-non-active-player actions. Insufficient CP is shown if Regift! is held.
-Existing saves, result telemetry and sync are unchanged.
+Apply over 0.53.122; update Tournament Manager to 1.0.19 for the named armour
+statistics. Masterwork combines doubling and activation in one choice,
+showing the equipped material and resulting return damage/prevention.
+A resolved or skipped armour decision is never repeated. A normal attack
+without a double still offers ordinary armour activation; only Ultimanium
+Shield applies to undefendable/pure attacks, not Ultimates or collateral.
+New tracked non-Test games record material-specific armour stock, nominal
+effects and attributable settled outcomes. Mixed outcomes remain pooled
+and existing saves/results retain their original telemetry coverage.
 
 ## Previous releases
 
@@ -27,6 +27,7 @@ Existing saves, result telemetry and sync are unchanged.
 
 | Version | Summary |
 |---|---|
+| 0.53.122 | Sorted Rejects by location, offered eligible cards and CP costs before resolution, and fixed January defensive Squishy/Regift! timing. |
 | 0.53.121 | Ordered offensive abilities by physical board panel, kept variants and upgrade extras together, and added responsive desktop left/right layouts with the Ultimate below. |
 | 0.53.120 | Improved board fit and zoom for Rogue, Gunslinger, both Cursed Pirate forms and Alchemist without changing artwork or ability crops. |
 | 0.53.119 | Added optional reason-specific token-removal telemetry (spends, resolution/expiry, self/opponent removals, transfers, cancellations, conversions and unclassified decreases); paired with Manager 1.0.17. |

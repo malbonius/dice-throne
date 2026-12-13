@@ -2706,24 +2706,13 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'finishForgeAbility':
       continueOffence(state.pending);
       break;
-    case 'forgeMasterwork': {
-      const hit=state.pending;
-      const slots=Object.keys(defender.armor).filter(slot=>defender.armor[slot]);
-      const choice=forgemaster.selections(slots,hit.armorDoubleLimit===2,hit.armorDoubleLimit===2)[action.choice];
-      if(!choice)return previous;
-      hit.doubledArmor=choice.slots;
-      state.stage='damage';
-      break;
-    }
+    case 'forgeMasterwork':
     case 'forgeArmor': {
-      const hit=state.pending, choice=forgemaster.selections(forgemaster.eligibleArmor(state),true)[action.choice];
-      if(!choice)return previous;
-      const mult=slot=>hit.doubledArmor?.includes(slot)?2:1;
-      if(choice.slots.includes('helm'))hit.returnDamage+=defender.armor.helm*mult('helm');
-      if(choice.slots.includes('shield'))hit.prevention=(hit.prevention??0)+Math.min(2,defender.armor.shield)*mult('shield');
-      hit.armorResolved=true;
-      updateDamage(hit);
-      state.stage=hit.armorResume;
+      const hit=state.pending,masterwork=action.type==='forgeMasterwork';
+      const choice=forgemaster.armorChoices(state,masterwork)[action.choice];
+      if(!choice||!forgemaster.applyArmor(state,choice))return previous;
+      add(`${names[1-state.active]} · ${choice.label}.`);
+      state.stage=masterwork?'damage':hit.armorResume??'damage';
       break;
     }
     case 'duelMove': {

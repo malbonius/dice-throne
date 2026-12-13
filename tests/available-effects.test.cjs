@@ -108,7 +108,7 @@ test('Forge counts, Ore actions and mining choices use the matching leaflet icon
   assert.match(html,/data-status="all"[^>]*>[^]*?gold-ore\.webp[^]*?diamond-ore\.webp[^]*?ultimanium-ore\.webp[^]*?<span>Reveal all Ore/);
 });
 
-test('Masterwork and damage response show the equipped armour icons on their choices', () => {
+test('Masterwork shows equipped armour, exact effects and commits the choice only once', () => {
   for (const [die,helmet,shield] of [[4,1,2],[6,2,3],[6,3,1]]) {
     const match = start([0,22]);
     Object.assign(match.players[1],{cp:0,armor:{helm:helmet,shield}});
@@ -119,26 +119,33 @@ test('Masterwork and damage response show the equipped armour icons on their cho
     step('resolveTarget');
     assert.equal(step('defend', {}, [die]).stage,'defenceResponse');
     let result = step('resolveDefence');
-    if (result.response) result = step('passResponse');
+    if (result.response) result=step('passResponse');
     assert.equal(result.stage,'forgeMasterwork');
-
     const helmetPath = `./art/hero-23/0${26 + helmet * 2}.webp`;
     const shieldPath = `./art/hero-23/0${27 + shield * 2}.webp`;
-    const check = (action,both) => {
-      render();
-      const buttons = [...getElement('match').innerHTML.matchAll(new RegExp(`data-action="${action}"[^>]*>(.*?)</button>`,'g'))]
-        .map(([,content])=>[content.replace(/<[^>]+>/g,''),[...content.matchAll(/src="([^"]+)"/g)].map(([,src])=>src)]);
-      assert.deepEqual(buttons, [
-        ...(both ? [['Skip',[]]] : []),
-        ['Helmet',[helmetPath]], ['Shield',[shieldPath]],
-        ...(both ? [['Helmet and shield',[helmetPath,shieldPath]]] : [])
-      ]);
-    };
-    check('forgeMasterwork',die===6);
-    result = step('forgeMasterwork',{choice:die===6?3:0});
-    if (result.response) result = step('passResponse');
-    assert.equal(step('settle').stage,'forgeArmor');
-    check('forgeArmor',true);
+    const choices=vm.runInContext('forgemaster.armorChoices(state,true)',vmContext);
+    const chosen=choices.findIndex(c=>c.slots.length===2&&c.doubled.includes('helm')&&c.doubled.length===(die===6?2:1));
+    const expected=choices[chosen];
+    render();
+    const markup=getElement('match').innerHTML;
+    const control=markup.match(new RegExp(`data-action="forgeMasterwork" data-choice="${chosen}"[^>]*>(.*?)</button>`))?.[1];
+    assert.ok(control);
+    assert.ok(control.includes(helmetPath)&&control.includes(shieldPath));
+    assert.ok(control.includes('+'+expected.damage+' return damage'));
+    assert.ok(control.includes('prevent up to '+expected.prevention+' damage'));
+    assert.match(markup,/Double (Gold|Diamond|Ultimanium) Helmet/);
+    const gross=result.pending.grossDamage;
+    result=step('forgeMasterwork',{choice:chosen});
+    assert.equal(result.stage,'damage');
+    assert.equal(result.pending.armorResolved,true);
+    assert.equal(result.pending.returnDamage,expected.damage);
+    assert.equal(result.pending.damage,gross-expected.prevention);
+    assert.equal(step('forgeMasterwork',{choice:chosen}),result);
+    result=step('settle');
+    if(result.response)result=step('passResponse');
+    assert.notEqual(result.stage,'forgeArmor');
+    assert.equal(result.players[0].hp,50-expected.damage);
+    assert.equal(result.players[1].hp,50-gross+expected.prevention);
   }
 });
 

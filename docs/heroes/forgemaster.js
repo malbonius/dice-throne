@@ -57,20 +57,66 @@ const forgemaster=(()=>{
     const normal=!hit.undefendable&&!hit.pure;
     return [normal&&armor.helm?'helm':null,(normal&&armor.shield||armor.shield===3)?'shield':null].filter(Boolean);
   }
-  function selections(slots,both,optional=true){
-    return [...(optional?[{slots:[],label:'Skip'}]:[]),...slots.map(slot=>({slots:[slot],label:slot==='helm'?'Helmet':'Shield'})),
-      ...(both&&slots.length===2?[{slots,label:'Helmet and shield'}]:[])];
+  const armorNames=['helm','shield'].flatMap(slot=>materials.map((_,i)=>armorName(slot,i+1)));
+  function armorChoices(s,masterwork=false){
+    const hit=s.pending, armor=s.players[1-s.active].armor, slots=eligibleArmor(s);
+    const limit=masterwork?hit.armorDoubleLimit??0:0;
+    const choices=[];
+    // One choice commits both activation and doubling, including ordinary
+    // activation of the other piece on a 4/5. All legal lesser choices remain
+    // available, but the maximal options are shown first.
+    const states=slot=>slots.includes(slot)?(masterwork?[0,1,2]:[0,1]):[0];
+    for(const helm of states('helm'))for(const shield of states('shield')){
+      const values={helm,shield},active=slots.filter(slot=>values[slot]>0);
+      const doubled=masterwork?active.filter(slot=>values[slot]===2):active.filter(slot=>hit.doubledArmor?.includes(slot));
+      if(masterwork&&doubled.length>limit)continue;
+      // A Forge requires one doubled piece if both are activated; activating
+      // only the other piece normally was possible by not activating the
+      // doubled piece. Anvil may double zero, one or both.
+      if(masterwork&&limit===1&&active.length&&doubled.length===0&&active.length===slots.length)continue;
+      const damage=active.includes('helm')?armor.helm*(doubled.includes('helm')?2:1):0;
+      const prevention=active.includes('shield')?Math.min(2,armor.shield)*(doubled.includes('shield')?2:1):0;
+      const preferred=!active.length||!masterwork||doubled.length===Math.min(limit,active.length);
+      const name=active.map(slot=>(doubled.includes(slot)?'Double ':'Activate ')+armorName(slot,armor[slot])).join(' + ');
+      const effect=[damage?`+${damage} return damage`:'',prevention?`prevent up to ${prevention} damage`:''].filter(Boolean).join(' · ');
+      choices.push({slots:active,doubled,damage,prevention,preferred,label:active.length?name+' · '+effect:'Skip armour'});
+    }
+    return choices.sort((a,b)=>Number(b.preferred)-Number(a.preferred)||b.slots.length-a.slots.length||b.doubled.length-a.doubled.length||b.damage-a.damage);
+  }
+  function applyArmor(s,choice){
+    const hit=s.pending, player=s.players[1-s.active];
+    if(hit.armorResolved)return false;
+    hit.doubledArmor=choice.doubled;
+    if(choice.damage){
+      const name=armorName('helm',player.armor.helm);
+      hit.returnDamage=(hit.returnDamage??0)+choice.damage;
+      if(player.matchArmourTracked){
+        hit.armorReturn={name,amount:choice.damage};
+        mechanicMeasure(player,'Status effect',name,'Bonus damage (nominal)',choice.damage);
+      }
+    }
+    if(choice.prevention){
+      const name=armorName('shield',player.armor.shield);
+      hit.prevention=(hit.prevention??0)+choice.prevention;
+      if(player.matchArmourTracked){
+        (hit.mechanicFlat??=[]).push(['Status effect',name,choice.prevention]);
+        mechanicMeasure(player,'Status effect',name,'Prevention (nominal)',choice.prevention);
+      }
+    }
+    hit.armorResolved=true;
+    updateDamage(hit);
+    return true;
   }
   return {
     turnStartUpkeep: 'every-turn',
-    id,board,upgrades:[],cards,promoId:35,oreType,materialName,armorName,beginMine,choices,eligibleArmor,selections,
+    id,board,upgrades:[],cards,promoId:35,oreType,materialName,armorName,beginMine,choices,eligibleArmor,armorChoices,applyArmor,armorNames,
     initialize(s,seat){Object.assign(s.players[seat],{forgeOre:[],armor:{helm:0,shield:0}});},
     complexity: 4,
     defenceDiceCount(){return 1;},
     resolveDefence({state,seat,defender,counts}){
       state.stage='damage';
       if(counts.Pick)beginMine(state,seat);
-      if((counts.Forge||counts.Anvil)&&Object.values(defender.armor).some(Boolean)){
+      if((counts.Forge||counts.Anvil)&&eligibleArmor(state).length){
         state.pending.armorDoubleLimit=counts.Anvil?2:1;
         state.stage='forgeMasterwork';
       }
