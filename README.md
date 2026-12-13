@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.121
+# Dice Throne Offline — Playtest 0.53.122
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,7 +9,19 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.121 (offensive ability layout)
+## Latest update — 0.53.122 (Krampus Reject activation)
+
+Apply over 0.53.121. The Reject deck lists in-play cards first, then the
+draw pile and then discarded Rejects, alphabetically within each location.
+The Reject activation screen offers eligible associated cards with their
+CP costs directly before resolution. Regift! may be played before or after
+Sproingy’s Surprise! while Sproingy is still activating; the Resolve button
+states whether the Reject will be kept or discarded. January-rules Squishy
+activations now permit their owner's Regift! without reopening general
+non-active-player actions. Insufficient CP is shown if Regift! is held.
+Existing saves, result telemetry and sync are unchanged.
+
+## 0.53.121 (offensive ability layout)
 
 Apply over 0.53.120. The Offensive Roll Phase now orders abilities by their
 printed board panels: left side in row order, right side in column order,

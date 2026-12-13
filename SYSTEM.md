@@ -1,6 +1,24 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.121. This patch builds on 0.53.120.
+Current version is Playtest 0.53.122. This patch builds on 0.53.121.
+
+## Krampus Reject activation
+
+The Reject list sorts by location first (in play, draw pile, discard),
+then alphabetically, without exposing or changing draw order.
+Regift! must be played before finishReject; it sets the existing
+krampusActivation.free flag and never resets rejectUsed. Associated playable
+cards appear directly within the activation decision with a CP cost and
+normal card preview. The direct controls use the activating seat and invoke
+the ordinary playCard action, preserving validation, card cost, discard and
+telemetry. The resolve button names the keep/discard consequence.
+The January priority gate now permits Regift! for the non-active
+Krampus only while their legal Reject activation is open (Squishy).
+Other opponent and Ultimate restrictions remain in force. No new save
+fields or packet changes. Architecture and January-rules tests cover
+the actual interface, all six Rejects in both seats and rules profiles,
+Regift! before/after Surprise, insufficient CP, free activation and
+discard/once-per-turn behaviour.
 
 ## Offensive ability layout
 
