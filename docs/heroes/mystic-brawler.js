@@ -94,7 +94,7 @@ const mysticBrawler=(()=>{
    if(a.type==='spendOcean'){
     p.strengthOcean-=a.amount;p.oceanUsedTurn=s.turn;gainCP(p,1);
     if(a.amount===2){
-     if(january2027(s))setTrackedHealth(p, bounded(p.hp+2,60));
+     if(january2027(s))setTrackedHealth(p, bounded(p.hp+2,60),"Status effect","Strength of the Ocean");
      else s.upkeepOceanHeal=(s.upkeepOceanHeal??0)+2;
     }
    }

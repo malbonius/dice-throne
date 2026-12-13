@@ -62,7 +62,7 @@ const gambit=(()=>{
    if(r.dice.length===5&&dice.includes(1)){s.log.unshift('High Stakes busts: no acceleration is gained.');begin(s,r.seat,[{kind:'loseCharge'}],r.resume);}
    else {const q=[];if(counts[superCharge])q.push(accel(counts[superCharge]));if(counts[black])q.push(accel(counts[black],['club','spade']));if(counts[red])q.push(accel(counts[red],['heart','diamond']));if(q.length)begin(s,r.seat,q,r.resume);}
   }
-  if(r.kind==='heartRoll')setTrackedHealth(p, bounded(p.hp+Math.ceil(dice[0]/2),60));
+  if(r.kind==='heartRoll')setTrackedHealth(p, bounded(p.hp+Math.ceil(dice[0]/2),60),"Hero mechanic","Ace of Hearts");
   if(r.kind==='clubRoll')changeDamage(s,Math.ceil(dice[0]/2));
  }
  function pump(s,roll,random){
@@ -165,7 +165,7 @@ const gambit=(()=>{
    if(['gambitContinue','gambitResolveRoll'].includes(a.type)&&!bypass&&!attackLocked(previous)&&hasResponse(previous,1-seat))return {...previous,response:{seat:1-seat,action:a}};
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='gambitExplode')explode(s,seat,a.status);
-   if(a.type==='spendDissolution'){removeStatus(p,'dissolution');if(option.kind==='heal')setTrackedHealth(s.players[option.target], bounded(s.players[option.target].hp+2,60));else if(option.key==='timeBomb')blackWidow.removeBomb(s.players[option.target],option.bombId);else removeMatchStatus(s,option.target,option.key);}
+   if(a.type==='spendDissolution'){removeStatus(p,'dissolution');if(option.kind==='heal')setTrackedHealth(s.players[option.target], bounded(s.players[option.target].hp+2,60),"Status effect","Dissolution");else if(option.key==='timeBomb')blackWidow.removeBomb(s.players[option.target],option.bombId);else removeMatchStatus(s,option.target,option.key);}
    if(a.type==='gambitCharge'){const head=s.gambitTask.queue[0];head.allocation[a.status]=(head.allocation[a.status]??0)+1;head.left--;}
    if(a.type==='gambitChargeSkip')s.gambitTask.queue[0].left=0;
    if(a.type==='gambitRegain'){p.aces[a.status]={up:true,charge:0};s.gambitTask.queue[0].left--;}

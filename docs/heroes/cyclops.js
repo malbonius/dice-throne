@@ -60,7 +60,7 @@ const cyclops=(()=>{
   if(reroll&&!supportRerollIndices(previous,offer.seat).includes(action.index))return previous;
   const s=structuredClone(previous);
   delete s.supportReroll;
-  if(reroll)rerollSupport(s,action.index,roll);
+  if(reroll){rerollSupport(s,action.index,roll);mechanicMeasure(s.players[offer.source],'Status effect','Support','Dice rerolled');}
   s.log.unshift(reroll
     ?`${heroNames(s)[offer.seat]} accepts Support and rerolls die ${action.index+1}.`
     :`${heroNames(s)[offer.seat]} declines the Support reroll.`);
@@ -172,14 +172,14 @@ const cyclops=(()=>{
    const s=structuredClone(previous),p=s.players[seat];s.response=null;
    if(a.type==='spendSupport'){
     p.support-=option.cost;
-    if(option.kind==='cp')gainCP(s.players[option.target],1);
+    if(option.kind==='cp'){const gained=gainCP(s.players[option.target],1);mechanicMeasure(p,'Status effect','Support','CP gained',gained);}
     if(option.kind==='draw'){
      const {target}=option, task=s.cyclopsTask;
      const taskCard=task?.seat===target?task.exclude:undefined;
-     drawCards(s.players[target],1,random,taskCard??pendingRollCard(s,target));
+     const before=s.players[target].matchTelemetry?.drawn??0;drawCards(s.players[target],1,random,taskCard??pendingRollCard(s,target));mechanicMeasure(p,'Status effect','Support','Cards drawn',(s.players[target].matchTelemetry?.drawn??0)-before);
     }
     if(option.kind==='reroll'){
-     if(option.target===seat)rerollSupport(s,option.index,roll);
+     if(option.target===seat){rerollSupport(s,option.index,roll);mechanicMeasure(p,'Status effect','Support','Dice rerolled');}
      else s.supportReroll={seat:option.target,source:seat};
     }
     s.log.unshift(`${heroNames(s)[seat]} spends Support: ${option.label}.`);

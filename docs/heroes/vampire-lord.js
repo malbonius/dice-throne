@@ -96,7 +96,7 @@ const vampireLord = (() => {
       const stolen=Math.min(attacker.hp,counts.Droplet), names=heroNames(state);
       const lossBefore=attacker.matchTelemetry?.hpLost??0;setTrackedHealth(attacker, attacker.hp-(stolen));
       detailDamage(state,1-seat,'healthTransfer','Immortal Flesh',seat,stolen,stolen,detailLost(attacker,lossBefore));
-      setTrackedHealth(defender, bounded(defender.hp+stolen,60));
+      setTrackedHealth(defender, bounded(defender.hp+stolen,60),"Health transfer","Health steal");
       add(`${names[seat]} steals ${stolen} Health with Immortal Flesh.`);
       if(!attacker.hp&&attacker.blessing){
         removeStatus(attacker,'blessing');

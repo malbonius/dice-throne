@@ -68,7 +68,7 @@ const krampus=(()=>{
   if(a.reject===1){h.prevention=(h.prevention??0)+3;updateDamage(h);}
   if(a.reject===2)damage(s,1+a.bonus);
   if(a.reject===3){h.undefendable=true;if(s.stage==='defence')s.stage='damage';}
-  if(a.reject===4){setTrackedHealth(p, bounded(p.hp+2*a.multiplier,60));damage(s,2*a.multiplier);}
+  if(a.reject===4){setTrackedHealth(p, bounded(p.hp+2*a.multiplier,60),"Hero mechanic","Reject: health effect");damage(s,2*a.multiplier);}
   if(a.reject===5){s.budget++;if(s.stage==='announce'){s.pending=null;s.stage='offence';}}
   detailCard(p,'rejectUse',a.reject+1);if(!a.free){p.rejects.splice(p.rejects.indexOf(a.reject),1);p.rejectDiscard.push(a.reject);detailCard(p,'rejectDiscard',a.reject+1);}delete s.krampusActivation;
  }

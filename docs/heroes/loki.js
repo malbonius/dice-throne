@@ -150,13 +150,13 @@ const loki=(()=>{
     if(action.status==='cp')gainCP(p,(t.outwit?3:1));
     if(!t.outwit){
      if(action.status==='heal'){
-      if(january2027(s))setTrackedHealth(p, bounded(p.hp+t.amount,60));
+      if(january2027(s))setTrackedHealth(p, bounded(p.hp+t.amount,60),"Status effect","Bag of Tricks");
       else s.upkeepBagHeal=(s.upkeepBagHeal??0)+t.amount;
      }
      if(action.status==='damage')s.upkeepBagDamage=(s.upkeepBagDamage??0)+t.amount;
      finishBag(s);
     }
-    else {if(action.status==='heal')setTrackedHealth(p, bounded(p.hp+t.amount,60));finishBag(s);if(action.status==='damage'){const parent=s.lokiBag;s.lokiBag=null;startSideDamage(s,t.seat,t.amount,'Outwit!',false,{keepPending:true,lokiBagResume:parent,pantherLocked:t.locked},t.owner);}}
+    else {if(action.status==='heal')setTrackedHealth(p, bounded(p.hp+t.amount,60),"Card","Outwit!");finishBag(s);if(action.status==='damage'){const parent=s.lokiBag;s.lokiBag=null;startSideDamage(s,t.seat,t.amount,'Outwit!',false,{keepPending:true,lokiBagResume:parent,pantherLocked:t.locked},t.owner);}}
    }
    if(type==='spendIllusion'){s.players[seat].illusion--;s.lokiIllusion={seat,kind:'arrange',order:[],resume:s.stage};s.stage='lokiIllusion';}
    if(type==='arrangeIllusion'){

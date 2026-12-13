@@ -103,13 +103,13 @@ const deadpool=(()=>{
    if(a.type==='spendDonut'){removeStatus(p,'donut');s.deadpoolDonutRoll={seat,dice:[detailSingle(roll,seat,'Donut')]};}
    if(a.type==='resolveDonut'){
     const q=s.deadpoolDonutRoll,holder=s.players[q.seat],amount=Math.ceil(dieValue(q.dice[0],holder)/2);
-    if(january2027(s))setTrackedHealth(holder, bounded(holder.hp+amount,60));
+    if(january2027(s))setTrackedHealth(holder, bounded(holder.hp+amount,60),"Status effect","Donut");
     else s.upkeepDonutHeal=(s.upkeepDonutHeal??0)+amount;
     delete s.deadpoolDonutRoll;
    }
    if(a.type==='deadpoolLuckyHope'){s.deadpoolLucky.hope=a.amount;s.deadpoolLucky.step='ready';}
    if(a.type==='deadpoolLuckyRoll'){s.deadpoolLucky.dice=[detailSingle(roll,s.deadpoolLucky.target,'Do You Feel Lucky?!', 'supplementary',0,seat)];s.deadpoolLucky.step='roll';}
-   if(a.type==='deadpoolLuckyResolve'){const q=s.deadpoolLucky,win=dieValue(q.dice[0],s.players[q.target])===q.hope;s.stage=q.resume;delete s.deadpoolLucky;if(win)setTrackedHealth(s.players[q.target], bounded(s.players[q.target].hp+3,60));else startSideDamage(s,q.target,3,'Do You Feel Lucky?!',false,{keepPending:true});}
+   if(a.type==='deadpoolLuckyResolve'){const q=s.deadpoolLucky,win=dieValue(q.dice[0],s.players[q.target])===q.hope;s.stage=q.resume;delete s.deadpoolLucky;if(win)setTrackedHealth(s.players[q.target], bounded(s.players[q.target].hp+3,60),"Card","Do You Feel Lucky?!");else startSideDamage(s,q.target,3,'Do You Feel Lucky?!',false,{keepPending:true});}
    if(a.type==='toggleCurmudgeon')p.curmudgeon=!p.curmudgeon;
    pump(s,random);return s;
   }
