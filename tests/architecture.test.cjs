@@ -3982,6 +3982,93 @@ function checkMatchInterface() {
     assert.ok(savedMatch().players[0].powderKeg);
   }
 
+  // Ransom targets one die in an existing roll. No separate unrolled or
+  // acknowledgement panel should appear; test mode also retains the whole pool.
+  for(const rules of ['classic','jan2027'])for(const [cp,pay,testMode] of [[3,true,false],[3,false,false],[0,false,false],[3,false,true]]){
+    const ransom=start(engine,[0,8]);
+    Object.assign(ransom,{rules,stage:'offence',attempts:1,dice:[1,2,3,4,5],held:[true,false,true,false,false]});
+    Object.assign(ransom.players[0],{hand:[],cp});
+    Object.assign(ransom.players[1],{hand:[29],cp:4});
+    // Use a declared ability so the January timing window is real.
+    context.testMatch=step(engine,ransom,'declare',{ability:'Smack'});
+    vm.runInContext(`state=testMatch; names=heroNames(state); testToggle.checked=${testMode}; Math.random=()=>.37; render();`,context);
+    if(rules==='jan2027'){
+      match.click('accept');
+      assert.equal(savedMatch().response?.seat,1);
+    }
+    match.click('open-hand',1);
+    hand.click('select-card',29);
+    hand.click('playCard',29);
+    match.click('pick-card-die',2);
+    match.click('confirm-card-dice');
+    assert.equal(savedMatch().pirateChoice?.kind,'ransom');
+    assert.equal(savedMatch().pirateChoice?.index,2);
+    const decisionDice=()=> (arenaMarkup().split('<div class="decision-actions">')[1].split('<details class="action-log"')[0].match(/class="die(?: |")/g)??[]).length;
+    assert.equal(decisionDice(),5,'Ransom should show the existing five offensive dice');
+    assert.match(arenaMarkup(),/id="action-title">Ransom!<\/h2>/);
+    assert.match(arenaMarkup(),/data-action="resolvePirateChoice"[^>]*>Reroll die 3/);
+    assert.equal(savedMatch().players[1].cp,3,'Ransom card cost paid once');
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    const chosen=cp>=2&&!pay?1:0;
+    context.ransomRollCalls=0;
+    vm.runInContext('Math.random=()=>{ransomRollCalls++;return .99;}',context);
+    match.click('resolvePirateChoice',undefined,`data-choice="${chosen}"`);
+    if(testMode){
+      assert.equal(decisionDice(),5,'Test-mode roll picker retains the full original pool');
+      assert.equal((arenaMarkup().match(/data-action="test-die-slot"/g)??[]).length,1,'Only the target can be edited');
+      match.click('test-die-slot',0);
+      match.click('test-die-face',6);
+      match.click('test-dice-confirm');
+      assert.equal(context.ransomRollCalls,0,'No random die when test face explicitly set');
+      vm.runInContext('testToggle.checked=false;',context);
+    }else assert.equal(context.ransomRollCalls,pay?0:1);
+    assert.deepEqual(savedMatch().dice,pay?[1,2,3,4,5]:[1,2,6,4,5]);
+    assert.equal(savedMatch().players[0].cp,pay?cp-2:cp);
+    assert.equal(savedMatch().players[1].cp,pay?5:3);
+    assert.deepEqual(savedMatch().players[1].discard,[29]);
+    assert.equal(savedMatch().attempts,1);
+    assert.deepEqual(savedMatch().held,[true,false,true,false,false]);
+    assert.ok(!savedMatch().pirateChoice);
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    assert.doesNotMatch(arenaMarkup(),/data-action="roll-request"|data-action="advance-roll"/);
+    assert.equal(decisionDice(),5,'Directly resume the existing offensive roll');
+    if(!pay){
+      assert.equal(savedMatch().stage,'offence');
+      assert.match(arenaMarkup(),/aria-label="Die 3, 6 [^"]+, rerolled/);
+      assert.equal((arenaMarkup().match(/class="reroll-badge"/g)??[]).length,1);
+    }
+  }
+
+  // Upgrade safely from the older separate-roll screens, including a
+  // completed reroll awaiting its obsolete Continue button.
+  {
+    const ransom=start(engine,[0,8]);
+    Object.assign(ransom,{rules:'classic',stage:'offence',attempts:1,dice:[1,2,3,4,5],held:Array(5).fill(false)});
+    Object.assign(ransom.players[0],{hand:[],cp:0});
+    Object.assign(ransom.players[1],{hand:[29],cp:4});
+    const choices=engine.cardChoices(ransom,1,29);
+    const choice=choices.findIndex(c=>c.i===2);
+    assert.ok(choice>=0);
+    const pending=step(engine,ransom,'playCard',{seat:1,id:29,choice});
+    assert.equal(pending.pirateChoice?.kind,'ransom');
+    const older={action:{type:'resolvePirateChoice',choice:0},rollType:'resolvePirateChoice',description:'Reroll die 3',count:1,randomPrefix:[]};
+    storage.set('dice-throne-card-pilot-v2',JSON.stringify({...pending,uiRollRequest:older}));
+    context=mount();
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    assert.equal(savedMatch().pirateChoice.kind,'ransom');
+    assert.match(arenaMarkup(),/data-action="resolvePirateChoice"[^>]*>Reroll die 3/);
+    assert.deepEqual(savedMatch().dice,[1,2,3,4,5]);
+    const next=step(engine,pending,'resolvePirateChoice',{choice:0},()=>6);
+    storage.set('dice-throne-card-pilot-v2',JSON.stringify({...pending,uiRollRequest:{...older,next,reveal:[{dice:[6],seat:0,rerolled:[0]}]}}));
+    context=mount();
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    assert.deepEqual(savedMatch().dice,[1,2,6,4,5]);
+    assert.equal(savedMatch().players[1].cp,3);
+    assert.equal(savedMatch().players[1].discard.filter(id=>id===29).length,1);
+    assert.equal((arenaMarkup().match(/class="reroll-badge"/g)??[]).length,1);
+    assert.doesNotMatch(arenaMarkup(),/data-action="advance-roll"|data-action="roll-request"/);
+  }
+
   const companions = start(engine,[15,9]);
   companions.stage = 'main1';
   companions.players[1].bots.healbot = 2;
