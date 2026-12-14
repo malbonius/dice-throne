@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.129
+# Dice Throne Offline — Playtest 0.53.130
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,24 +9,21 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.129 (Responsive ability layout)
+## Latest update — 0.53.130 (Cursed Pirate Ransom roll)
 
-Apply over 0.53.128. Tournament Manager 1.0.25 remains compatible.
+Apply over 0.53.129. Tournament Manager 1.0.25–1.0.28 remains compatible.
 
-- Below 1,280 CSS pixels (including tablet layouts), both hero panels
-  sit above the decision area and offensive ability groups use the
-  stacked mobile layout. Tablet and desktop hero names wrap between
-  words rather than splitting words into narrow vertical fragments.
-- At 1,280 CSS pixels and above, wider hero side panels and restrained
-  name/portrait sizes reserve space for the longest hero names. The
-  board's four offensive ability columns stack independently, using
-  consistent small gaps even when other columns contain shared straights,
-  upgrade variants or fewer abilities. The Ultimate remains centred
-  below the two sides.
-- Crossing the breakpoint updates only the current ability list, preserving
-  the match, original selectable ability indices, and the focused ability
-  where possible. Mobile retains its previous reading order.
-- No gameplay, save, telemetry, bridge or artwork changes.
+- Ransom's pay-or-reroll choice shows the full interrupted dice pool and
+  identifies the selected die. Choosing the reroll immediately updates
+  that die in the original roll, with the usual New badge, instead of
+  opening a separate single-die roll and acknowledgement screen.
+- Test mode retains the complete pool and allows changing only the
+  selected die. Paying 2 CP leaves the roll unchanged. Existing
+  announcement, response, card-cost and roll-attempt rules are unchanged.
+- Saves paused at an old Ransom roll prompt return to the choice; saves
+  with an already rolled result resume that result without rolling again.
+- No gameplay, statistics, save schema or bridge changes. Updated the
+  offline cache manifest and added regression coverage for both rulesets.
 
 ## Previous releases
 
@@ -34,6 +31,7 @@ Apply over 0.53.128. Tournament Manager 1.0.25 remains compatible.
 
 | Version | Summary |
 |---|---|
+| 0.53.129 | Responsive hero names and independent desktop ability columns with compact tablet/mobile layout. |
 | 0.53.128 | Added defence-specific outcome telemetry by ability, upgrade and board form, including settled return damage and prevention, with Manager 1.0.25. |
 | 0.53.127 | Added separate board-form activity, transformations, exposure, ability usage and outcome telemetry for Cursed Pirate, Pale Lady, Jean Grey and Druid. |
 | 0.53.126 | Added separately covered Wither, Shame and Decrep-ify actual damage reduction with capped mixed pools and optional v1 telemetry. |

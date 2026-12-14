@@ -1,6 +1,21 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.129. This patch builds on 0.53.128.
+Current version is Playtest 0.53.130. This patch builds on 0.53.129.
+
+## Ransom roll presentation
+
+Ransom (Cursed Pirate card 29) targets an existing roll. The app derives
+its presentation context from the pending Pirate choice's resume stage;
+this does not expose a new roll to the engine or alter card eligibility.
+The pay-or-reroll choice shows the full original dice pool and printed
+card reference. The reroll uses the current-screen reroll path with its
+normal New indicator; the existing engine continues to release changed
+announcements and maintain timing, resource and telemetry behaviour.
+Test mode shows the full context with only the selected slot editable.
+Legacy saved pre-roll requests restore the unresolved choice, while saved
+reveals restore the existing result and highlight the targeted die.
+Other Pirate choices and independent effect rolls retain their existing
+flow.
 
 ## Defensive ability telemetry
 
