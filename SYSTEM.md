@@ -1,6 +1,25 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.130. This patch builds on 0.53.129.
+Current version is Playtest 0.53.131. This patch builds on 0.53.130.
+
+## Scarlet Witch Jinx Crown batches
+
+The Advanced Rules and Clarifications, Scarlet Witch interactions 1–2,
+distinguish base Jinx's once-per-symbol On effects from Jinx II's
+per-Crown rerolls. resolveJinx applies the current batch's effects,
+identifies eligible Crown indices using effective dice (including Hex),
+then rerolls the eligible dice in one rollBatch. The supplementary
+telemetry source remains Jinx. The state-local scarletJinx.dice array
+contains only the new live dice; slots maps those dice into display,
+which retains earlier resolved results for presentation. left is the
+number of live dice. Old saved queues with left greater than dice.length
+still roll the outstanding queued crowns without recounting their
+already-resolved damage. The final display is stored on the pending
+ability to retain its visible result until the normal continuation.
+Neither resolved dice nor their historic values enter rollContext,
+card matching or token manipulation. The UI uses the live ability
+tray for each batch, including Test mode and the permitted response
+windows, and recovers pending/revealed legacy roll requests.
 
 ## Ransom roll presentation
 

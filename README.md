@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.130
+# Dice Throne Offline — Playtest 0.53.131
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,21 +9,27 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.130 (Cursed Pirate Ransom roll)
+## Latest update — 0.53.131 (Scarlet Witch Jinx Crown rerolls)
 
-Apply over 0.53.129. Tournament Manager 1.0.25–1.0.28 remains compatible.
+Apply over 0.53.130. Tournament Manager 1.0.25–1.0.28 remains compatible.
 
-- Ransom's pay-or-reroll choice shows the full interrupted dice pool and
-  identifies the selected die. Choosing the reroll immediately updates
-  that die in the original roll, with the usual New badge, instead of
-  opening a separate single-die roll and acknowledgement screen.
-- Test mode retains the complete pool and allows changing only the
-  selected die. Paying 2 CP leaves the roll unchanged. Existing
-  announcement, response, card-cost and roll-attempt rules are unchanged.
-- Saves paused at an old Ransom roll prompt return to the choice; saves
-  with an already rolled result resume that result without rolling again.
-- No gameplay, statistics, save schema or bridge changes. Updated the
-  offline cache manifest and added regression coverage for both rulesets.
+- Jinx II resolves all Crowns in the current roll, then rerolls the
+  corresponding dice together in a single new batch. Further Crowns
+  trigger another batch. Base Jinx retains its once-per-symbol limit:
+  two Crowns only add 1 damage and reroll one die, once per activation.
+- The ability retains its original roll tray, heading and artwork.
+  New faces receive the usual New indicator; resolved faces remain
+  visible but cannot be matched or modified. The final resolved tray
+  stays visible until the ability continues. No separate roll or
+  acknowledgement prompt is needed for a Crown batch.
+- Test mode allows all eligible dice in each batch to be chosen together.
+  Classic and January response windows, Probability Manipulation, and
+  the distinction between resolved and active dice remain intact.
+- Older saved single-die Crown queues keep their remaining rerolls;
+  pending/revealed standalone roll prompts resume without duplicating
+  dice or effects. Supplementary rolls retain named Jinx telemetry.
+- Updated the offline cache manifest and added engine and interface
+  regression tests. No game bridge or save schema changes.
 
 ## Previous releases
 
@@ -31,6 +37,7 @@ Apply over 0.53.129. Tournament Manager 1.0.25–1.0.28 remains compatible.
 
 | Version | Summary |
 |---|---|
+| 0.53.130 | Kept the full dice pool visible for Cursed Pirate Ransom; rerolled the selected die directly with legacy save recovery. |
 | 0.53.129 | Responsive hero names and independent desktop ability columns with compact tablet/mobile layout. |
 | 0.53.128 | Added defence-specific outcome telemetry by ability, upgrade and board form, including settled return damage and prevention, with Manager 1.0.25. |
 | 0.53.127 | Added separate board-form activity, transformations, exposure, ability usage and outcome telemetry for Cursed Pirate, Pale Lady, Jean Grey and Druid. |
