@@ -2182,8 +2182,17 @@ function showdownPending(view) {
   return view.stage==='targeting' && !!view.pending?.showdown;
 }
 
+// Ransom is a choice about a die in an existing roll, never a new roll pool.
+function ransomRollContext(view) {
+  const choice = view?.pirateChoice;
+  if (choice?.kind!=='ransom') return null;
+  const context = rollContext({...view, stage:choice.resume, pirateChoice:null});
+  return context?.dice[choice.index] ? context : null;
+}
+
 function effectRollOnCurrentScreen(view, type) {
-  return inlineEffectRolls.has(type) || type === 'rollEffect' && view.cards ||
+  return type==='resolvePirateChoice' && !!ransomRollContext(view) ||
+    inlineEffectRolls.has(type) || type === 'rollEffect' && view.cards ||
     type === 'rollSantaAbility' && !view.pending?.santa?.contest ||
     type === 'resolveTarget' && showdownPending(view) || !!upcomingTokenRoll(view,type);
 }
@@ -2263,6 +2272,7 @@ function rollCardSource(action) {
     case 'resolvePirateChoice': {
       const choice = state.pirateChoice;
       if (choice?.kind==='yoHo' && action.choice===1) return {seat:1-choice.seat,id:19,roller:choice.seat};
+      if (choice?.kind==='ransom') return {seat:1-choice.seat,id:29,roller:choice.seat};
       return state.cardRoll;
     }
     default: return state.cardRoll ?? state.wolverineRageRoll;
@@ -2477,7 +2487,7 @@ function testDieFace(selection, index, face) {
     return {label, picture:`<img src="${art.dice[hero][face-1]}" alt="${label}">`};
   }
   const slot = selection.slots?.[index] ?? selection.context?.index ?? index;
-  const context = selection.context ? rollContext(state) : null;
+  const context = selection.context ? (selection.rollType==='resolvePirateChoice' ? ransomRollContext(state) : null) ?? rollContext(state) : null;
   const dice = selection.dice ?? context?.dice ?? [];
   const seat = selection.owners?.[index] ?? selection.seat ??
     (context ? dieOwner(context,slot) : rollTestSeat(selection));
@@ -2503,7 +2513,12 @@ function testDiceTray(selection) {
   const ordinary = slots.filter(i => i !== selection.manifestIndex);
   const playerNames = selection.setup ? selection.setup.heroes.map((id,seat) =>
     selection.setup.heroes[0] === selection.setup.heroes[1] ? `${HEROES[id].name} (P${seat+1})` : HEROES[id].name) : names;
-  const dice = selection.owners
+  const ransom = selection.rollType==='resolvePirateChoice' && selection.count===1 && selection.context
+    ? ransomRollContext(state) : null;
+  const dice = ransom
+    ? selectableRoll(ransom,(index,owner)=>index===state.pirateChoice.index ? renderSlot(0)
+      : selectableDie(ransom,index,owner,'',false,false))
+    : selection.owners
     ? opposedTray(slots.map(i => selection.picks[i]), selection.owners, playerNames,
       (_,owner,i) => `<div class="dice">${renderSlot(i)}</div>`)
     : ordinary.length ? `<div class="dice" role="group" aria-label="Test dice">${ordinary.map(renderSlot).join('')}</div>` : '';
@@ -2791,7 +2806,16 @@ function arena(seat, responding, decisionSeat) {
       rerolls.push({type:'widowDefenceReroll',limit:state.defenceDice.length,label:'Reroll with Sabotage'});
     return rerolls;
   };
-  if(state.supportReroll){
+  if(allowed.resolvePirateChoice && state.pirateChoice?.kind==='ransom'){
+    const choice=state.pirateChoice, context=ransomRollContext(state);
+    phase=choice.resume==='offence'||choice.resume==='announce'?'Offensive Roll':'Roll response';
+    heading='Ransom!';
+    detail=`${names[choice.seat]} chooses whether to pay 2 CP or reroll die ${choice.index+1}.`;
+    if(state.players[choice.seat].cp<2)detail=`${names[choice.seat]} cannot pay 2 CP and must reroll die ${choice.index+1}.`;
+    content=(context ? rollDisplay({...context,held:context.dice===state.dice?state.held:undefined}) : '')+
+      cursedPirate.choices(state).map((label,i)=>button('resolvePirateChoice',label,
+        `data-choice="${i}"${label.startsWith('Reroll')?' class="primary"':''}`)).join('');
+  } else if(state.supportReroll){
     const offer=state.supportReroll;
     phase='Support';heading=`${names[offer.seat]} may reroll one die`;
     detail='Choose one of your dice, or keep the current roll. The Support token has already been spent.';
@@ -4077,7 +4101,8 @@ function arena(seat, responding, decisionSeat) {
     ${playerPair(effectPanels)}
     ${tokenRollReference(tokenRoll,heading) ||
       (labSeat!==undefined ? alchemistLabReference(labSeat,heading) : '') ||
-      cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action),heading) ||
+      cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action) ??
+        (state.pirateChoice?.kind==='ransom' ? {seat:1-state.pirateChoice.seat,id:29} : null),heading) ||
       scrapCollectorRollReference(heading,testRoll?.action) ||
       aceRollReference(testRoll?.ace ?? gambitAceForRoll(state),heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
@@ -5387,8 +5412,20 @@ window.addEventListener('resize',fitOpenViewer);
 // Older in-progress rolls that now use the match screen already have their final dice saved.
 if (rollRequest?.reveal && (rollsOnCurrentScreen(state,rollRequest.rollType) ||
     hasRollOnResolutionScreen(state,rollRequest,rollRequest.next,rollRequest.token ?? tokenRollForAction(state,rollRequest.action)))) {
+  const ransomIndex=rollRequest.rollType==='resolvePirateChoice' && ransomRollContext(state)
+    ? state.pirateChoice.index : undefined;
   state = rollRequest.next;
+  if(Number.isInteger(ransomIndex)){
+    const context=rollContext(state);
+    if(context?.scalar)state.uiScalarReroll=state.stage;
+    else if(context?.dice[ransomIndex])context.dice.rerolled=[ransomIndex];
+  }
   names = heroNames(state);
+  rollRequest = null;
+}
+// Older Ransom prompts paused before the die was rolled. Restore the full
+// pay-or-reroll choice rather than resuming a redundant single-die screen.
+if (rollRequest?.rollType==='resolvePirateChoice' && !rollRequest.reveal && ransomRollContext(state)) {
   rollRequest = null;
 }
 
@@ -5550,7 +5587,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.129'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.130'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
