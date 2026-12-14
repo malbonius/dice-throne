@@ -678,6 +678,7 @@ function checkMatchInterface() {
   const storage = new Map([['dice-throne-card-pilot-v2', JSON.stringify(fixture)]]);
   const liveDeckIcon = {dataset:{deckCardBack:'0'},src:'card-back.webp'};
   const desktop = {matches: false};
+  const abilityMedia = {matches:false,addEventListener(type,fn){if(type==='change')this.change=fn;}};
   let createdCount=0;
   const globals = {
     structuredClone, ResizeObserver,
@@ -777,7 +778,7 @@ function checkMatchInterface() {
         dice: Array.from({length: 45}, () => Array(6).fill('die.webp'))
       },
       addEventListener() {},
-      matchMedia(query) { return query.includes('pointer: fine') ? desktop : {matches: false}; }
+      matchMedia(query) { return query.includes('pointer: fine') ? desktop : query.includes('1280px') ? abilityMedia : {matches: false}; }
     },
     localStorage: {
       getItem(key) { return storage.get(key); },
@@ -1931,8 +1932,8 @@ function checkMatchInterface() {
   const abilityCoverage = vm.runInContext(`(() => {
     const previous = state;
     let total = 0;
-    let displayed = 0;
-    const unmapped=[], indexMismatches=[], omissions=[];
+    let displayed = 0, desktopDisplayed = 0;
+    const unmapped=[], indexMismatches=[], desktopMismatches=[], omissions=[];
     try {
       for (const [hero, roster] of heroRoster.entries()) {
         const upgrades = roster.upgrades.map((entry, index) => [entry, index + 19]);
@@ -1957,16 +1958,24 @@ function checkMatchInterface() {
             const indices=[...markup.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
             if(indices.length!==ordered.length||indices.some((index,i)=>abilities[index]!==ordered[i]))
               indexMismatches.push([hero,form,equipped,indices,ordered.map(a=>a.name)]);
+            const desktopOrder=[...groups.sides.flatMap(side=>offenceBoardColumns(side).flatMap(column=>column.flatMap(panel=>panel.abilities))),...groups.other,...groups.ultimate];
+            const wide=offenceAbilities(0,abilities.map(a=>a.name),true);
+            desktopDisplayed += (wide.match(/class="ability-requirement">[^<]+/g) ?? []).length;
+            const wideIndices=[...wide.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
+            if(wideIndices.length!==ordered.length||new Set(wideIndices).size!==ordered.length||wideIndices.some((index,i)=>abilities[index]!==desktopOrder[i]))
+              desktopMismatches.push([hero,form,equipped,wideIndices,desktopOrder.map(a=>a.name)]);
           }
         }
       }
     } finally {
       state = previous;
     }
-    return {total,displayed,unmapped,indexMismatches,omissions};
+    return {total,displayed,desktopDisplayed,unmapped,indexMismatches,desktopMismatches,omissions};
   })()`, context);
   assert.ok(abilityCoverage.total > 45);
   assert.equal(abilityCoverage.displayed, abilityCoverage.total);
+  assert.equal(abilityCoverage.desktopDisplayed, abilityCoverage.total);
+  assert.deepEqual(plain(abilityCoverage.desktopMismatches),[]);
   assert.deepEqual(plain(abilityCoverage.unmapped),[]);
   assert.deepEqual(plain(abilityCoverage.indexMismatches),[]);
   assert.deepEqual(plain(abilityCoverage.omissions),[]);
@@ -2008,6 +2017,58 @@ function checkMatchInterface() {
   ]);
   assert.deepEqual(boardLayout(3).sides[1],[['top-left',['Shadow Dance']],['bottom-left',['Carducopia']]]);
   assert.deepEqual(boardLayout(30).sides[1],[['top-left',['Ensnare','Ensnare (large straight)']],['top-right',['Venom Punch']]]);
+
+  // Both breakpoints must agree: tablet rails stack above the decision
+  // panel, and only the wide layout creates physical board columns.
+  const layoutCSS=fs.readFileSync(path.join(docs,'match-ui.css'),'utf8');
+  assert.match(layoutCSS,/@media \(width < 1280px\) \{\s*main \{[^}]*grid-template-areas: "player-one player-two" "decision decision"/);
+  assert.match(layoutCSS,/@media \(min-width: 1280px\) \{[^]*?grid-template-columns: clamp\(248px, 18vw, 305px\) minmax\(0, 1fr\) clamp\(248px, 18vw, 305px\)/);
+  assert.match(layoutCSS,/\.ability-board-column \{[^}]*display: grid;[^}]*align-content: start;[^}]*gap: 6px;/);
+  assert.match(layoutCSS,/@media \(min-width: 561px\) \{\s*\.hero h2 \{[^}]*overflow-wrap: normal;[^}]*word-break: normal;/);
+  assert.doesNotMatch(layoutCSS,/grid-template-rows: subgrid/);
+
+  // The two differently populated Rogue sides must have independent stacks,
+  // with no placeholder panels or duplicated actions; Ultimate is separate.
+  const rogueColumns=plain(vm.runInContext(`(()=>{
+    const view={players:[{hero:37,upgrades:{}}]};
+    const groups=offenceBoardGroups(view,0,abilitiesFor(view,0));
+    return groups.sides.map(side=>offenceBoardColumns(side).map(column=>column.map(panel=>[panel.position,panel.abilities.map(a=>a.label??a.name)])));
+  })()`,context));
+  assert.deepEqual(rogueColumns,[
+    [[['top-left',['Brawl']]],[['top-right',['Sass']],['bottom-right',['Leach']]]],
+    [[['top-left',['Absorption','Absorption (large straight)']],['bottom-left',['Skybound']]],[['top-right',['Influential']]]]
+  ]);
+  // Resize a live list without a game-state write or re-render of the arena.
+  const savedBeforeResize=storage.get('dice-throne-card-pilot-v2');
+  const originalQuery=match.querySelector;
+  const originalActive=globals.document.activeElement;
+  const mockAbility={dataset:{ability:'0'}},list={dataset:{abilitySeat:'0',boardLayout:'mobile'},outerHTML:'',contains:target=>target===mockAbility};
+  let focused=false;
+  match.querySelector=selector=>selector==='.abilities[data-ability-seat]'?list:selector==='.abilities [data-ability="0"]'?{focus:options=>{focused=options.preventScroll===true;}}:originalQuery.call(match,selector);
+  globals.document.activeElement=mockAbility;
+  const oldState=vm.runInContext('state',context);
+  const resizing=start(engine,[37,0]);resizing.stage='offence';
+  context.resizing=resizing;
+  vm.runInContext('state=resizing;',context);
+  const beforeResize=plain(resizing);
+  try {
+    abilityMedia.matches=true;abilityMedia.change();
+    assert.match(list.outerHTML,/data-board-layout="desktop"/);
+    assert.equal((list.outerHTML.match(/data-board-column=/g)??[]).length,4);
+    assert.ok(focused);
+    assert.deepEqual(plain(vm.runInContext('state',context)),beforeResize);
+    assert.equal(storage.get('dice-throne-card-pilot-v2'),savedBeforeResize);
+    // Re-enter tablet view; mobile DOM order and one button per action return.
+    list.dataset.boardLayout='desktop';abilityMedia.matches=false;abilityMedia.change();
+    assert.match(list.outerHTML,/data-board-layout="mobile"/);
+    assert.doesNotMatch(list.outerHTML,/data-board-column=/);
+    assert.ok(list.outerHTML.indexOf('Sass')<list.outerHTML.indexOf('Leach'));
+    assert.deepEqual(plain(vm.runInContext('state',context)),beforeResize);
+    assert.equal(storage.get('dice-throne-card-pilot-v2'),savedBeforeResize);
+  } finally {
+    context.oldResizeState=oldState;vm.runInContext('state=oldResizeState;',context);
+    abilityMedia.matches=false;match.querySelector=originalQuery;globals.document.activeElement=originalActive;
+  }
 
   assert.equal(vm.runInContext("abilityRequirement({straight: 6})", context), "Six-number straight (1–6)");
 
