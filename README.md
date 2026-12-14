@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.127
+# Dice Throne Offline — Playtest 0.53.128
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,18 +9,27 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.127 (Board form statistics)
+## Latest update — 0.53.128 (Defensive ability statistics)
 
-Apply over 0.53.126; update Tournament Manager to 1.0.23 first.
-Cursed Pirate, Pale Lady, Jean Grey and Druid record starting/ending
-form, changes between forms, game/own-turn presence and own turns
-started, with outcomes and ability usage per form. Damage, prevention,
-health, CP, cards and recorded shared status grants use the form at
-the event; declared/activated/failed abilities use the form in which
-the ability was declared. A transformation mid-turn can credit presence
-to both forms, while turn-start counts remain additive. New non-Test
-tracked matches export an optional compact packet. Overall counters,
-existing saves, rules and historical results remain unchanged.
+Apply over 0.53.127; update Tournament Manager to 1.0.25 first.
+New tracked, non-Test games collect a separate defensive ability packet for
+all 45 heroes. A defence is identified by the chosen ability, current
+upgrade and board form at the start of its roll. Rerolls and response
+handoffs do not create additional rolls. Rolls started, resolutions and
+attacks settled have independent counts.
+
+The packet includes generated return damage, marginal settled return
+damage and prevention (holding all other mitigation fixed), actual capped
+healing, CP gained, cards drawn, observed own/opponent status gains, hero
+mechanic changes, health stolen and tracked status cancellations. Forced
+defensive choices are included where captured; subsequent unrelated
+card/token activity is excluded. Masterwork credits only the extra armour
+doubling, not ordinary armour activation. A settled defence with no tracked
+outcome is distinguishable from an interrupted defence or missing coverage.
+Indirect and untracked secondary effects are not represented as exact
+defensive outcomes. These figures are an alternative view, not extra combat
+totals. Existing matches in progress retain their earlier coverage; no
+game rules, save format migration or bridge protocol version change.
 
 ## Previous releases
 
@@ -28,6 +37,7 @@ existing saves, rules and historical results remain unchanged.
 
 | Version | Summary |
 |---|---|
+| 0.53.127 | Added separate board-form activity, transformations, exposure, ability usage and outcome telemetry for Cursed Pirate, Pale Lady, Jean Grey and Druid. |
 | 0.53.126 | Added separately covered Wither, Shame and Decrep-ify actual damage reduction with capped mixed pools and optional v1 telemetry. |
 | 0.53.125 | Audited token damage, healing, prevention, nominal modifiers, spending and secondary outcomes; corrected Sun Marked, Nanite and Terrorize labels, added coverage and regression tests. |
 | 0.53.124 | Corrected Wind Shear isolated damage and named nominal/actual prevention, with explicit coverage for new tracked matches. |

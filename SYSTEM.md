@@ -1,6 +1,28 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.127. This patch builds on 0.53.126.
+Current version is Playtest 0.53.128. This patch builds on 0.53.127.
+
+## Defensive ability telemetry
+
+`matchDefences` is initialised only with new tracked games. Each
+`defenceBegin` records the chosen defence name/upgrade and roll-start form
+on a state-local open record, identified by a pending-hit marker.
+`defenceResolve` captures printed resolution and `defenceObserve` captures
+recognised forced continuation controls, not the whole defensive window.
+`defenceSettle` computes marginal resolved return and prevention by
+holding other modifiers fixed and removing only the recorded defence
+contribution. For Masterwork, ordinary armour activation is excluded.
+Actual healing, CP, drawing, net status gain, changes of recorded hero
+resources, health transfer and tracked status cancellation are separate.
+Secondary, delayed and unclassified effects are not inferred. Close the
+record on settlement, pending replacement or game end; non-settled
+resolutions retain direct effects but have no settlement-rate denominator.
+
+`telemetryDefences` is an optional bridge v1 packet with a name dictionary
+and compact rows per seat, form and defence. Empty rows are valid coverage
+with no defensive rolls. Old saves have no ledger and remain uncovered.
+The validators, widths, and metric order are identical in both apps.
+No counters are added to existing combat, ability or form aggregates.
 
 ## Board form telemetry
 
