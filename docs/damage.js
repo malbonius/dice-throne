@@ -462,7 +462,7 @@ function mechanicStockEntries(p){
  if(p.aces)for(const [k,v] of Object.entries(p.aces)){put('Hero mechanic','Ace '+k+' face up',v.up);put('Hero mechanic','Ace '+k+' charge',v.charge);}
  return out;
 }
-function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
+function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchWindShearPrevention=true;if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
 function mechanicBalance(p,key){const v=p[key];return typeof v==='number'||typeof v==='boolean'?Number(v):0;}
 function mechanicGrant(p,key,prior,sourceSeat){
  const amount=mechanicBalance(p,key)-prior;if(!p.matchMechanics||amount<=0)return;
@@ -506,7 +506,7 @@ function mechanicScope(s,category,name,fn){
   const ret=(target?.returnPrevention??0)-beforeReturn;if(target&&ret>0)(target.mechanicReturnFlat??=[]).push([category,name,ret]);
  }
 }
-const mechanicDamageTokenNames=new Set(['Bag of Tricks','Burn','Poison','Delayed Poison','Bleed','Wound','Phoenix Burn','Barbed Vine','Powder Keg','Nanite','Nanites','Disruption','Time Bomb','Webbed','Kinetic Energy','Charged Gem','Cursed Doubloon','Retribution','Back Strike','Cosmic Flare','Egg Nog','Holy Presence']);
+const mechanicDamageTokenNames=new Set(['Bag of Tricks','Burn','Poison','Delayed Poison','Bleed','Wound','Phoenix Burn','Barbed Vine','Powder Keg','Nanite','Nanites','Disruption','Time Bomb','Webbed','Kinetic Energy','Charged Gem','Cursed Doubloon','Retribution','Back Strike','Cosmic Flare','Egg Nog','Holy Presence','Wind Shear']);
 const mechanicDamageResources=new Set(['Cursed','Lightning','Mjölnir','Nanobot','Undead return','Disengage','Absolution','Artificer self damage','Recoil','Absorb Vitality','Nevermore Attack!']);
 function mechanicDamageSource(s,kind,name,owner){
  if(kind==='healthTransfer')return ['Health transfer',name];
@@ -558,6 +558,9 @@ function mechanicPreventionSource(s,seat,source){
 function matchMechanicsPacket(s){
  if(!s.players.every(p=>p.matchMechanics&&p.matchMechanicInitial))return undefined;
  const names=[],rows=[],index=name=>{let i=names.indexOf(name);if(i<0){i=names.length;names.push(name);}return i;};
+ // An unused dictionary entry is an explicit backwards-compatible capability
+ // marker, not a fabricated token or zero outcome. No old save is upgraded.
+ if(s.players.every(p=>p.matchWindShearPrevention))index('Coverage: Wind Shear prevention v1');
  const put=(seat,cat,name,metric,amount,count)=>{detailGroup(rows,[seat,mechanicCategories.indexOf(cat),index(name),mechanicMetrics.indexOf(metric)],[amount,count]);};
  for(const [seat,p] of s.players.entries()){
   for(const [cat,name,metric,n,count] of p.matchMechanics)put(seat,cat,name,metric,n,count);

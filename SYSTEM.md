@@ -1,6 +1,20 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.123. This patch builds on 0.53.122.
+Current version is Playtest 0.53.124. This patch builds on 0.53.123.
+
+## Wind Shear outcome attribution
+
+New tracked games set matchWindShearPrevention on both seats through
+mechanicStart. This is necessary because Wind Shear can be transferred.
+The mechanics v1 dictionary includes the unused name
+Coverage: Wind Shear prevention v1 to identify complete coverage.
+Existing in-progress saves do not acquire this marker. Wind Shear isolated
+damage is a named Status effect. When Wind Shear is spent, the existing
+pending prevention is tagged with its source and nominal amount (2 or 4
+with Raging Winds); settlement attributes only actual prevention where
+unambiguous and preserves mixed pools. Token grant, spend and transfer
+reason telemetry is unchanged. Manager 1.0.20 recovers historic named
+damage on read without reconstructing old unlabelled prevention.
 
 ## Forgemaster armour
 

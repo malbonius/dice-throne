@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.123
+# Dice Throne Offline — Playtest 0.53.124
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.123 (Forgemaster armour)
+## Latest update — 0.53.124 (Wind Shear outcomes)
 
-Apply over 0.53.122; update Tournament Manager to 1.0.19 for the named armour
-statistics. Masterwork combines doubling and activation in one choice,
-showing the equipped material and resulting return damage/prevention.
-A resolved or skipped armour decision is never repeated. A normal attack
-without a double still offers ordinary armour activation; only Ultimanium
-Shield applies to undefendable/pure attacks, not Ultimates or collateral.
-New tracked non-Test games record material-specific armour stock, nominal
-effects and attributable settled outcomes. Mixed outcomes remain pooled
-and existing saves/results retain their original telemetry coverage.
+Apply over 0.53.123; pair with Tournament Manager 1.0.20. Wind Shear's
+isolated damage is classified under Status effect rather than Mixed /
+unclassified. New tracked non-Test games also record named nominal
+prevention and attributable settled prevention, including Raging Winds
+and use by another hero after a transfer. Actual prevention is capped
+by the incoming damage; mixed prevention pools are not guessed or
+double-counted. Existing token gains, spends and successful transfer
+records are unchanged. Old in-progress saves retain their original
+prevention coverage. No bridge or save migration is required.
 
 ## Previous releases
 
@@ -27,6 +27,7 @@ and existing saves/results retain their original telemetry coverage.
 
 | Version | Summary |
 |---|---|
+| 0.53.123 | Combined Forgemaster armour activation and Masterwork doubling into one choice; named material-specific nominal and settled outcomes and preserved old coverage. |
 | 0.53.122 | Sorted Rejects by location, offered eligible cards and CP costs before resolution, and fixed January defensive Squishy/Regift! timing. |
 | 0.53.121 | Ordered offensive abilities by physical board panel, kept variants and upgrade extras together, and added responsive desktop left/right layouts with the Ultimate below. |
 | 0.53.120 | Improved board fit and zoom for Rogue, Gunslinger, both Cursed Pirate forms and Alchemist without changing artwork or ability crops. |
