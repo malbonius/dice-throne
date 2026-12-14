@@ -1,6 +1,26 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.126. This patch builds on 0.53.125.
+Current version is Playtest 0.53.127. This patch builds on 0.53.126.
+
+## Board form telemetry
+
+boardFormIndex maps the four transforming heroes to their actual
+in-play board/overlay form. New tracked matches initialise matchForms
+only for these heroes. setBoardForm instruments real committed
+transitions without changing their effects. formVisit records each
+distinct form during each game turn, including own-turn exposure;
+formTurnStart increments the additive own-turn-start count at the
+turn boundary. HP/CP, attributed settled damage, prevention, cards,
+dice activity and shared status grants use their existing mutation
+hooks to record the form at the point of the event. Ability declarations,
+activations, failures and ultimates use the declaration's stored form
+even if the board switches while the ability resolves. Outcomes remain
+a separate view, never an addition to the base counters.
+telemetryForms is an optional v1 packet with dictionary names, four-
+integer form metric and transition rows, and six-integer ability rows.
+Existing form-state balance observations are retained; old in-progress
+saves lack complete split coverage and are not upgraded. Test-mode
+results continue to omit telemetry.
 
 ## Damage reduction attribution
 

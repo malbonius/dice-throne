@@ -94,7 +94,7 @@ function applyUpkeepMaintenance(state, key) {
     state.sunUpkeep=true;
     if(!player.sunDawn)sunElf.increase(player,1);
   } else if(key==='twilight'){
-    player.werewolf=true;
+    setBoardForm(state,state.active,'werewolf',true);
     state.log.unshift('Twilight transforms Pale Lady into Werewolf.');
   } else if(key==='quickDraw'){
     state.quickDrawChecked=true;
@@ -260,7 +260,7 @@ function resolveTurnEndEffect(state, key) {
     startSideDamage(state,state.active,amount,'Delayed Poison',false,{},detailStatusOwner(attacker,'delayedPoison'));
   } else if(key==='twilight'){
     if(!attacker.keepMoonShard)attacker.moonShard=Math.max(0,attacker.moonShard-1);
-    if(!attacker.moonShard){attacker.werewolf=false;add('Twilight returns Werewolf to Pale Lady.');}
+    if(!attacker.moonShard){setBoardForm(state,state.active,'werewolf',false);add('Twilight returns Werewolf to Pale Lady.');}
   } else if(key==='regenerate'){
     druid.regenerate(attacker);
   } else if(key==='hex'){
@@ -310,6 +310,7 @@ function advanceTurn(state, roll, random) {
   finishActiveTurn(state);
   state.active = 1 - state.active;
   state.turn++;
+  formTurnStart(state);
   delete state.widowBombChecked;
   delete state.cosmicFlareChecked;
   delete state.upkeepEffect;

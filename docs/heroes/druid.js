@@ -74,9 +74,9 @@ const druid=(()=>{
     },
     applyCard({id:card,s,seat,p,choice,grantStatus,drawCards,random,updateDamage}){
       switch(card){
-        case 22:p.druidForm='bear';regenerate(p);break;
-        case 23:p.druidForm='cat';grantStatus(s.players[choice.target],'wound',1,seat);break;
-        case 24:p.druidForm='druid';drawCards(p,1,random,card);break;
+        case 22:setBoardForm(s,seat,'druidForm','bear');regenerate(p);break;
+        case 23:setBoardForm(s,seat,'druidForm','cat');grantStatus(s.players[choice.target],'wound',1,seat);break;
+        case 24:setBoardForm(s,seat,'druidForm','druid');drawCards(p,1,random,card);break;
         case 25:regenerate(s.players[choice.target]);break;
         case 26:
           s.pending.undefendable=true;

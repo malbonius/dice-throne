@@ -68,7 +68,7 @@ const cursedPirate = (() => {
       if (state.players[seat].cursed) return;
       if (count) setCoins(state,seat,seat,count-1);
       else {
-        state.players[seat].cursed = true;
+        setBoardForm(state,seat,'cursed',true);
         add(`Cursed Pirate (P${seat+1}) flips to the cursed board.`);
       }
     },

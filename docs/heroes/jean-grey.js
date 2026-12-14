@@ -18,7 +18,7 @@ const jeanGrey=(()=>{
   ['Psionic Shield II',2,'defence',null]
  ];
  const cards=[['Force Barrier!',2,'main'],['Pyrokinesis!',1,'main'],['Phoenix Call!',1,'main'],['Incendiary!',2,'main'],['Synthesis!',1,'main'],['Psychic Attack!',1,'roll'],['Psychic Shield!',1,'roll'],['Mind Change!',1,'roll'],['Mind Walk!',0,'instant'],['Psionic Nexus!',0,'main']];
- function startTurn(s,seat){const p=s.players[seat];if(p.hero!==id)return;p.jeanOwnTurns=(p.jeanOwnTurns??0)+1;if(p.jeanOwnTurns===1){p.darkPhoenix=false;p.jeanFormTurn=s.turn;}}
+ function startTurn(s,seat){const p=s.players[seat];if(p.hero!==id)return;p.jeanOwnTurns=(p.jeanOwnTurns??0)+1;if(p.jeanOwnTurns===1){setBoardForm(s,seat,'darkPhoenix',false);p.jeanFormTurn=s.turn;}}
  function main1(s,random){const p=s.players[s.active];if(p.hero!==id||p.darkPhoenix||p.jeanDrawTurn===s.turn)return;p.jeanDrawTurn=s.turn;drawCards(p,1,random);s.log.unshift(`${heroNames(s)[s.active]} draws 1 from Jean Grey at the beginning of Main Phase 1.`);}
  function needsSwitch(s){const p=s.players[s.active];return p.hero===id&&p.jeanOwnTurns>1&&p.jeanFormTurn!==s.turn;}
  function needsBurn(s){const p=s.players[s.active];return !!(p.phoenixBurn&&s.jeanBurnChecked!==(p.phoenixBurnEpoch??0));}
@@ -94,7 +94,7 @@ const jeanGrey=(()=>{
   },
   applyCard({id:card,s,seat,p,choice,roll}){
    if(card===24){grantStatus(p,'forceField');return true;}
-   if(card===26){p.darkPhoenix=true;return true;}
+   if(card===26){setBoardForm(s,seat,'darkPhoenix',true);return true;}
    if(card===27){grantStatus(s.players[1-seat],'phoenixBurn',1,seat);return true;}
    if(card===28){p.flameTurn=s.turn;if(!p.darkPhoenix)gain(s,seat,'flameBlast',1,card);return true;}
    if(card===31){const ctx=rollContext(s),before=ctx.dice.slice();ctx.dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,'Card '+card);if(ctx.scalar)s.effectDie=choice.v;releaseChangedAnnouncement(s,ctx,before);return true;}

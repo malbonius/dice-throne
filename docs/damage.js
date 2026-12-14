@@ -20,6 +20,7 @@ function attackReduction(hit) {
 // When the cap binds on several effects there is no defined allocation by token.
 function recordAttackReduction(state,hit,reduction){
  if(!Array.isArray(state.matchReductions)||!Number.isSafeInteger(reduction)||reduction<=0)return;
+ formMeasure(state.players[state.active],'Own attack damage reduced',reduction);formMeasure(state.players[1-state.active],'Damage reduced',reduction);
  const parts=[['Wither',hit.witherReduction??0],['Shame',hit.shameReduction??0],['Decrep-ify',hit.decrepReduction??0]].filter(([,n])=>n>0);
  const add=(name,amount)=>{
   const kind=DTBridge.reductionKinds.indexOf(name);
@@ -252,15 +253,62 @@ function finishMatchIfDefeated(state) {
   return true;
 }
 
+// Board-form accounting lives on the cloned player state, separate from the
+// existing total ledgers. Outcomes follow the form when they occur; ability
+// use follows the form of the logical declaration.
+function boardFormIndex(p){
+ if(p.hero===cursedPirate.id)return Number(!!p.cursed);
+ if(p.hero===paleLady.id)return Number(!!p.werewolf);
+ if(p.hero===jeanGrey.id)return Number(!!p.darkPhoenix);
+ if(p.hero===druid.id)return p.druidForm==='bear'?1:p.druidForm==='cat'?2:0;
+ return null;
+}
+function formMeasure(p,metric,amount=1,form=boardFormIndex(p)){
+ if(!p.matchForms||form===null||!Number.isSafeInteger(amount)||amount<=0)return;
+ const k=DTBridge.formMetrics.indexOf(metric);if(k>=0)detailGroup(p.matchForms.rows,[form,k],[amount]);
+}
+function formVisit(s,seat){
+ const p=s.players[seat],f=p.matchForms,form=boardFormIndex(p);if(!f||form===null)return;
+ if(f.turn!==s.turn){f.turn=s.turn;f.visited=[];}
+ if(f.visited.includes(form))return;
+ f.visited.push(form);formMeasure(p,'Game turns in form');if(s.active===seat)formMeasure(p,'Own turns in form');
+}
+function formTurnStart(s){
+ for(const [seat,p] of s.players.entries()){formVisit(s,seat);if(seat===s.active)formMeasure(p,'Own turns started in form');}
+}
+function setBoardForm(s,seat,key,value){
+ const p=s.players[seat],prior=boardFormIndex(p);p[key]=value;
+ const next=boardFormIndex(p);
+ if(!p.matchForms||prior===next||prior===null||next===null)return;
+ detailGroup(p.matchForms.changes,[prior,next],[1]);formVisit(s,seat);
+}
+function formAbility(p,name,kind,form){
+ if(!p.matchForms||!Number.isInteger(form))return;
+ const row=[0,0,0];row[kind-1]=1;
+ detailGroup(p.matchForms.abilities,[form,String(name??'Unknown').slice(0,40)],row);
+}
+const formTelemetryKeys={prevented:'Damage prevented',drawn:'Cards drawn',played:'Cards played',sold:'Cards sold',defenceAttempts:'Defence rolls',offensiveAttempts:'Offensive roll attempts',offensiveRerolls:'Offensive rerolled dice',emptyRolls:'Empty offensive rolls'};
+function matchFormPacket(s){
+ if(!s.players.some(p=>p.matchForms))return undefined;
+ const names=[],rows=[],abilities=[],changes=[];
+ for(const [seat,p] of s.players.entries()){
+  const f=p.matchForms;if(!f)continue;
+  rows.push(...f.rows.map(row=>[seat,...row]),[seat,boardFormIndex(p),DTBridge.formMetrics.indexOf('Games ended in form'),1]);
+  for(const [form,name,...counts] of f.abilities){let i=names.indexOf(name);if(i<0){i=names.length;names.push(name);}abilities.push([seat,form,i,...counts]);}
+  changes.push(...f.changes.map(row=>[seat,...row]));
+ }
+ return {v:1,names,rows:DTBridge.packDetailRows(rows,4),abilities:DTBridge.packDetailRows(abilities,6),changes:DTBridge.packDetailRows(changes,4)};
+}
+
 // Statistics are optional and travel with the cloned engine state. No observer,
 // logging side effect or global counter: discarded preview transitions cannot count.
 function setTrackedHealth(player,value,category,source){
  if(value>player.hp)mechanicMeasure(player,category??player.matchMechanicContext?.[0]??"Unclassified",source??player.matchMechanicContext?.[1]??"Unattributed healing","Health restored",value-player.hp);
  const stats=player.matchTelemetry;
- if(stats){const change=value-player.hp;if(change>0)stats.hpGained+=change;else stats.hpLost-=change;stats.lowestHp=Math.min(stats.lowestHp,value);}
+ if(stats){const change=value-player.hp;if(change>0){stats.hpGained+=change;formMeasure(player,'Health gained',change);}else{stats.hpLost-=change;formMeasure(player,'Health lost',-change);}stats.lowestHp=Math.min(stats.lowestHp,value);}
  player.hp=value;
 }
-function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetry;if(stats){const change=value-player.cp;if(change>0){stats.cpGained+=change;if(player.matchMechanicContext)mechanicMeasure(player,...player.matchMechanicContext,'CP gained',change);}else {stats.cpLost-=change;if(['card','effect','dice'].includes(kind)){stats.cpSpent-=change;if(kind!=='card')stats.effectCP-=change;}}if(change)detailCP(player,change,kind,source);}player.cp=value;}
+function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetry;if(stats){const change=value-player.cp;if(change>0){stats.cpGained+=change;formMeasure(player,'CP gained',change);if(player.matchMechanicContext)mechanicMeasure(player,...player.matchMechanicContext,'CP gained',change);}else {stats.cpLost-=change;formMeasure(player,'CP lost (includes spent)',-change);if(['card','effect','dice'].includes(kind)){stats.cpSpent-=change;formMeasure(player,'CP spent',-change);if(kind!=='card')stats.effectCP-=change;}}if(change)detailCP(player,change,kind,source);}player.cp=value;}
 function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
  state.matchReductions=[];
@@ -268,11 +316,13 @@ function startMatchTelemetry(state){
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};
   mechanicStart(p,i);p.matchRemovals=[];
+  if(boardFormIndex(p)!==null){p.matchForms={rows:[],abilities:[],changes:[],turn:null,visited:[]};formMeasure(p,'Games started in form');}
   p.matchTelemetry={hpLost:0,hpGained:0,lowestHp:p.hp,prevented:0,primaryDealt:0,primaryReceived:0,returnReceived:0,sideReceived:0,upkeepReceived:0,drawn:0,played:0,sold:0,cardCP:0,cpGained:0,cpLost:0,cpSpent:0,effectCP:0,upgrades:0,activationAttempts:[0,0,0,0],defensiveFaces:[0,0,0,0,0,0],turnsTaken:Number(state.active===i),defenceAttempts:0,activated:0,failed:0,abilities:[],offensiveAttempts:0,offensiveRerolls:0,offensiveFaces:[0,0,0,0,0,0],declared:0,emptyRolls:0};
   state.telemetry.maxDeficit[i]=Math.max(0,state.players[1-i].hp-p.hp);
  }
+ formTurnStart(state);
 }
-function telemetryAdd(player,key,amount=1){if(player.matchTelemetry&&Number.isSafeInteger(amount)&&amount>=0)player.matchTelemetry[key]+=amount;}
+function telemetryAdd(player,key,amount=1){if(player.matchTelemetry&&Number.isSafeInteger(amount)&&amount>=0){player.matchTelemetry[key]+=amount;const formMetric=formTelemetryKeys[key];if(formMetric)formMeasure(player,formMetric,amount);}}
 function telemetryAbility(player,name,kind){
  const rows=player.matchTelemetry?.abilities;if(!rows)return;
  const key=String(name??'Unknown').slice(0,40);
@@ -284,14 +334,14 @@ function telemetryAbility(player,name,kind){
 // announcement screen. Track it outside the wire-format player counters.
 function telemetryPendingDeclaration(s){
  const p=s.pending;
- return p?.telemetryName&&!p.telemetryActivated&&!p.telemetryFailed?{seat:s.active,name:p.telemetryName,turn:s.turn}:null;
+ return p?.telemetryName&&!p.telemetryActivated&&!p.telemetryFailed?{seat:s.active,name:p.telemetryName,turn:s.turn,form:p.telemetryForm}:null;
 }
 function telemetryFailDeclaration(s){
  const t=s.telemetry;if(!t)return false;
  const declaration=t.openDeclaration??telemetryPendingDeclaration(s);
  if(!declaration)return false;
  const player=s.players[declaration.seat];
- telemetryAdd(player,'failed');telemetryAbility(player,declaration.name,3);
+ telemetryAdd(player,'failed');telemetryAbility(player,declaration.name,3);formAbility(player,declaration.name,3,declaration.form);
  delete t.openDeclaration;
  if(s.pending?.telemetryName===declaration.name&&!s.pending.telemetryActivated)s.pending.telemetryFailed=true;
  return true;
@@ -305,11 +355,12 @@ function telemetryDeclareAbility(s,name){
   t.openDeclaration=existing;return;
  }
  if(existing){t.openDeclaration=existing;telemetryFailDeclaration(s);}
- t.openDeclaration={seat:s.active,name,turn:s.turn};
- telemetryAdd(player,'declared');telemetryAbility(player,name,1);
+ const form=player.matchForms?boardFormIndex(player):undefined;
+ t.openDeclaration={seat:s.active,name,turn:s.turn,form};
+ telemetryAdd(player,'declared');telemetryAbility(player,name,1);formAbility(player,name,1,form);
 }
 function telemetryAbilityActivated(s){
- if(s.telemetry)delete s.telemetry.openDeclaration;
+ if(s.telemetry){const p=s.players[s.active],d=s.telemetry.openDeclaration,form=d?.form??s.pending?.telemetryForm;formAbility(p,d?.name??s.pending?.telemetryName??s.pending?.name,2,form);if(s.pending?.ultimate&&Number.isInteger(form))formMeasure(p,'Ultimates activated',1,form);delete s.telemetry.openDeclaration;}
 }
 function telemetryCheckDeclaration(previous,next){
  const t=next.telemetry,old=previous.players[previous.active]?.matchTelemetry,newStats=next.players[previous.active]?.matchTelemetry;
@@ -395,6 +446,14 @@ function detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,component
  const seat=detailSeat(receiver),from=detailSeat(owner),source=detailSource(d,name);
  if(gross||resolved||actual)detailGroup(d.damage,[seat,from,k,source],[gross,resolved,actual,1]);
  if(resolved||actual){
+   if(resolved&&kind==='healthTransfer'){
+    formMeasure(s.players[receiver],'Health transferred out',resolved);
+    if(from!==2&&from!==receiver)formMeasure(s.players[from],'Health transferred in',resolved);
+   }else if(resolved){
+    formMeasure(s.players[receiver],'Damage received',resolved);
+    if(from===receiver)formMeasure(s.players[receiver],'Self damage',resolved);
+    else if(from!==2)formMeasure(s.players[from],'Damage dealt',resolved);
+   }
    const [category,label]=mechanicDamageSource(s,kind,name,owner);
    if(resolved&&kind==='healthTransfer'){mechanicMeasure(s.players[receiver],category,label,'Health transferred out',resolved);if(from!==2&&from!==receiver)mechanicMeasure(s.players[from],category,label,'Health transferred in',resolved);}
    else if(resolved){
@@ -490,7 +549,7 @@ function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.m
 function mechanicBalance(p,key){const v=p[key];return typeof v==='number'||typeof v==='boolean'?Number(v):0;}
 function mechanicGrant(p,key,prior,sourceSeat){
  const amount=mechanicBalance(p,key)-prior;if(!p.matchMechanics||amount<=0)return;
- mechanicMeasure(p,'Status effect',statusLabel(key),'Shared grants',amount);
+ mechanicMeasure(p,'Status effect',statusLabel(key),'Shared grants',amount);formMeasure(p,'Recorded status-effect gains',amount);
  if((sourceSeat===0||sourceSeat===1)&&sourceSeat!==p.matchMechanicsSeat)detailGroup(p.matchMechanicInflict,[sourceSeat,statusLabel(key)],[amount,1]);
 }
 function mechanicRemoval(p,key,prior){const amount=prior-mechanicBalance(p,key);if(amount>0)mechanicMeasure(p,'Status effect',statusLabel(key),'Shared removals',amount);}

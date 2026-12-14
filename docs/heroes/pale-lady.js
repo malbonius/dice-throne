@@ -76,9 +76,9 @@ const paleLady = (() => {
         case 23:if(!p.werewolf)startSideDamage(s,seat,1,'New Moon!',false,{keepPending:true},seat);gain(p);break;
         case 26:setTrackedCP(p, p.cp-(2*(choice.amount-1)),'effect','Prey');grantStatus(opponent,'prey',choice.amount);break;
         case 27:s.petulant={seat,resume:s.stage};s.stage='petulant';break;
-        case 28:gain(p);p.werewolf=true;break;
+        case 28:gain(p);setBoardForm(s,seat,'werewolf',true);break;
         case 30:startSideDamage(s,seat,choice.amount,'Life Trade!',false,{},seat);cp(p,choice.amount);break;
-        case 31:heal(p,2);p.werewolf=false;break;
+        case 31:heal(p,2);setBoardForm(s,seat,'werewolf',false);break;
         default:return false;
       }
       return true;

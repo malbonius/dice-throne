@@ -1629,7 +1629,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     const s=structuredClone(previous);
     s.response=null;
     s.players[seat].shapeShift--;
-    s.players[seat].druidForm=action.status;
+    setBoardForm(s,seat,'druidForm',action.status);
     s.log.unshift(`${heroNames(s)[seat]} shifts to ${druid.formName(action.status)} Form.`);
     return s;
   }
@@ -2475,7 +2475,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const {shards,transform,shardDamage,shardHeal,skipShardLoss}=p.pale;
       if(shards)paleLady.gain(attacker,shards);
       if(transform){
-        attacker.werewolf=true;
+        setBoardForm(state,state.active,'werewolf',true);
         paleLady.gain(attacker);
       }
       if(skipShardLoss)attacker.keepMoonShard=true;
@@ -3272,7 +3272,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       state.cosmicFlareChecked=true;
       break;
     case 'jeanSwitch':
-      attacker.darkPhoenix=!attacker.darkPhoenix;attacker.jeanFormTurn=state.turn;add(`${names[state.active]} becomes ${attacker.darkPhoenix?'Dark Phoenix':'Jean Grey'} in Upkeep.`);break;
+      setBoardForm(state,state.active,'darkPhoenix',!attacker.darkPhoenix);attacker.jeanFormTurn=state.turn;add(`${names[state.active]} becomes ${attacker.darkPhoenix?'Dark Phoenix':'Jean Grey'} in Upkeep.`);break;
     case 'checkPhoenixBurn':
       state.jeanBurnChecked=attacker.phoenixBurnEpoch??0;
       queueUpkeepDamage(state,state.active,'Phoenix Burn',2,detailStatusOwner(attacker,'phoenixBurn'));
@@ -3317,7 +3317,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         if(!attacker.sunDawn)sunElf.increase(attacker,1);
       }
       if(attacker.moonShard===3&&!attacker.werewolf){
-        attacker.werewolf=true;
+        setBoardForm(state,state.active,'werewolf',true);
         add('Twilight transforms Pale Lady into Werewolf.');
       }
       if(quickDrawPending(state))applyUpkeepMaintenance(state,'quickDraw');
@@ -3375,7 +3375,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const {seat,resume}=state.petulant, player=state.players[seat], target=state.players[1-seat];
       if(![0,1].includes(action.choice)||action.choice===1&&target.cp<1)return previous;
       if(action.choice===1){setTrackedCP(target, target.cp-1);gainCP(player,1);}
-      else player.werewolf=true;
+      else setBoardForm(state,seat,'werewolf',true);
       state.stage=resume;
       delete state.petulant;
       break;
@@ -3608,7 +3608,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const matching=matchingNumbers(dice);
       const usesPrayer=ability.straight?
         hasStraight(dice,ability.straight,[7-ability.straight]):!!ability.symbols?.Prayer;
-      state.pending = {...(attacker.matchTelemetry?{telemetryName:action.ability}:{}),name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, damageOpen:true, heal:ability.heal?.(counts) ?? 0,
+      state.pending = {...(attacker.matchTelemetry?{telemetryName:action.ability,telemetryForm:state.telemetry?.openDeclaration?.form}:{}),name:ability.label??ability.name, damage:ability.damage?.(counts) ?? 0, damageOpen:true, heal:ability.heal?.(counts) ?? 0,
         evasive:Number(ability.evasive??0), blind:!!ability.blind, entangle:!!ability.entangle||matching>=ability.matchEntangle,
         cleanse:matching>=ability.cleanseMatch, grantEvasive:ability.grantEvasive, concussion:ability.concussion,
         paladinGain:ability.paladinGain,paladinAfter:ability.paladinAfter,paladinAfterChoice:ability.paladinAfterChoice,
