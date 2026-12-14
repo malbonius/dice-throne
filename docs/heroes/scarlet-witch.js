@@ -47,21 +47,40 @@ const scarletWitch=(()=>{
   if(enter&&s.players[seat].realityWarp){removeStatus(s.players[seat],'realityWarp',undefined,'Natural resolution');s.realityDie={seat,index:4};s.log.unshift(`${heroNames(s)[seat]} replaces die 5 with a Scarlet Witch die for this Offensive Roll Phase.`);}
  }
  function resolveJinx(s,dice,roll){
-  const h=s.pending,p=s.players[s.active],c=tally(effectiveDice(dice,p),id),up=!!h.scarlet.jinxUpgrade,seen=h.scarletSeen??={};
+  const h=s.pending,p=s.players[s.active],effective=effectiveDice(dice,p),c=tally(effective,id),up=!!h.scarlet.jinxUpgrade,seen=h.scarletSeen??={};
   const once=(key)=>{if(seen[key])return false;seen[key]=true;return true;};
   if(c.Warp&&(up||once('Warp')))h.damage+=2*(up?c.Warp:1);
   if(c.Chaos&&(up||once('Chaos')))grantStatus(p,'probabilityManipulation',up?c.Chaos:1);
   if(c.Spell&&once('Spell')){h.realityWarp=true;h.scarletWarpPrior=!!s.players[1-s.active].realityWarp;h.scarletWarpApplied=true;grantStatus(s.players[1-s.active],'realityWarp');}
-  const crowns=c.Crown&&(up||once('Crown'))?(up?c.Crown:1):0;
-  h.damage+=crowns;
-  const left=(s.scarletJinx?.left??0)+crowns;
-  if(left){
-   const dice=[];
-   dice[0]=rerollDie(roll,dice,0,false,{owner:s.active,actor:s.active,kind:'supplementary',source:'Jinx'});
-   s.scarletJinx={seat:s.active,left,dice};s.stage='scarletJinx';return true;
+  const crowns=effective.flatMap((value,index)=>value===6?[index]:[]);
+  // "On" resolves once for base Jinx; Jinx II resolves every Crown.
+  const again=crowns.length&&(up||once('Crown'))?(up?crowns:crowns.slice(0,1)):[];
+  h.damage+=again.length;
+
+  // Keep original tray slots for presentation, but expose only the new,
+  // unresolved batch to rollContext. Resolved dice cannot be modified or matched.
+  const previous=s.scarletJinx;
+  const slots=previous?.slots??dice.map((_,index)=>index);
+  const display=previous?.display?.slice()??dice.slice();
+  slots.forEach((slot,index)=>{display[slot]=dice[index];});
+  const nextSlots=again.map(index=>slots[index]);
+  // Older saves may have already rolled one of several queued Crowns.
+  // Preserve the remaining rolls without recounting their original effects.
+  const queued=Math.max(0,(previous?.left??dice.length)-dice.length);
+  for(let index=0;index<queued;index++){
+   nextSlots.push(display.length);display.push(6);
   }
+  if(nextSlots.length){
+   const nextDice=rollBatch(roll,nextSlots.length,undefined,{seat:s.active,jinx:{slots:nextSlots,display}},
+    {owner:s.active,actor:s.active,kind:'supplementary',source:'Jinx'});
+   nextSlots.forEach((slot,index)=>{display[slot]=nextDice[index];roll.onReroll?.(nextDice,index,false);});
+   s.scarletJinx={seat:s.active,left:nextDice.length,dice:nextDice,slots:nextSlots,display};
+   s.stage='scarletJinx';return true;
+  }
+  h.scarletJinxDisplay=display;
   s.scarletJinx=null;return false;
  }
+
  return {
   leafletPositives: {probabilityManipulation: true, conjure: true, crackle: true},
   id,board,upgrades,cards,promoId:33,countedStatuses,probabilityChoices,defenceChanges,canCrackle,canConjure,conjureChoices,symbols,start,resolveJinx,
@@ -136,7 +155,7 @@ const scarletWitch=(()=>{
     if(type==='conjureAllow')gainCopiedStatus(s,task.seat,task.choice.status,task.choice.source);
    }
    if(type==='resolveScarletJinx'){
-    const dice=s.scarletJinx.dice.slice();s.scarletJinx.left--;
+    const dice=s.scarletJinx.dice.slice();
     s.log.unshift(`Jinx reroll resolves: ${dice.join(', ')}.`);
     if(!resolveJinx(s,dice,roll))s.stage='scarletAbility';
    }
