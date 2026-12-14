@@ -99,23 +99,23 @@ const artificer = (() => {
         case 32:
           if(choice.amount===3)removalCapture(p,'synth',()=>{p.synth--;},'Spent');
           s.pending.prevention=(s.pending.prevention??0)+(choice.amount??2);
-          if(card===32)grantStatus(opponent,'nanite');
+          if(card===32)grantStatus(opponent,'nanite',1,seat);
           updateDamage(s.pending);
           return true;
         case 28: grantStatus(p,'synth',2); return true;
         case 29:
           if(seat===s.active&&s.pending?.incomingStatus&&['defence','defenceResponse'].includes(s.stage))
             grantAttackStatus(s,opponent,'nanite',1,seat);
-          else grantStatus(opponent,'nanite');
+          else grantStatus(opponent,'nanite',1,seat);
           return true;
         default: return false;
       }
     },
-    resolveCardRoll({id:card,dice,p,opponent,counts,bounded,grantStatus,drawCards,random}) {
+    resolveCardRoll({id:card,dice,p,opponent,counts,seat,bounded,grantStatus,drawCards,random}) {
       if(card===30){
         if(counts.Wrench)gainCP(p,2);
         if(counts.Gear)grantStatus(p,'synth');
-        if(counts.Bolt)grantStatus(opponent,'nanite');
+        if(counts.Bolt)grantStatus(opponent,'nanite',1,seat);
       }
       if(card===31)grantStatus(p,'synth',Math.ceil(dice[0]/2));
       if(card===33){
@@ -127,7 +127,7 @@ const artificer = (() => {
     defenceDiceCount(p) { return p.upgrades?.defence?5:4; },
     resolveDefence({defender,attacker,counts,state,grantStatus}){
       if(counts.Gear)grantStatus(defender,'synth',counts.Gear);
-      if(counts.Bolt)grantStatus(attacker,'nanite',defender.upgrades?.defence?counts.Bolt:1);
+      if(counts.Bolt)grantStatus(attacker,'nanite',defender.upgrades?.defence?counts.Bolt:1,1-state.active);
       if(defender.upgrades?.defence&&(counts.Wrench??0)>=2)state.pending.returnDamage=1;
     }
   };

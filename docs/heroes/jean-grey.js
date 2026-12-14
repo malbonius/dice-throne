@@ -125,21 +125,22 @@ const jeanGrey=(()=>{
      releaseChangedAnnouncement(s,ctx,before);
      logStatusSpend(s,seat,'acuity',1,`to reroll die ${option.index+1} to ${face}`);
     }
-    if(option.kind==='cp')gainCP(p,1);
+    if(option.kind==='cp')tokenOutcome(p,'Acuity','CP gained',gainCP(p,1));
     if(option.kind==='burn')grantStatus(s.players[1-seat],'phoenixBurn',1,seat);
     if(option.kind==='cp')logStatusSpend(s,seat,'acuity',2,'to gain 1 CP');
     if(option.kind==='burn')logStatusSpend(s,seat,'acuity',4,`for Phoenix Burn on ${heroNames(s)[1-seat]}`);
    }
    if(a.type==='spendFlameBlast'){
-    removalCapture(p,'flameBlast',()=>{p.flameBlast-=option.cost;},'Spent');changeDamage(s,option.damage);
+    removalCapture(p,'flameBlast',()=>{p.flameBlast-=option.cost;},'Spent');changeDamage(s,option.damage);tokenOutcome(p,'Flame Blast','Bonus damage (nominal)',option.damage);
     logStatusSpend(s,seat,'flameBlast',option.cost,`to add ${option.damage} attack damage`);
    }
    if(a.type==='spendForceField'){
     removeStatus(p,'forceField',undefined,'Spent');removeStatus(p,option.key,option.tokenId,'Deliberate removal',seat,'Force Field');
     if(option.kind==='side')s.sideDamage.protect=(s.sideDamage.protect??0)+1;
-    else if(option.kind==='upkeep')preventUpkeepDamage(s,option.target,'halves');
+    else if(option.kind==='upkeep')preventUpkeepDamage(s,option.target,'halves',1,s.players[option.target].matchTokenOutcomeAudit?'Force Field':undefined);
     else if(option.kind==='return')s.pending.returnProtect=(s.pending.returnProtect??0)+1;
     else {s.pending.protect=(s.pending.protect??0)+1;updateDamage(s.pending);}
+    if(option.kind!=='upkeep')tokenHalf(s,option.target,'Force Field',option.kind);
     logStatusSpend(s,seat,'forceField',1,`and 1 ${statusLabel(option.key)} to halve ${heroNames(s)[option.target]}’s incoming damage`);
    }
    if(a.type==='jeanCollect')s.jeanTask.queue[0].collect=true;

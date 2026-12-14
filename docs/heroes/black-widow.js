@@ -33,9 +33,9 @@ const blackWidow=(()=>{
   };
   function sync(p){p.timeBomb=(p.timeBombTimers??[]).length;}
   function inflict(s,seat,source=s.active,ticks){if(psylocke.block(s,s.players[seat],'timeBomb'))return;
-    const p=s.players[seat];p.timeBombTimers??=[];
+    const p=s.players[seat],before=mechanicBalance(p,'timeBomb');p.timeBombTimers??=[];
     if(p.timeBombTimers.length<2)p.timeBombTimers.push({id:(s.widowBombSerial=(s.widowBombSerial??0)+1),ticks:ticks??(count(s.players[source])>=6?1:2),...(s.telemetryDetail?{detailOwner:detailSeat(source)}:{})});
-    sync(p);
+    sync(p);if(p.matchTokenOutcomeAudit)mechanicGrant(p,'timeBomb',before,ticks===undefined?source:undefined);
   }
   function removeBomb(p,bombId){
     const bombs=p.timeBombTimers??[], index=bombId===undefined?0:bombs.findIndex(b=>b.id===bombId);

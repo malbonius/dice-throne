@@ -179,7 +179,7 @@ const gambit=(()=>{
    if(a.type==='gambitHighStakes'){const owner=s.active;s.players[owner].highStakesTurn=s.turn;s.gambitRoll={seat:owner,kind:'high',dice:rollBatch(roll,a.amount,undefined,undefined,{owner,source:'High Stakes'}),resume:'upkeep'};s.stage='gambitRoll';}
    if(a.type==='gambitResolveRoll')resolveRoll(s,roll,random);
    if(a.type==='gambitMagicReroll'){s.gambitRoll.dice[a.index]=rerollDie(roll,s.gambitRoll.dice,a.index,false,{owner:seat,actor:seat,source:'Magic'});s.gambitRoll.magicLeft--;}
-   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect','Disruption');else s.upkeepDisruptionDamage=2;removeStatus(owner,'disruption',undefined,'Natural resolution');}
+   if(a.type==='gambitPayDisruption'||a.type==='gambitTakeDisruption'){const owner=s.players[s.active];if(a.type==='gambitPayDisruption')setTrackedCP(owner, owner.cp-1,'effect','Disruption');else {s.upkeepDisruptionDamage=2;if(owner.matchTokenOutcomeAudit)detailUpkeepOwner(s,s.active,'Disruption',detailStatusOwner(owner,'disruption'));}removeStatus(owner,'disruption',undefined,'Natural resolution');}
    return s;
   }
  };

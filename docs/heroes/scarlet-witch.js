@@ -118,7 +118,7 @@ const scarletWitch=(()=>{
    }
    if(type==='spendCrackle'){
     removalCapture(p,'crackle',()=>{p.crackle--;},'Spent');if(p.crackleTurn!==s.turn){p.crackleTurn=s.turn;p.crackleSpent=0;}p.crackleSpent++;
-    const bonus=Math.min(3,countedStatuses(p));s.pending.grossDamage+=bonus;updateDamage(s.pending);s.log.unshift(`${heroNames(s)[seat]} spends Crackle for +${bonus} damage.`);
+    const bonus=Math.min(3,countedStatuses(p));s.pending.grossDamage+=bonus;tokenOutcome(p,'Crackle','Bonus damage (nominal)',bonus);updateDamage(s.pending);s.log.unshift(`${heroNames(s)[seat]} spends Crackle for +${bonus} damage.`);
    }
    if(type==='spendConjure'){
     removalCapture(p,'conjure',()=>{p.conjure=false;},'Spent');p.conjureTurn=s.turn;

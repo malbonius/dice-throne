@@ -139,9 +139,9 @@ const alchemist=(()=>{
    }
    if(a.type==='spendPotion')psylocke.withoutAbility(s,()=>{
     removalCapture(p,c.key,()=>remove(p,c.key,c.tokenId),'Spent');if(c.extra)s.alchemistSpend.extra--;
-    if(c.effect==='damage')damage(s,2);
-    if(c.effect==='prevent')s.pending.prevention=(s.pending.prevention??0)+2;
-    if(c.effect==='heal')setTrackedHealth(p, bounded(p.hp+1,60));
+    if(c.effect==='damage'){damage(s,2);tokenOutcome(p,statusLabel(c.key),'Bonus damage (nominal)',2);}
+    if(c.effect==='prevent'){s.pending.prevention=(s.pending.prevention??0)+2;tokenFlat(s,seat,statusLabel(c.key),2,'attack');}
+    if(c.effect==='heal')setTrackedHealth(p, bounded(p.hp+1,60),p.matchTokenOutcomeAudit?'Status effect':undefined,p.matchTokenOutcomeAudit?statusLabel(c.key):undefined);
     if(c.effect==='poison')grantStatus(s.players[c.target],'poison',1,seat);
     if(c.effect==='remove')removeMatchStatus(s,seat,c.status,c.removeId,seat,'Cleansitude');
    });

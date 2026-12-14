@@ -67,7 +67,7 @@ const rogue=(()=>{
    if(card===28){p.ionicCap=cap(p)+1;return false;}
    if(card===29){grantStatus(p,'skyward');gain(s,seat,0,1);return true;}
    if(card===30){p.ionicLimitTurn=s.turn;gain(s,seat,0,1);return true;}
-   if(card===31){const r=s.pending.skywardResult;r.doubled=true;if(r.outcome==='return')s.pending.returnDamage+=r.amount;else{s.pending.prevention=(s.pending.prevention??0)+r.amount;updateDamage(s.pending);}return true;}
+   if(card===31){const r=s.pending.skywardResult;r.doubled=true;if(r.outcome==='return'){s.pending.returnDamage+=r.amount;if(p.matchTokenOutcomeAudit)s.pending.skywardCardReturn=(s.pending.skywardCardReturn??0)+r.amount;}else{s.pending.prevention=(s.pending.prevention??0)+r.amount;updateDamage(s.pending);}return true;}
    if(card===32){const ctx=rollContext(s);ctx.dice[choice.index]=detailChange(roll,ctx,choice.index,choice.to,seat,'Card '+card);return true;}return false;
   },
   cardRollSize:card=>({25:2,28:4,33:1})[card]??0,
@@ -86,7 +86,7 @@ const rogue=(()=>{
    if(a.type==='resolveRogueRoll'&&!bypassResponse&&hasResponse(previous,1-r.seat))return {...previous,response:{seat:1-r.seat,action:a}};
    const c=a.type==='rogueCollect'?collectChoices(previous)[a.choice]:null;if(a.type==='rogueCollect'&&(!c||seat!==previous.rogueGain.seat||previous.response))return previous;
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
-   if(a.type==='spendIonic'){p[a.status]--;p.ionicSpent=usage(s,p)+1;p.ionicTurn=s.turn;const n=a.status==='ionicEnergy2'?2:1;if(s.pending.grossDamage===undefined){s.pending.damage+=n;s.pending.rogueModifiers=(s.pending.rogueModifiers??0)+n;}else{s.pending.grossDamage+=n;updateDamage(s.pending);}}
+   if(a.type==='spendIonic'){removalCapture(p,a.status,()=>{p[a.status]--;},'Spent');p.ionicSpent=usage(s,p)+1;p.ionicTurn=s.turn;const n=a.status==='ionicEnergy2'?2:1;tokenOutcome(p,statusLabel(a.status),'Bonus damage (nominal)',n);if(s.pending.grossDamage===undefined){s.pending.damage+=n;s.pending.rogueModifiers=(s.pending.rogueModifiers??0)+n;}else{s.pending.grossDamage+=n;updateDamage(s.pending);}}
    if(a.type==='expandIonic'){setTrackedCP(p, p.cp-1,'effect','Ionic limit');p.ionicLimitTurn=s.turn;}
    if(a.type==='rogueCollect'){delete s.rogueGain;psylocke.withoutAbility(s,()=>{rawGain(p,'ionicEnergy',c.ones);rawGain(p,'ionicEnergy2',c.twos);});}
    if(a.type==='rogueLeachBoost'){setTrackedCP(p, p.cp-1,'dice','Leach boost');const ctx={dice:s.pending.effectDice,seat};ctx.dice[0]=detailChange(roll,ctx,0,ctx.dice[0]+1,seat,'Leach');}
@@ -94,8 +94,8 @@ const rogue=(()=>{
    if(a.type==='rerollSkyward'){setTrackedCP(p, p.cp-1,'dice','Skyward reroll');s.rogueRoll.dice[0]=rerollDie(roll,s.rogueRoll.dice,0,false,{owner:seat,actor:seat,source:'Skyward'});}
    if(a.type==='resolveRogueRoll'){
     delete s.rogueRoll;
-    if(r.kind==='influence'){const lost=effectiveDice(r.dice,s.players[r.seat]).filter(v=>v>0&&v<=3).length;s.budget=Math.max(0,s.budget-lost);removalCapture(s.players[r.seat],'influence',()=>{s.players[r.seat].influence=0;},'Natural resolution');s.stage='offence';s.log.unshift(`Influence removes ${lost} Roll Attempt${lost===1?'':'s'}; ${s.budget} remain.`);}
-    else {const own=dieValue(r.dice[0],s.players[r.seat]),other=dieValue(r.dice[1],s.players[1-r.seat]);s.stage=r.resume;const outcome=own>other?'return':own===other?'prevent':'none',amount=outcome==='return'?3:outcome==='prevent'?4:0;s.pending.skywardResult={seat:r.seat,outcome,amount};if(outcome==='return')s.pending.returnDamage+=3;if(outcome==='prevent'){s.pending.prevention=(s.pending.prevention??0)+4;updateDamage(s.pending);}s.log.unshift(`Skyward rolls ${own} against ${other}: ${outcome==='return'?'return 3 damage':outcome==='prevent'?'prevent 4 damage':'no effect'}.`);}
+    if(r.kind==='influence'){const lost=effectiveDice(r.dice,s.players[r.seat]).filter(v=>v>0&&v<=3).length;const before=s.budget;s.budget=Math.max(0,s.budget-lost);tokenOutcome(s.players[r.seat],'Influence','Roll attempts lost',before-s.budget);removalCapture(s.players[r.seat],'influence',()=>{s.players[r.seat].influence=0;},'Natural resolution');s.stage='offence';s.log.unshift(`Influence removes ${lost} Roll Attempt${lost===1?'':'s'}; ${s.budget} remain.`);}
+    else {const holder=s.players[r.seat],own=dieValue(r.dice[0],holder),other=dieValue(r.dice[1],s.players[1-r.seat]);s.stage=r.resume;const outcome=own>other?'return':own===other?'prevent':'none',amount=outcome==='return'?3:outcome==='prevent'?4:0;s.pending.skywardResult={seat:r.seat,outcome,amount};tokenOutcome(holder,'Skyward','Roll attempts');if(outcome!=='none')tokenOutcome(holder,'Skyward','Roll successes');if(outcome==='return'){s.pending.returnDamage+=3;if(holder.matchTokenOutcomeAudit){s.pending.skywardReturnTracked=(s.pending.skywardReturnTracked??0)+3;tokenOutcome(holder,'Skyward','Bonus damage (nominal)',3);}}if(outcome==='prevent'){s.pending.prevention=(s.pending.prevention??0)+4;tokenFlat(s,r.seat,'Skyward',4,'attack');updateDamage(s.pending);}s.log.unshift(`Skyward rolls ${own} against ${other}: ${outcome==='return'?'return 3 damage':outcome==='prevent'?'prevent 4 damage':'no effect'}.`);}
    }
    return s;
   }

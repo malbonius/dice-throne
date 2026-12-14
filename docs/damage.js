@@ -92,9 +92,12 @@ function queueUpkeepDamage(state, seat, source, amount, owner) {
   if (!amount) return;
   const sources = (state.upkeepSources ??= [{}, {}])[seat];
   sources[source] = (sources[source] ?? 0) + amount;
-  if(state.telemetryDetail){const owners=(state.detailUpkeepOwners??=[{},{}])[seat],origin=detailSeat(owner);owners[source]=Object.hasOwn(owners,source)&&owners[source]!==origin?2:origin;}
+  detailUpkeepOwner(state,seat,source,owner);
 }
 
+function detailUpkeepOwner(state,seat,source,owner){
+ if(state.telemetryDetail){const owners=(state.detailUpkeepOwners??=[{},{}])[seat],origin=detailSeat(owner);owners[source]=Object.hasOwn(owners,source)&&owners[source]!==origin?2:origin;}
+}
 function ongoingUpkeepDamage(state) {
   const seat = state.active, player = state.players[seat];
   return {
@@ -126,7 +129,7 @@ function preventUpkeepDamage(state, seat, kind, amount = 1, source) {
   const prevention = (state.upkeepMitigation ??= [{}, {}])[seat];
   if (kind === 'avoided') prevention.avoided = true;
   else prevention[kind] = (prevention[kind] ?? 0) + amount;
-  if(state.players[seat].matchMechanics){const context=source?['Status effect',source]:state.players[seat].matchMechanicContext;if(context&&kind==='flat')(prevention.mechanicFlat??=[]).push([...context,amount]);if(source==='Protect'&&kind==='halves')prevention.mechanicProtect=(prevention.mechanicProtect??0)+amount;if(source&&kind==='avoided')prevention.mechanicAvoid=source;}
+  if(state.players[seat].matchMechanics){const context=source?['Status effect',source]:state.players[seat].matchMechanicContext;if(context&&kind==='flat')(prevention.mechanicFlat??=[]).push([...context,amount]);if(source==='Protect'&&kind==='halves')prevention.mechanicProtect=(prevention.mechanicProtect??0)+amount;else if(source&&kind==='halves')(prevention.mechanicHalf??=[]).push(['Status effect',source,amount]);if(source&&kind==='avoided')prevention.mechanicAvoid=source;else if(kind==='avoided'&&context&&state.players[seat].matchTokenOutcomeAudit)prevention.mechanicAvoidSource=context;}
 }
 
 function upkeepIncoming(state, seat = state.active) {
@@ -387,7 +390,9 @@ function detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,component
 function detailLost(p,before){return Math.max(0,(p.matchTelemetry?.hpLost??0)-before);}
 function detailReturnComponents(s){
  const h=s.pending,def=1-s.active;
- return [['Defence / return effects',def,(h.returnDamage??0)-(h.armorReturn?.amount??0)],
+ const sky=h.skywardReturnTracked??0,cloudy=h.skywardCardReturn??0;
+ return [['Defence / return effects',def,(h.returnDamage??0)-(h.armorReturn?.amount??0)-sky-cloudy],
+  ['Skyward',def,sky],['Cloudy!',def,cloudy],
   [h.armorReturn?.name,def,h.armorReturn?.amount??0],['Undead return',def,h.necroReturn??0],
   ['Disengage',def,h.disengageDamage??0],['Back Strike',def,h.backStrikeDamage??0],
   ['Artificer self damage',s.active,h.artSelfDamage??0],['Barbed Vine',detailStatusOwner(s.players[s.active],'barbed'),vineDamage(s)],
@@ -462,7 +467,7 @@ function mechanicStockEntries(p){
  if(p.aces)for(const [k,v] of Object.entries(p.aces)){put('Hero mechanic','Ace '+k+' face up',v.up);put('Hero mechanic','Ace '+k+' charge',v.charge);}
  return out;
 }
-function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchWindShearPrevention=true;if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
+function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchWindShearPrevention=true;p.matchTokenOutcomeAudit=true;if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
 function mechanicBalance(p,key){const v=p[key];return typeof v==='number'||typeof v==='boolean'?Number(v):0;}
 function mechanicGrant(p,key,prior,sourceSeat){
  const amount=mechanicBalance(p,key)-prior;if(!p.matchMechanics||amount<=0)return;
@@ -490,8 +495,41 @@ function mechanicObserve(previous,next,action){
     if(now===old)mechanicMeasure(p,category,name,'Confirmed spends',-delta);
    }
   }
+  // Explicit reason-level spends cover nonstandard actions and spends followed
+  // by a same-action gain. Never add them again when a path already logged it.
+  if(p.matchTokenOutcomeAudit&&before.matchRemovals&&p.matchRemovals){
+   const old=removalTotals(before),now=removalTotals(p),a=removalConfirmedSpends(before),b=removalConfirmedSpends(p);
+   for(const [name,r] of now){
+    const missing=r.spent-(old.get(name)?.spent??0)-((b.get(name)??0)-(a.get(name)??0));
+    if(missing>0)mechanicMeasure(p,'Status effect',name,'Confirmed spends',missing);
+   }
+  }
   if(type==='useCleanse'&&before.cleanse>p.cleanse)mechanicMeasure(p,'Status effect','Cleanse','Statuses removed',Math.max(0,mechanicBalance(before,action.status)-mechanicBalance(p,action.status)));
  }
+}
+// New audited paths are only complete in games started on this release.
+function tokenOutcome(p,name,metric,amount=1){
+ if(p.matchTokenOutcomeAudit)mechanicMeasure(p,'Status effect',name,metric,amount);
+}
+function tokenFlat(s,seat,name,amount,kind){
+ if(!s.players[seat].matchTokenOutcomeAudit||!amount)return;
+ const hit=kind==='side'?s.sideDamage:s.pending;
+ if(!hit)return;
+ const key=kind==='return'?'mechanicReturnFlat':'mechanicFlat';
+ (hit[key]??=[]).push(['Status effect',name,amount]);
+ tokenOutcome(s.players[seat],name,'Prevention (nominal)',amount);
+}
+function tokenHalf(s,seat,name,kind){
+ if(!s.players[seat].matchTokenOutcomeAudit)return;
+ const hit=kind==='side'?s.sideDamage:s.pending;
+ if(!hit)return;
+ const key=kind==='return'?'mechanicReturnHalf':'mechanicHalf';
+ (hit[key]??=[]).push(['Status effect',name,1]);
+}
+function mechanicHalfSource(total,protect,rows=[]){
+ const sources=[...rows];
+ if(protect)sources.push(['Status effect','Protect',protect]);
+ return sources.reduce((n,r)=>n+r[2],0)===total&&new Set(sources.map(r=>JSON.stringify(r.slice(0,2)))).size===1?sources[0].slice(0,2):['Mixed / unclassified','Half-damage effects'];
 }
 function mechanicScope(s,category,name,fn){
  if(!s.players.some(p=>p.matchMechanics))return fn();
@@ -506,14 +544,17 @@ function mechanicScope(s,category,name,fn){
   const ret=(target?.returnPrevention??0)-beforeReturn;if(target&&ret>0)(target.mechanicReturnFlat??=[]).push([category,name,ret]);
  }
 }
-const mechanicDamageTokenNames=new Set(['Bag of Tricks','Burn','Poison','Delayed Poison','Bleed','Wound','Phoenix Burn','Barbed Vine','Powder Keg','Nanite','Nanites','Disruption','Time Bomb','Webbed','Kinetic Energy','Charged Gem','Cursed Doubloon','Retribution','Back Strike','Cosmic Flare','Egg Nog','Holy Presence','Wind Shear']);
+const mechanicDamageTokenNames=new Set(['Bag of Tricks','Burn','Poison','Delayed Poison','Bleed','Wound','Phoenix Burn','Barbed Vine','Powder Keg','Nanite','Nanites','Disruption','Time Bomb','Webbed','Kinetic Energy','Charged Gem','Cursed Doubloon','Retribution','Back Strike','Cosmic Flare','Egg Nog','Holy Presence','Wind Shear','Skyward']);
 const mechanicDamageResources=new Set(['Cursed','Lightning','Mjölnir','Nanobot','Undead return','Disengage','Absolution','Artificer self damage','Recoil','Absorb Vitality','Nevermore Attack!']);
 function mechanicDamageSource(s,kind,name,owner){
  if(kind==='healthTransfer')return ['Health transfer',name];
  if(kind==='primary')return ['Offensive ability (combined)',name];
+ if(name==='Terrorize')return ['Status effect','Dreadful'];
+ if(name==='Nanobot'||name==='Nanites')return ['Status effect','Nanite'];
  if(mechanicDamageTokenNames.has(name)||forgemaster.armorNames.includes(name))return ['Status effect',name];
  if(mechanicDamageResources.has(name))return ['Hero mechanic',name];
  if(typeof name==='string'&&name.startsWith('Combined'))return ['Mixed / unclassified',name];
+ if(kind==='return'&&name==='Cloudy!')return ['Card',name];
  if(kind==='return')return ['Defensive ability / mixed return',name];
  const seats=owner===0||owner===1?[owner]:[0,1];if(seats.some(seat=>[...sharedCards,...heroRoster[heroId(s,seat)].cards].some(row=>row[0]===name)))return ['Card',name];
  return ['Mixed / unclassified',name];
@@ -526,8 +567,8 @@ function mechanicPreventionSource(s,seat,source){
   const u=s.upkeepMitigation?.[seat]??{},active=seat===s.active;
   const candidates=[];
   if(u.flat||(active&&s.upkeepPrevention)){const rows=u.mechanicFlat??[];candidates.push(rows.reduce((n,r)=>n+r[2],0)===(u.flat??0)&&!(active&&s.upkeepPrevention)&&new Set(rows.map(r=>JSON.stringify(r.slice(0,2)))).size===1?rows[0].slice(0,2):['Mixed / unclassified','Upkeep flat prevention']);}
-  if(u.halves||(active&&s.upkeepProtect))candidates.push(u.mechanicProtect===u.halves&&!(active&&s.upkeepProtect)?['Status effect','Protect']:['Mixed / unclassified','Upkeep half-damage effects']);
-  if(u.avoided||(active&&(s.upkeepEvaded||s.upkeepInvulnerability)))candidates.push(u.mechanicAvoid?['Status effect',u.mechanicAvoid]:['Mixed / unclassified','Upkeep avoidance']);
+  if(u.halves||(active&&s.upkeepProtect))candidates.push(!(active&&s.upkeepProtect)?mechanicHalfSource(u.halves??0,u.mechanicProtect,u.mechanicHalf):['Mixed / unclassified','Upkeep half-damage effects']);
+  if(u.avoided||(active&&(s.upkeepEvaded||s.upkeepInvulnerability)))candidates.push(u.mechanicAvoidSource??(u.mechanicAvoid?['Status effect',u.mechanicAvoid]:['Mixed / unclassified','Upkeep avoidance']));
   return candidates.length===1?candidates[0]:['Mixed / unclassified','Upkeep prevention'];
  }
  if(!p)return ['Mixed / unclassified','Unattributed prevention'];
@@ -540,18 +581,18 @@ function mechanicPreventionSource(s,seat,source){
   const sum=rows.reduce((n,r)=>n+r[2],0),names=new Set(rows.map(r=>JSON.stringify(r.slice(0,2))));
   candidates.push(sum===flat&&names.size===1?rows[0].slice(0,2):['Mixed / unclassified','Flat prevention']);
  }
- if(halves)candidates.push((isReturn?p.mechanicReturnProtect:p.mechanicProtect)===halves?['Status effect','Protect']:['Mixed / unclassified','Half-damage effects']);
+ if(halves)candidates.push(mechanicHalfSource(halves,isReturn?p.mechanicReturnProtect:p.mechanicProtect,isReturn?p.mechanicReturnHalf:p.mechanicHalf));
  if(isReturn){
   if(p.returnEvaded)candidates.push(['Status effect',p.mechanicReturnEvade??'Evasive / avoidance']);
-  if(p.returnInvulnerable)candidates.push(['Mixed / unclassified','Invulnerability']);
+  if(p.returnInvulnerable)candidates.push(p.mechanicReturnInvulnerability??['Mixed / unclassified','Invulnerability']);
  }else{
   if(p.evaded)candidates.push(['Status effect',p.mechanicEvade??'Evasive / avoidance']);
   if(p.parlayBlocked)candidates.push(['Status effect','Parlay']);
   if(!side&&p.blindingHalf)candidates.push(['Status effect','Blinding Light']);
   if(!side&&p.halfDefence)candidates.push(['Defensive ability / mixed return','Half-damage defence']);
   if(p.illusionPreventAll||p.illusionHalves)candidates.push(['Status effect','Illusion']);
-  if(p.shadowBlocked||!side&&p.shadowAvoided)candidates.push(['Status effect','Shadows']);
-  if(p.invulnerabilityAll)candidates.push(['Mixed / unclassified','Invulnerability']);
+  if(p.shadowBlocked||!side&&(p.shadowAvoided||s.players[seat].matchTokenOutcomeAudit&&seat===1-s.active&&shadowAvoids(s)))candidates.push(['Status effect','Shadows']);
+  if(p.invulnerabilityAll)candidates.push(p.mechanicInvulnerability??['Mixed / unclassified','Invulnerability']);
  }
  return candidates.length===1?candidates[0]:['Mixed / unclassified','Combined or unattributed prevention'];
 }
@@ -561,6 +602,7 @@ function matchMechanicsPacket(s){
  // An unused dictionary entry is an explicit backwards-compatible capability
  // marker, not a fabricated token or zero outcome. No old save is upgraded.
  if(s.players.every(p=>p.matchWindShearPrevention))index('Coverage: Wind Shear prevention v1');
+ if(s.players.every(p=>p.matchTokenOutcomeAudit))index('Coverage: token outcome audit v1');
  const put=(seat,cat,name,metric,amount,count)=>{detailGroup(rows,[seat,mechanicCategories.indexOf(cat),index(name),mechanicMetrics.indexOf(metric)],[amount,count]);};
  for(const [seat,p] of s.players.entries()){
   for(const [cat,name,metric,n,count] of p.matchMechanics)put(seat,cat,name,metric,n,count);

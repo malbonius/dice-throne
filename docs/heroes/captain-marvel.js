@@ -125,7 +125,7 @@ const captainMarvel=(()=>{
         s.log.unshift(`${heroNames(s)[seat]} spends Radiance to change defence die ${action.index+1} to 6.`);
       }
       if(type==='chooseCosmicRay'){
-        const task=s.cosmicRayRoll,hit=s.pending,value=dieValue(task.dice[action.index],p);
+        const task=s.cosmicRayRoll,hit=s.pending,value=dieValue(task.dice[action.index],p);tokenOutcome(s.players[task.seat],'Cosmic Ray','Bonus damage (nominal)',value);
         if(hit.grossDamage===undefined){hit.damage+=value;hit.cosmicRayBonus=(hit.cosmicRayBonus??0)+value;}
         else {hit.grossDamage+=value;updateDamage(hit);}
         s.stage=task.resume;s.cosmicRayRoll=null;

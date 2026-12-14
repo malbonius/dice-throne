@@ -713,7 +713,7 @@ function applyTactical(s,seat,option,roll,random){
  removalCapture(p,'tactical',()=>{p.tactical-=option.cost;},'Spent');
  s.response=null;
  switch(option.kind){
-   case 'cp': gainCP(p,1);break;
+   case 'cp': tokenOutcome(p,'Tactical Advantage','CP gained',gainCP(p,1));break;
    case 'reroll': {
      const ctx=rollContext(s), before=ctx.dice.slice();
      ctx.dice[option.index]=rerollDie(roll,ctx.dice,option.index,ctx.scalar,detailDieMeta(ctx,option.index,seat));
@@ -722,7 +722,7 @@ function applyTactical(s,seat,option,roll,random){
      s.log.unshift(`${names[seat]} rerolls die ${option.index+1} to ${ctx.dice[option.index]}.`);
      break;
    }
-   case 'draw': drawCards(p,1,random,pendingRollCard(s,seat));break;
+   case 'draw': {const before=p.matchTelemetry?.drawn??0;drawCards(p,1,random,pendingRollCard(s,seat));tokenOutcome(p,'Tactical Advantage','Cards drawn',(p.matchTelemetry?.drawn??0)-before);break;}
    case 'targeted': {
      const target=s.players[option.target], hit=s.pending;
      if(seat===s.active&&hit?.attack&&['defence','defenceResponse','damage','locked','gunContest','gunDuelChoice','purify'].includes(s.stage)){
@@ -732,7 +732,7 @@ function applyTactical(s,seat,option,roll,random){
          hit.grossDamage+=2;
          updateDamage(hit);
        }
-     } else grantStatus(target,'targeted');
+     } else grantStatus(target,'targeted',1,seat);
      break;
    }
    case 'protect': grantStatus(s.players[option.target],'protect');break;
@@ -1600,7 +1600,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     const s=structuredClone(previous);
     s.response=null;
     removeStatus(s.players[seat],'vibraniumSuit',undefined,'Spent');
-    blackPanther.prevent(s,seat,3,kind);
+    blackPanther.prevent(s,seat,3,kind, s.players[seat].matchTokenOutcomeAudit?'Vibranium Suit':undefined);
     s.log.unshift(`${heroNames(s)[seat]} spends Vibranium Suit to prevent 3 damage.`);
     return s;
   }
@@ -1808,9 +1808,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       s.response=null;
       removalCapture(p,'bloodPower',()=>{p.bloodPower-=option.cost;},'Spent');
       p.bloodSpent={...vampireLord.usage(s,seat),[option.cost]:true};
-      if(option.cost===1){hit.grossDamage+=3;updateDamage(hit);}
+      if(option.cost===1){hit.grossDamage+=3;tokenOutcome(p,'Blood Power','Bonus damage (nominal)',3);updateDamage(hit);}
       else if(option.cost===2)removeMatchStatus(s,option.target,option.status,option.tokenId,seat,'Blood Power');
-      else if(option.cost===3)drawCards(p,2,random,pendingRollCard(s,seat));
+      else if(option.cost===3){const before=p.matchTelemetry?.drawn??0;drawCards(p,2,random,pendingRollCard(s,seat));tokenOutcome(p,'Blood Power','Cards drawn',(p.matchTelemetry?.drawn??0)-before);}
       else s.bloodHealPlanned=true;
       s.log.unshift(`${heroNames(s)[seat]} spends ${option.cost} Blood Power. ${option.label}.`);
       return s;
@@ -1986,6 +1986,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
           else {hit.grossDamage+=n;updateDamage(hit);}
         } else {
           p.chiFresh=Math.max(0,(p.chiFresh??0)-n);
+          tokenOutcome(p,'Chi','Prevention (nominal)',n);
           if(s.stage==='upkeep')preventUpkeepDamage(s,seat,'flat',n,'Chi');
           else if(s.stage==='sideDamage'){s.sideDamage.prevention=(s.sideDamage.prevention??0)+n;(s.sideDamage.mechanicFlat??=[]).push(['Status effect','Chi',n]);}
           else if(seat===s.active){hit.returnPrevention=(hit.returnPrevention??0)+n;(hit.mechanicReturnFlat??=[]).push(['Status effect','Chi',n]);}
@@ -2172,7 +2173,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     checkCursed(p.attack);
     if(p.attack&&!p.pure&&attacker.kineticEnergy!==undefined){
       p.kineticBonus=Math.floor(attacker.kineticEnergy/2);
-      p.damage+=p.kineticBonus;mechanicMeasure(attacker,'Status effect','Kinetic Energy','Bonus damage (nominal)',p.kineticBonus);
+      p.damage+=p.kineticBonus;if(!attacker.matchTokenOutcomeAudit)mechanicMeasure(attacker,'Status effect','Kinetic Energy','Bonus damage (nominal)',p.kineticBonus);
     }
     if(psylocke.suppressed(state))for(const key of negativeStatuses)if(!(key==='phoenixBurn'&&p.phoenixBurnPassive))p[key]=false;
     p.incomingStatus=negativeStatuses.filter(k=>(p[k]||p.cardStatuses?.[k])&&!p.dryadBlocked?.includes(k));
@@ -2239,14 +2240,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if (p.attack && !p.pure && defender.targeted) {
       p.damage+=2;
       p.targetBonus=true;
-      mechanicMeasure(attacker,'Status effect','Targeted','Bonus damage (nominal)',2);
+      if(!attacker.matchTokenOutcomeAudit)mechanicMeasure(attacker,'Status effect','Targeted','Bonus damage (nominal)',2);
       add('Targeted adds 2 attack damage.');
     }
-    if(p.attack&&!p.pure&&defender.focusFire){p.focusBonus=defender.focusFire;p.damage+=p.focusBonus;mechanicMeasure(attacker,'Status effect','Focus Fire','Bonus damage (nominal)',p.focusBonus);}
+    if(p.attack&&!p.pure&&defender.focusFire){p.focusBonus=defender.focusFire;p.damage+=p.focusBonus;if(!attacker.matchTokenOutcomeAudit)mechanicMeasure(attacker,'Status effect','Focus Fire','Bonus damage (nominal)',p.focusBonus);}
     if(p.attack&&!p.pure&&defender.bounty){
       p.damage++;
       p.bountyBonus=true;
-      mechanicMeasure(attacker,'Status effect','Bounty','Bonus damage (nominal)',1);mechanicMeasure(attacker,'Status effect','Bounty','CP gained',gainCP(attacker,1));
+      if(!attacker.matchTokenOutcomeAudit)mechanicMeasure(attacker,'Status effect','Bounty','Bonus damage (nominal)',1);mechanicMeasure(attacker,'Status effect','Bounty','CP gained',gainCP(attacker,1));
       add(`${names[state.active]} gains 1 CP and +1 damage from Bounty.`);
     }
     if(p.attack&&!p.pure&&!p.ultimate&&attacker.decrepify)p.decrepReduction=1;
@@ -2644,7 +2645,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     case 'resolveSunMarked':
       if(defender.sunMarked){
-        mechanicScope(state,'Status effect','Charged Gem',()=>sunElf.heal(attacker,2));
+        mechanicScope(state,'Status effect','Sun Marked',()=>sunElf.heal(attacker,2));
         add('Sun Marked heals the attacker for up to 2.');
       }
       state.stage=state.pending.sunMarkedResume;
@@ -2653,7 +2654,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const {dice,resume}=state.sunGemRoll, face=dieValue(dice[0],attacker);
       state.stage=resume;
       delete state.sunGemRoll;
-      if([1,2,5,6].includes(face))gainCP(attacker,1);
+      if([1,2,5,6].includes(face))tokenOutcome(attacker,'Charged Gem','CP gained',gainCP(attacker,1));
       if(face>=3)startSideDamage(state,1-state.active,2,'Charged Gem',false,{},state.active);
       add(`Charged Gem rolls ${face||'a blank'}.`);
       break;
@@ -2758,7 +2759,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       resumeGuardBreak(state);
       break;
     case 'resolveGuardBreak': {
-      const face=dieValue(state.guardBreakRoll[0],attacker), hit=state.pending;
+      const face=dieValue(state.guardBreakRoll[0],attacker), hit=state.pending;tokenOutcome(attacker,'Guard Break','Roll attempts');if(face===4||face===5)tokenOutcome(attacker,'Guard Break','Roll successes');
       delete state.guardBreakRoll;
       if(face===4||face===5){
         hit.undefendable=true;
@@ -2968,11 +2969,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       removeStatus(attacker,'sneak',undefined,'Spent');
       state.effectDie=detailSingle(roll,state.active,'Sneak Attack');state.stage='sneakRoll';
       if(state.pending.ultimate){
-        state.pending.damage+=dieValue(state.effectDie,attacker);state.effectDie=null;activate();
+        const bonus=dieValue(state.effectDie,attacker);state.pending.damage+=bonus;tokenOutcome(attacker,'Sneak Attack','Bonus damage (nominal)',bonus);state.effectDie=null;activate();
       }
       break;
     case 'resolveSneak':
-      state.pending.damage+=dieValue(state.effectDie,attacker);
+      const bonus=dieValue(state.effectDie,attacker);state.pending.damage+=bonus;tokenOutcome(attacker,'Sneak Attack','Bonus damage (nominal)',bonus);
       state.effectDie=null;
       enterTargeting(state.pending);
       break;
@@ -3107,7 +3108,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'resolveBackStrike': {
       const {seat,dice,resume}=state.samuraiRoll, damage=Math.ceil(dieValue(dice[0],state.players[seat])/2);
-      state.pending.backStrikeDamage=(state.pending.backStrikeDamage??0)+damage;
+      state.pending.backStrikeDamage=(state.pending.backStrikeDamage??0)+damage;tokenOutcome(state.players[seat],'Back Strike','Bonus damage (nominal)',damage);
       state.stage=resume;
       delete state.samuraiRoll;
       add(`${names[seat]} rolls ${dice[0]} and deals ${damage} Back Strike damage.`);
@@ -3259,7 +3260,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'resolveGrimRoll': {
       const {dice,seat,resume}=state.horseRoll;
       const bonus=tally(effectiveDice(dice,state.players[seat]),heroId(state,seat)).Horseshoe??0;
-      addAttackDamage(state.pending,bonus);
+      addAttackDamage(state.pending,bonus);tokenOutcome(state.players[seat],'Grim Pursuit','Bonus damage (nominal)',bonus);
       delete state.horseRoll;
       state.stage=resume;
       add(`Grim Pursuit adds ${bonus} damage.`);
@@ -3486,7 +3487,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'resolveReload': {
       const reload=state.gunReload, hit=state.pending;
       const amount=Math.ceil(dieValue(reload.dice[0],state.players[reload.seat])/2)+reload.extra;
-      addAttackDamage(hit,amount);
+      addAttackDamage(hit,amount);tokenOutcome(state.players[reload.seat],'Reload','Bonus damage (nominal)',amount);
       state.stage=reload.resume;
       delete state.gunReload;
       add(`${names[reload.seat]} adds ${amount} damage with Reload.`);
@@ -3748,7 +3749,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       break;
     case 'finishSpiderAfter': finishRoll();break;
     case 'spendCombo':
-      removeStatus(attacker,'combo',undefined,'Spent');attacker.comboTurn=state.turn;startOffensiveRoll(state,roll);add('Combo starts an additional Offensive Roll Phase against the same opponent, without Income.');break;
+      removeStatus(attacker,'combo',undefined,'Spent');tokenOutcome(attacker,'Combo','Extra roll phases');attacker.comboTurn=state.turn;startOffensiveRoll(state,roll);add('Combo starts an additional Offensive Roll Phase against the same opponent, without Income.');break;
     case 'skipCombo': state.stage='main';break;
     case 'finishScarletAbility':
       continueOffence(state.pending);break;
@@ -3763,7 +3764,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'spendDejaVu':
       if(state.rogueRoll?.kind==='influence'){removalCapture(attacker,'influence',()=>{attacker.influence=0;},'Natural expiry');delete state.rogueRoll;}
       state.response=null;
-      removeStatus(attacker,'dejaVu',undefined,'Spent');removalCapture(attacker,'blind',()=>{attacker.blind=false;},'Natural expiry');if(attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural expiry');
+      removeStatus(attacker,'dejaVu',undefined,'Spent');tokenOutcome(attacker,'Déjà Vu','Extra roll phases');removalCapture(attacker,'blind',()=>{attacker.blind=false;},'Natural expiry');if(attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural expiry');
       // Déjà Vu skips targeting and defence, including the Cursed passive check.
       restartOffensiveRoll(false);
       add(`${names[state.active]} spends Déjà Vu to start a new Offensive Roll Phase.`);break;
@@ -3797,7 +3798,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'skipGlide': state.stage='main';break;
     case 'spendGlide': {
       const target=iceman.path(state);
-      removeStatus(attacker,'glide',undefined,'Spent');attacker.glideTurn=state.turn;startOffensiveRoll(state,roll);
+      removeStatus(attacker,'glide',undefined,'Spent');tokenOutcome(attacker,'Glide','Extra roll phases');attacker.glideTurn=state.turn;startOffensiveRoll(state,roll);
       state.iceGlideTarget=target;
       if(!attacker.knockdown)state.stage='iceGlideReady';
       logStatusSpend(state,state.active,'glide',1,`to follow the path to ${target}`);
@@ -4108,6 +4109,12 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(p.clearShameOnSettle)removalCapture(attacker,'shame',()=>{attacker.shame=0;},'Natural resolution');
       if(p.spendBlindingOnSettle&&attacker.blindingLight)removeStatus(attacker,'blindingLight',undefined,'Natural resolution');
       if(p.mountainBonus!==undefined)p.mountainSettled=true;
+      // Dynamic modifiers may have changed since declaring/targeting.
+      // Record the final committed nominal contribution, never actual damage twice.
+      if(attacker.matchTokenOutcomeAudit)for(const [name,amount] of [
+       ['Kinetic Energy',p.kineticBonus],['Focus Fire',p.focusBonus],['Targeted',p.targetBonus?2:0],
+       ['Bounty',p.bountyBonus?1:0],['Prey',(p.preyBonuses??[]).reduce((n,v)=>n+v,0)],['Strength of the Mountain',p.mountainBonus]
+      ])tokenOutcome(attacker,name,'Bonus damage (nominal)',amount??0);
       const damage=incomingDamage(state);
       if(heroId(state,state.active)===headlessHorseman.id)p.horseDealtDamage=damage>0;
       if(!damage&&p.damage&&shadowAvoids(state))add(`${names[1-state.active]} avoids the offensive damage with Shadows.`);
@@ -4125,6 +4132,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       rogue.drive(state,1-state.active,defenderDamage);
       const returnDamage=returnDamageFor(state);
       const returnGross=returnDamageFor(state,true),returnComponents=state.telemetryDetail?detailReturnComponents(state):[];
+      if(p.retribution)tokenOutcome(defender,'Retribution','Bonus damage (nominal)',retributionDamage({...p,damage:incomingDamage(state)},shadowAvoids(state)));
       telemetryAdd(attacker,'returnReceived',returnDamage);
       const vine=consumeVine();
       if(vine)add(`Barbed Vine adds ${vine} to ${names[state.active]}’s incoming damage.`);

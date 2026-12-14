@@ -90,9 +90,9 @@ const mysticBrawler=(()=>{
    if(a.type==='mysticWildReroll'){const r=previous.cardRoll,idx=a.indices;if(!r||heroId(previous,r.seat)!==id||r.id!==28||r.mysticWildUsed||seat!==r.seat||previous.response||previous.retry||previous.mysticTask||!Array.isArray(idx)||!idx.length||idx.length>wildLimit(previous)||new Set(idx).size!==idx.length||idx.some(i=>!Number.isInteger(i)||i<0||i>=5))return previous;}
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='mysticStrength'){const q=s.mysticTask.queue[0];q.left--;q.allocation[a.status]=(q.allocation[a.status]??0)+1;}
-   if(a.type==='mysticTectonic'){s.mysticTask.queue.shift();if(a.status==='gain')psylocke.withAbility(s,()=>grantStatus(p,'strengthMountain'));else{removeStatus(p,'strengthMountain',undefined,'Spent');s.pending.damage+=3;}}
+   if(a.type==='mysticTectonic'){s.mysticTask.queue.shift();if(a.status==='gain')psylocke.withAbility(s,()=>grantStatus(p,'strengthMountain'));else{removeStatus(p,'strengthMountain',undefined,'Spent');s.pending.damage+=3;tokenOutcome(p,'Strength of the Mountain','Bonus damage (nominal)',3);}}
    if(a.type==='spendOcean'){
-    removalCapture(p,'strengthOcean',()=>{p.strengthOcean-=a.amount;},'Spent');p.oceanUsedTurn=s.turn;gainCP(p,1);
+    removalCapture(p,'strengthOcean',()=>{p.strengthOcean-=a.amount;},'Spent');p.oceanUsedTurn=s.turn;tokenOutcome(p,'Strength of the Ocean','CP gained',gainCP(p,1));
     if(a.amount===2){
      if(january2027(s))setTrackedHealth(p, bounded(p.hp+2,60),"Status effect","Strength of the Ocean");
      else s.upkeepOceanHeal=(s.upkeepOceanHeal??0)+2;

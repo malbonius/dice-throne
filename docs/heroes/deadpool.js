@@ -43,7 +43,7 @@ const deadpool=(()=>{
  function effect(s,c,random){if(c.Pew)s.pending.damage+=2;if(c.Knife)s.pending.damage+=3;const q=[];if(c.Joke)q.push({kind:'gain',key:'onomatopoeia',amount:1});if(c.Mask)q.push({kind:'gain',key:'rps',amount:1});begin(s,s.active,q,'deadpoolResolved',random,true);}
  function damage(s,n){const h=s.pending;if(h.grossDamage===undefined){h.damage+=n;h.deadpoolModifiers=(h.deadpoolModifiers??0)+n;}else{h.grossDamage+=n;updateDamage(h);}}
  function synergy(s,seat){const h=s.pending;if(h.deadpoolSmelt&&h.deadpoolDealt&&!h.deadpoolCombo){h.deadpoolCombo=true;damage(s,1);gainCP(s.players[seat],1);}}
- function finishRps(s,win){const r=s.deadpoolRps,p=s.players[r.seat];s.stage=r.resume;delete s.deadpoolRps;if(win){if(r.attacking)damage(s,p.shootActive?3:2);else{s.pending.prevention=(s.pending.prevention??0)+2;updateDamage(s.pending);}}}
+ function finishRps(s,win){const r=s.deadpoolRps,p=s.players[r.seat];s.stage=r.resume;delete s.deadpoolRps;if(win){if(r.attacking){const n=p.shootActive?3:2;damage(s,n);tokenOutcome(p,'RPS','Bonus damage (nominal)',n);}else{s.pending.prevention=(s.pending.prevention??0)+2;tokenFlat(s,r.seat,'RPS',2,'attack');updateDamage(s.pending);}}}
  function revealRps(s){const r=s.deadpoolRps,[a,b]=r.picks;r.winner=a===b?null:(hands.indexOf(a)-hands.indexOf(b)+3)%3===1?r.seat:1-r.seat;r.step='reveal';}
  return {
   leafletPositives: {
@@ -95,7 +95,7 @@ const deadpool=(()=>{
    if(a.type==='deadpoolSpeech'){s.deadpoolTask.queue.shift();if(a.status==='yes'||p.curmudgeon){if(h.kind==='speechCP')gainCP(p,1);else s.pending.damage++;}}
    if(a.type==='deadpoolFourth'){s.deadpoolTask.queue.shift();if(c.key==='donut')s.deadpoolTask.queue.unshift({kind:'donuts',left:1,allocation:[0,0]});else{const task=s.deadpoolTask;delete s.deadpoolTask;s.deadpoolFourthResume=task;s.stage=task.resume;gainCopiedStatus(s,seat,c.key,1-seat);}}
    if(a.type==='spendOnomatopoeia'){removalCapture(p,'onomatopoeia',()=>{p.onomatopoeia--;},'Spent');const d=rollContext(view(s)),before=d.dice.slice();d.dice[c.index]=detailChange(roll,d,c.index,c.to,seat,'Onomatopoeia');if(d.scalar)s.effectDie=c.to;releaseChangedAnnouncement(s,d,before);}
-   if(a.type==='spendRps'){removeStatus(p,'rps',undefined,'Spent');p.rpsUsedTurn=s.turn;if(s.pending.ultimate){damage(s,p.shootActive?3:2);}else{s.deadpoolRps={seat,attacking:seat===s.active,resume:s.stage,step:'first',picks:[null,null]};s.stage='deadpoolRps';}}
+   if(a.type==='spendRps'){removeStatus(p,'rps',undefined,'Spent');p.rpsUsedTurn=s.turn;if(s.pending.ultimate){const n=p.shootActive?3:2;damage(s,n);tokenOutcome(p,'RPS','Bonus damage (nominal)',n);}else{s.deadpoolRps={seat,attacking:seat===s.active,resume:s.stage,step:'first',picks:[null,null]};s.stage='deadpoolRps';}}
    if(a.type==='deadpoolRpsPick'){const q=s.deadpoolRps;q.picks[q.step==='first'?0:1]=a.status;if(q.step==='first')q.step='second';else revealRps(s);}
    if(a.type==='deadpoolRpsRandom'){s.deadpoolRps.picks[1]=hands[Math.min(2,Math.floor(random()*3))];revealRps(s);}
    if(a.type==='deadpoolRpsReveal'){const q=s.deadpoolRps;if(q.winner===null){q.picks=[null,null];q.step='first';}else if(s.players[1-q.winner].shootActive)q.step='shoot';else finishRps(s,q.winner===q.seat);}

@@ -25,8 +25,8 @@ const loki=(()=>{
  function serial(s){return s.lokiSerial=(s.lokiSerial??0)+1;}
  function sync(p){p.bagOfTricks=(p.trickBags??[]).length;p.spellbound=(p.boundAbilities??[]).length;}
  function give(s,target,owner,amount=1,bag){if(psylocke.block(s,s.players[target],'bagOfTricks',amount))return;
-  const p=s.players[target];p.trickBags??=[];
-  while(amount-->0&&p.trickBags.length<2)p.trickBags.push(bag??{id:serial(s),owner});sync(p);
+  const p=s.players[target],before=mechanicBalance(p,'bagOfTricks');p.trickBags??=[];
+  while(amount-->0&&p.trickBags.length<2)p.trickBags.push(bag??{id:serial(s),owner});sync(p);if(p.matchTokenOutcomeAudit)mechanicGrant(p,'bagOfTricks',before,bag?undefined:owner);
  }
  function removeBag(p,bagId){const i=bagId===undefined?(p.trickBags?.length??0)-1:p.trickBags?.findIndex(b=>b.id===bagId);if(i===undefined||i<0)return;const b=p.trickBags.splice(i,1)[0];sync(p);return b;}
  function key(a){return a.name.replace(/ \(large straight\)$/,'');}
@@ -138,7 +138,7 @@ const loki=(()=>{
    if(type==='resolveTrickBag'){
     const t=s.lokiBag,p=s.players[t.seat],value=dieValue(t.dice[0],p);
     s.log.unshift(`${heroNames(s)[t.seat]} rolls ${value} for ${t.outwit?'Outwit!':'Bag of Tricks'}.`);
-    if(value===6){gainCP(p,(t.outwit?4:2));finishBag(s);}
+    if(value===6){const gained=gainCP(p,t.outwit?4:2);if(!t.outwit)tokenOutcome(p,'Bag of Tricks','CP gained',gained);finishBag(s);}
     else if(!t.outwit&&value===1){setTrackedCP(p, Math.max(0,p.cp-1));finishBag(s);}
     else if(!value)finishBag(s);
     else t.kind='choose';
@@ -147,13 +147,13 @@ const loki=(()=>{
     if(!['heal','cp','damage'].includes(action.status))return previous;
     const t=s.lokiBag,p=s.players[t.seat];
     s.log.unshift(`${heroNames(s)[t.owner]} chooses ${action.status==='cp'?`gain ${t.outwit?3:1} CP`:action.status==='heal'?`heal ${t.amount}`:`receive ${t.amount} damage`} for ${heroNames(s)[t.seat]}.`);
-    if(action.status==='cp')gainCP(p,(t.outwit?3:1));
+    if(action.status==='cp'){const gained=gainCP(p,t.outwit?3:1);if(!t.outwit)tokenOutcome(p,'Bag of Tricks','CP gained',gained);}
     if(!t.outwit){
      if(action.status==='heal'){
       if(january2027(s))setTrackedHealth(p, bounded(p.hp+t.amount,60),"Status effect","Bag of Tricks");
       else s.upkeepBagHeal=(s.upkeepBagHeal??0)+t.amount;
      }
-     if(action.status==='damage')s.upkeepBagDamage=(s.upkeepBagDamage??0)+t.amount;
+     if(action.status==='damage'){s.upkeepBagDamage=(s.upkeepBagDamage??0)+t.amount;if(p.matchTokenOutcomeAudit)detailUpkeepOwner(s,t.seat,'Bag of Tricks',t.owner);}
      finishBag(s);
     }
     else {if(action.status==='heal')setTrackedHealth(p, bounded(p.hp+t.amount,60),"Card","Outwit!");finishBag(s);if(action.status==='damage'){const parent=s.lokiBag;s.lokiBag=null;startSideDamage(s,t.seat,t.amount,'Outwit!',false,{keepPending:true,lokiBagResume:parent,pantherLocked:t.locked},t.owner);}}

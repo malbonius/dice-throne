@@ -1,6 +1,20 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.124. This patch builds on 0.53.123.
+Current version is Playtest 0.53.125. This patch builds on 0.53.124.
+
+## Status-effect outcome audit
+
+See TOKEN-OUTCOME-AUDIT.md for the reviewed paths, corrections and
+limitations. mechanicStart sets matchTokenOutcomeAudit only in new tracked
+matches; the existing mechanic v1 name dictionary advertises the capability
+using Coverage: token outcome audit v1. tokenOutcome reports a nominal or
+non-damage metric; tokenFlat/tokenHalf tag prevention sources without
+changing gameplay calculations. Actual damage and prevention remain in
+the settlement ledger. Skyward return contributions accumulate across
+spends and separate Cloudy! card damage. Named damage alias reclassification,
+known upkeep sources and explicit spend reconciliation do not alter raw
+historic records. The Manager uses audited-only numerators and denominators
+for changed outcome rates, retaining all historic named totals.
 
 ## Wind Shear outcome attribution
 

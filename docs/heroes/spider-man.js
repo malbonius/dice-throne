@@ -19,7 +19,7 @@ const spiderMan=(()=>{
  const cards=[['Milkshake Me!',1,'main'],['Cha-Ching!',0,'main'],['Web Shooters!',1,'main'],['Radioactive Blood!',3,'instant'],['Swing Escape!',1,'roll'],['Ambush!',0,'roll'],['Invisible Punch!',1,'roll'],['Nice Try!',0,'roll'],['Yikes!',1,'instant'],['Booyah!',1,'main'],['Tingling!',0,'main']];
  function inflict(s,target,source=s.active,locked=!!attackLocked(s)){if(psylocke.block(s,s.players[target],'webbed'))return false;
   if(s.players[target].webbed)return false;
-  grantStatus(s.players[target],'webbed');
+  grantStatus(s.players[target],'webbed',1,source);
   (s.spiderWebHits??=[]).push({target,source,locked});
   s.log.unshift(`${heroNames(s)[target]} becomes Webbed.`);return true;
  }

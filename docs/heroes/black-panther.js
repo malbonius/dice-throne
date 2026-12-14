@@ -40,14 +40,15 @@ const blackPanther=(()=>{
     }
     return null;
   }
-  function prevent(s,seat,amount,kind){
+  function prevent(s,seat,amount,kind,token){
     if(kind==='side')s.sideDamage.prevention=(s.sideDamage.prevention??0)+amount;
-    else if(kind==='upkeep')preventUpkeepDamage(s,seat,'flat',amount);
+    else if(kind==='upkeep')preventUpkeepDamage(s,seat,'flat',amount,token);
     else {
       const key=kind==='return'?'returnPrevention':'prevention';
       s.pending[key]=(s.pending[key]??0)+amount;
       updateDamage(s.pending);
     }
+    if(token){if(kind==='upkeep')tokenOutcome(s.players[seat],token,'Prevention (nominal)',amount);else tokenFlat(s,seat,token,amount,kind);}
   }
   return {
     leafletPositives: {kineticEnergy: true},

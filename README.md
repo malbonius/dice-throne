@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.124
+# Dice Throne Offline — Playtest 0.53.125
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,17 +9,19 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.124 (Wind Shear outcomes)
+## Latest update — 0.53.125 (Status-effect outcome audit)
 
-Apply over 0.53.123; pair with Tournament Manager 1.0.20. Wind Shear's
-isolated damage is classified under Status effect rather than Mixed /
-unclassified. New tracked non-Test games also record named nominal
-prevention and attributable settled prevention, including Raging Winds
-and use by another hero after a transfer. Actual prevention is capped
-by the incoming damage; mixed prevention pools are not guessed or
-double-counted. Existing token gains, spends and successful transfer
-records are unchanged. Old in-progress saves retain their original
-prevention coverage. No bridge or save migration is required.
+Apply over 0.53.124 and pair with Tournament Manager 1.0.21. Audited
+status-effect damage, healing, prevention, related nominal attack modifiers
+and explicit spends across the hero and shared settlement paths.
+New tracked non-Test games tag the audited outcome coverage. Named
+Skyward, Shadows, Vibranium Suit, Force Field, RPS, Bolsterate and other
+outcomes now settle with their proper source. Sun Marked healing,
+Dreadful's Terrorize and Nanite detonation use the canonical status names.
+Dynamic bonuses use their final committed contribution; mixed pools and
+card-dependent effects are not double-counted. Historic in-progress games
+retain their existing coverage. See [TOKEN-OUTCOME-AUDIT.md](TOKEN-OUTCOME-AUDIT.md)
+for the detailed findings, boundaries and tests.
 
 ## Previous releases
 
@@ -27,6 +29,7 @@ prevention coverage. No bridge or save migration is required.
 
 | Version | Summary |
 |---|---|
+| 0.53.124 | Corrected Wind Shear isolated damage and named nominal/actual prevention, with explicit coverage for new tracked matches. |
 | 0.53.123 | Combined Forgemaster armour activation and Masterwork doubling into one choice; named material-specific nominal and settled outcomes and preserved old coverage. |
 | 0.53.122 | Sorted Rejects by location, offered eligible cards and CP costs before resolution, and fixed January defensive Squishy/Regift! timing. |
 | 0.53.121 | Ordered offensive abilities by physical board panel, kept variants and upgrade extras together, and added responsive desktop left/right layouts with the Ultimate below. |
