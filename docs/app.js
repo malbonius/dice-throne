@@ -1166,6 +1166,21 @@ function rollDisplay(context, view = state) {
     tray([value], owner, false, [], view, rerolled.includes(index) ? [0] : []));
 }
 
+// Jinx's live roll is a compact batch. Reconstruct the visible original
+// slots without making resolved faces available to any dice-modifying action.
+function jinxTray(task, renderActive, view=state) {
+  const {seat,dice}=task, display=task.display??dice, slots=task.slots??dice.map((_,i)=>i);
+  const fresh=dice.rerolled??slots.map((_,i)=>i);
+  return `<div class="dice" role="group" aria-label="${names[seat]} dice">${display.map((value,slot)=>{
+    const index=slots.indexOf(slot);
+    if(index>=0 && renderActive)return renderActive(index);
+    const active=index>=0;
+    const {label,picture}=dieFace(active?dice:display,seat,active?index:slot,view);
+    const marker=active&&fresh.includes(index)?rerollBadge:!active?'<small class="frozen-label" aria-hidden="true">Resolved</small>':'';
+    return `<span class="die${active?fresh.includes(index)?' rerolled':'':' unavailable-die'}" aria-label="Die ${slot+1}, ${label}${active?fresh.includes(index)?', rerolled':'':', resolved'}">${picture}${marker}</span>`;
+  }).join('')}</div>`;
+}
+
 function scalarTray(seat) {
   return rollDisplay({dice:[state.effectDie],seat,scalar:true});
 }
@@ -1845,6 +1860,7 @@ function effectAbilityReference(heading) {
   const {active:seat, stage, pending, gunContest, cardRoll} = state;
   if (!pending?.name || cardRoll) return '';
   const rolling = abilityEffectStages.has(stage) ||
+    stage==='scarletAbility' && pending.effect==='scarletJinx' && !!pending.scarletJinxDisplay ||
     stage==='targeting' && (pending.showdown || pending.effect==='paleJaws') ||
     stage==='gunContest' && gunContest?.kind==='showdown' ||
     stage==='necroChoice' && pending.explosion;
@@ -2190,8 +2206,14 @@ function ransomRollContext(view) {
   return context?.dice[choice.index] ? context : null;
 }
 
+function isJinxResolution(view,type) {
+  return type==='resolveEffect' && view?.pending?.effect==='scarletJinx' ||
+    type==='resolveScarletJinx' && !!view?.scarletJinx;
+}
+
 function effectRollOnCurrentScreen(view, type) {
-  return type==='resolvePirateChoice' && !!ransomRollContext(view) ||
+  return isJinxResolution(view,type) || type==='rollEffect' && view.pending?.effect==='scarletJinx' ||
+    type==='resolvePirateChoice' && !!ransomRollContext(view) ||
     inlineEffectRolls.has(type) || type === 'rollEffect' && view.cards ||
     type === 'rollSantaAbility' && !view.pending?.santa?.contest ||
     type === 'resolveTarget' && showdownPending(view) || !!upcomingTokenRoll(view,type);
@@ -2421,8 +2443,9 @@ function planTestRoll(request) {
     if (faceIndex + count > request.faces.length) {
       const token = source?.token ? source : tokenRollForAction(state,request.action);
       const ace = source?.ace ? source : undefined;
-      const card = source?.token || ace ? undefined : source ?? request.card;
-      testRoll = {...request, count, owners, card, token, ace, picks: [], open: undefined, slots: undefined,
+      const jinx = source?.jinx;
+      const card = source?.token || ace || jinx ? undefined : source ?? request.card;
+      testRoll = {...request, count, owners, card, token, ace, jinx, picks: [], open: undefined, slots: undefined,
         manifestIndex: isConstructRoll(card ?? rollCardSource(request.action)) ? 0 : undefined, context};
       throw waiting;
     }
@@ -2486,6 +2509,7 @@ function testDieFace(selection, index, face) {
     const label = `${face} ${HEROES[hero].symbols[face-1]}`;
     return {label, picture:`<img src="${art.dice[hero][face-1]}" alt="${label}">`};
   }
+  if(selection.jinx)return dieFace([],state.active,index,state,face,true);
   const slot = selection.slots?.[index] ?? selection.context?.index ?? index;
   const context = selection.context ? (selection.rollType==='resolvePirateChoice' ? ransomRollContext(state) : null) ?? rollContext(state) : null;
   const dice = selection.dice ?? context?.dice ?? [];
@@ -2497,7 +2521,7 @@ function testDieFace(selection, index, face) {
 
 function testDiceTray(selection) {
   const renderSlot = i => {
-    const slot = selection.slots?.[i] ?? selection.context?.index ?? i;
+    const slot = selection.jinx?.slots?.[i] ?? selection.slots?.[i] ?? selection.context?.index ?? i;
     const face = selection.picks[i] ?? (selection.live ? state.dice[i] : undefined);
     const label = selection.manifestIndex === i ? 'Manifest die' : `Die ${slot+1}`;
     const faceArt = face ? testDieFace(selection,i,face) : null;
@@ -2515,7 +2539,9 @@ function testDiceTray(selection) {
     selection.setup.heroes[0] === selection.setup.heroes[1] ? `${HEROES[id].name} (P${seat+1})` : HEROES[id].name) : names;
   const ransom = selection.rollType==='resolvePirateChoice' && selection.count===1 && selection.context
     ? ransomRollContext(state) : null;
-  const dice = ransom
+  const dice = selection.jinx
+    ? jinxTray({seat:state.active,dice:selection.picks,...selection.jinx},renderSlot)
+    : ransom
     ? selectableRoll(ransom,(index,owner)=>index===state.pirateChoice.index ? renderSlot(0)
       : selectableDie(ransom,index,owner,'',false,false))
     : selection.owners
@@ -3083,10 +3109,11 @@ function arena(seat, responding, decisionSeat) {
     const t=state.conjureTask,opponent=1-t.seat;phase='Conjure';heading=`${names[opponent]} may block Conjure`;
     detail=`${names[t.seat]} wants to gain ${statusLabel(t.choice.status)} from ${names[t.choice.source]}’s leaflet. Discard one card to prevent the gain, or allow it.`;
     content=state.players[opponent].hand.map(id=>previewableOption(state,opponent,id,button('conjureDiscard',`Discard ${seatCard(state,opponent,id).name}`,`data-index="${id}"`))).join('')+button('conjureAllow','Allow the status gain','class="primary"');
-  } else if(!state.response&&state.scarletJinx&&!state.cardRoll&&!state.retry){
-    const t=state.scarletJinx;phase='Jinx';heading=`${activeName} resolves a Crown reroll`;
-    detail=`${p.scarlet.jinxUpgrade?'Each Crown adds 1 damage and rolls again.':'Each On outcome can happen only once across the whole ability.'} ${t.left} reroll${t.left===1?'':'s'} pending. Earlier dice have resolved and cannot be changed or matched.`;
-    content=tray(t.dice,t.seat,false)+button('resolveScarletJinx','Resolve this reroll','class="primary"');
+  } else if(state.scarletJinx&&!state.cardRoll&&!state.retry&&(!state.response||state.response.action?.type==='resolveScarletJinx')){
+    const t=state.scarletJinx;phase='Ability roll';heading=pendingAbility;
+    const rule=p.scarlet.jinxUpgrade?'Each Crown adds 1 damage and rerolls that die.':'Base Jinx resolves each symbol effect once; only one Crown rerolls.';
+    detail=`${rule} ${t.dice.length} new ${t.dice.length===1?'die':'dice'} to resolve. Resolved dice cannot be changed or matched.${t.left>t.dice.length?' '+(t.left-t.dice.length)+' earlier reroll(s) waiting.':''}${state.response?' '+names[responding]+' may respond or pass.':''}`;
+    content=jinxTray(t)+button(state.response?'passResponse':'resolveScarletJinx',state.response?'Pass':'Resolve effect roll','class="primary"');
   } else if(state.lokiTask){
     const t=state.lokiTask.queue[0];phase='Loki';heading=t.kind==='bind'?`Choose an ability to make Spellbound`:'Distribute Bags of Tricks';
     detail=`${names[state.lokiTask.seat]} chooses · ${t.left} remaining.${t.kind==='bind'?' An Ultimate cannot be covered.':' You may choose the same player more than once; stack limit 2.'}`;
@@ -3802,7 +3829,9 @@ function arena(seat, responding, decisionSeat) {
         break;
       }
       phase='Ability roll'; heading=pendingAbility;
-      detail='Modify the ability roll or resolve it.';
+      detail=p.effect==='scarletJinx'?
+        (p.scarlet.jinxUpgrade?'Every Crown rerolls that die.':'Base Jinx rerolls only one Crown, once per activation.')+' Modify the ability roll or resolve it.':
+        'Modify the ability roll or resolve it.';
       const rerolls=[];
       if (allowed.abilityReroll) rerolls.push({type:'abilityReroll',limit:p.ninjaRerolls});
       if (storm.oppReroll(state,state.active)) rerolls.push({type:'stormOppReroll',limit:2,label:'Reroll with Charged Effect'});
@@ -4018,7 +4047,9 @@ function arena(seat, responding, decisionSeat) {
       if(allowed.spendCombo)addEffect('spendCombo','Spend Combo · start another Offensive Roll Phase');
       content=button('skipCombo','Continue to Main Phase 2','class="primary"');break;
     case 'scarletAbility':
-      phase='Scarlet Witch';heading=pendingAbility;content=button('finishScarletAbility','Continue ability','class="primary"');break;
+      phase=p.scarletJinxDisplay?'Ability roll':'Scarlet Witch';heading=pendingAbility;
+      if(p.scarletJinxDisplay){detail='All Jinx dice have resolved.';content=jinxTray({seat:state.active,dice:[],slots:[],display:p.scarletJinxDisplay});}
+      content+=button('finishScarletAbility','Continue ability','class="primary"');break;
     case 'lokiAbility':
       phase='Loki';heading=pendingAbility;content=button('finishLokiAbility','Continue ability','class="primary"');break;
     case 'strangeAbility':
@@ -5429,6 +5460,12 @@ if (rollRequest?.rollType==='resolvePirateChoice' && !rollRequest.reveal && rans
   rollRequest = null;
 }
 
+// An older Jinx pre-roll prompt has not consumed its dice. Reopen the
+// interrupted ability tray; the next resolution rolls the entire batch.
+if (rollRequest && !rollRequest.reveal && isJinxResolution(state,rollRequest.rollType)) {
+  rollRequest = null;
+}
+
 // Older Phoenix Burn prompts paused the damage itself at the removal roll.
 if (state?.sideDamage?.jeanBurnCheck !== undefined &&
     (rollRequest?.action?.type === 'resolveSideDamage' ||
@@ -5587,7 +5624,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.130'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.131'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
