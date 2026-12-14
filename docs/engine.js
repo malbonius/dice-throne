@@ -3452,11 +3452,11 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         hit.showdown=null;
         hit.showdownTargeted=true;
         continueOffence(hit);
-      } else if(own>other||own===other&&defender.upgrades?.defence){
-        state.stage='gunDuelChoice';
       } else {
-        hit.returnDamage=1;
-        state.stage='damage';
+        defenceResolve(state,()=>{
+          if(own>other||own===other&&defender.upgrades?.defence)state.stage='gunDuelChoice';
+          else {hit.returnDamage=1;state.stage='damage';}
+        });
       }
       break;
     }
@@ -3949,12 +3949,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(hero===3&&action.defence&& !['shadowDefence','counterStrike'].includes(action.defence))return previous;
       if(hero===gunslinger.id){
         state.defenceKind='defence';
+        defenceBegin(state,seat,defenceName(state,seat,'defence'));
         state.gunContest={seat,kind:'duel',dice:rollBatch(roll,2,[seat,1-seat],undefined,{kind:'defence',actor:seat,source:'Duel'})};
         for(const [i,face] of state.gunContest.dice.entries()){const p=state.players[i===0?seat:1-seat];if(p.matchTelemetry&&Number.isInteger(face)&&face>=1&&face<=6)p.matchTelemetry.defensiveFaces[face-1]++;}
         state.stage='gunContest';
         break;
       }
       state.defenceKind=hero===spiderMan.id?(action.defence??'counterpunch'):hero===3?(action.defence??'shadowDefence'):'defence';
+      defenceBegin(state,seat,defenceName(state,seat,state.defenceKind));
       const diceCount = heroRoster[hero].defenceDiceCount(defender,state.defenceKind);
       state.defenceDice = rollBatch(roll,diceCount,undefined,undefined,{owner:seat,kind:'defence',source:'Defensive roll'});
       if(defender.matchTelemetry)for(const face of state.defenceDice)if(Number.isInteger(face)&&face>=1&&face<=6)defender.matchTelemetry.defensiveFaces[face-1]++;
@@ -3967,7 +3969,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const counts = tally(effectiveDice(state.defenceDice,defender),heroId(state,seat));
       add(`${names[seat]} rolls ${defenceName(state,seat,state.defenceKind)}: ${state.defenceDice.join(', ')}.`);
       const hero = heroRoster[heroId(state,seat)];
-      state.stage = mechanicScope(state,'Defensive ability / mixed return',defenceName(state,seat),()=>hero.resolveDefence({state,seat,defender,attacker,counts,bounded,grantStatus,removeStatus,gainBloodPower,gainTactical,gainGrim,stealNecroHealth,updateDamage,queueGrowth,drawCards,random,add})) ?? 'damage';
+      state.stage = defenceResolve(state,()=>mechanicScope(state,'Defensive ability / mixed return',defenceName(state,seat),()=>hero.resolveDefence({state,seat,defender,attacker,counts,bounded,grantStatus,removeStatus,gainBloodPower,gainTactical,gainGrim,stealNecroHealth,updateDamage,queueGrowth,drawCards,random,add}))) ?? 'damage';
       break;
     }
     case 'preventStatus': {
@@ -4116,6 +4118,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
        ['Bounty',p.bountyBonus?1:0],['Prey',(p.preyBonuses??[]).reduce((n,v)=>n+v,0)],['Strength of the Mountain',p.mountainBonus]
       ])tokenOutcome(attacker,name,'Bonus damage (nominal)',amount??0);
       const damage=incomingDamage(state);
+      defenceSettle(state);
       if(heroId(state,state.active)===headlessHorseman.id)p.horseDealtDamage=damage>0;
       if(!damage&&p.damage&&shadowAvoids(state))add(`${names[1-state.active]} avoids the offensive damage with Shadows.`);
       const attackDamage=p.attack?Math.max(0,damage-(p.collateral??0)):0;

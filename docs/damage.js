@@ -300,6 +300,105 @@ function matchFormPacket(s){
  return {v:1,names,rows:DTBridge.packDetailRows(rows,4),abilities:DTBridge.packDetailRows(abilities,6),changes:DTBridge.packDetailRows(changes,4)};
 }
 
+// Optional per-defence ledger: one row per ability/version and form at roll start.
+// Contributions are captured only at printed defence resolution and its forced
+// choices, never over the whole response/damage window.
+const defenceValueKeys=['started','resolved','settled','returnGenerated','returnDealt','prevented','healed','cp','drawn','ownStatuses','opponentStatuses','mechanicChanges','healthStolen','blockedStatuses','noOutcome'];
+function defenceBegin(s,seat,name){
+ const ledger=s.matchDefences;if(!ledger||!s.pending)return;
+ defenceClose(s);
+ const d={id:++ledger.serial,seat,form:(boardFormIndex(s.players[seat])??-1)+1,name:String(name||'Unknown defence').slice(0,80),flat:0,half:false,directPrevention:0,follow:false};
+ for(const k of defenceValueKeys)d[k]=0;
+ d.started=1;ledger.open=d;s.pending.defenceStatId=d.id;
+}
+function defenceCurrent(s){const d=s.matchDefences?.open;return d&&s.pending?.defenceStatId===d.id?d:null;}
+function defenceSnapshot(s,seat){
+ const p=s.players[seat],q=s.players[1-seat],hit=s.pending??{};
+ const sumSteal=(s.telemetryDetail?.damage??[]).filter(r=>r[0]===1-seat&&r[1]===seat&&r[2]===4).reduce((n,r)=>n+r[5],0);
+ return {returned:hit.returnDamage??0,flat:hit.prevention??0,half:!!hit.halfDefence,damage:hit.damage??0,gross:hit.grossDamage,
+  healed:p.matchTelemetry?.hpGained??0,cp:p.matchTelemetry?.cpGained??0,drawn:p.matchTelemetry?.drawn??0,
+  own:mechanicStockEntries(p),opponent:mechanicStockEntries(q),steal:sumSteal};
+}
+function defenceCapture(s,before,d){
+ if(!d||!before)return;
+ const after=defenceSnapshot(s,d.seat),delta=k=>Math.max(0,after[k]-before[k]);
+ d.returnGenerated+=delta('returned');d.flat+=delta('flat');
+ if(after.half&&!before.half)d.half=true;
+ if(!delta('flat')&&!(after.half&&!before.half)&&before.gross===after.gross)d.directPrevention+=Math.max(0,before.damage-after.damage);
+ for(const k of ['healed','cp','drawn'])d[k]+=delta(k);
+ d.healthStolen+=delta('steal');
+ for(const [side,metric] of [['own','ownStatuses'],['opponent','opponentStatuses']]){
+  for(const k of new Set([...Object.keys(before[side]),...Object.keys(after[side])])){
+   const n=(after[side][k]??0)-(before[side][k]??0),category=JSON.parse(k)[0];
+   if(category==='Status effect'&&n>0)d[metric]+=n;
+   if(category==='Hero mechanic'&&n!==0&&side==='own')d.mechanicChanges++;
+  }
+ }
+}
+function defenceResolve(s,fn){
+ const d=defenceCurrent(s);if(!d||d.resolved)return fn();
+ const before=defenceSnapshot(s,d.seat),result=fn();
+ defenceCapture(s,before,d);d.resolved=1;d.follow=true;return result;
+}
+// Dedicated automatic continuation controls (not optional token/card plays).
+// Only attribute a continuation while the original roll's forced chain remains open.
+const defenceChoiceActions=new Set(('chooseDuel preventStatus chooseWells chooseMonkReward resolvePirateChoice growSpirit finishGrowth collectGrim collectTactical collectBloodPower collectHonor collectFeathers collectShapeShift forgeMineChoice forgeMasterwork forgeOrder forgeSearch activateNevermore resolveNevermore ravenDiscard ravenAttackChoice deadpoolCollect collectSantaTokens mysticStrength alchemistChoice alchemistDone alchemistDefenceReady jeanCollect iceCollect iceStoreDone iceTransfer iceTransferDone iceChill iceFrost gambitCharge gambitChargeSkip gambitContinue gambitCollect cyclopsContinue cyclopsCollect cyclopsTokenChoice cyclopsHandDone cyclopsScoutTake cyclopsScoutSkip cyclopsScoutDiscard cyclopsScoutTop cyclopsDefenceChoice thorHammerChoice thorHammerStop thorOverflowDraw thorOverflowKeep stormPlace stormPlaceDone lokiTask lokiIllusion widowTask widowRevealDone rogueCollect collectRage').split(' '));
+const defenceChoiceStages=new Set(('gunDuelChoice preventStatus defenceWells monkChoice pirateChoice forgeMine forgeMasterwork forgeArmor forgeOrder forgeSearch ravenActivate ravenNevermoreRoll ravenDiscard ravenAttackChoice deadpoolChoices santaChoices mysticChoices alchemistChoices alchemistDefence jeanChoices iceChoices gambitSequence cyclopsSequence thorSequence stormChoices').split(' '));
+const defenceForced=s=>defenceChoiceStages.has(s.stage)||!!(s.growth||s.pirateChoice||s.ravenActivation||s.lokiTask||s.lokiIllusion||s.widowTask||s.widowReveal||s.rogueGain||s.wolverineGain||s.grimOverflow||s.tacticalOverflow||s.bloodOverflow||s.honorOverflow||s.ravenFeathers&&!s.ravenFeathers.spending||s.thorOverflow);
+function defenceObserve(previous,next,action){
+ const before=defenceCurrent(previous),d=defenceCurrent(next);
+ if(!next.matchDefences||next.matchDefences===previous.matchDefences)return;
+ if(before?.resolved&&before.follow&&d?.id===before.id&&next.players!==previous.players&&d!==before){
+  const type=action.type==='passResponse'?previous.response?.action?.type:action.type;
+  if(defenceForced(previous)&&defenceChoiceActions.has(type)){
+   const snap=defenceSnapshot(previous,d.seat);defenceCapture(next,snap,d);
+   // Masterwork doubles armour; ordinary activation is a token outcome.
+   if(type==='forgeMasterwork'){
+    const chosen=next.pending?.doubledArmor??[];
+    const damage=Math.max(0,(next.pending?.returnDamage??0)-snap.returned),flat=Math.max(0,(next.pending?.prevention??0)-snap.flat);
+    // The activated item's material may be consumed; halve its doubled contribution.
+    d.returnGenerated-=damage-(chosen.includes('helm')?damage/2:0);
+    d.flat-=flat-(chosen.includes('shield')?flat/2:0);
+   }
+   if(type==='preventStatus'&&(action.status||previous.response?.action?.status)){const after=defenceSnapshot(next,d.seat);if(Object.keys(snap.own).some(k=>JSON.parse(k)[0]==='Status effect'&&(snap.own[k]??0)>(after.own[k]??0)))d.blockedStatuses++;}
+  }
+ }
+ if(d?.resolved&&!defenceForced(next)&&!next.response&&!next.sideDamage)d.follow=false;
+ if(!d||next.stage==='finished'||next.turn!==previous.turn)defenceClose(next);
+}
+function defenceSettle(s){
+ const d=defenceCurrent(s);if(!d?.resolved||d.settled)return;
+ const h=s.pending;d.settled=1;
+ // Hold every other mitigation and modifier fixed. The marginal difference is
+ // the resolved contribution of this defence, not a pro-rata split of a pool.
+ if(h.grossDamage!==undefined&&(d.flat||d.half)){
+  const without={...h,prevention:Math.max(0,(h.prevention??0)-d.flat),halfDefence:d.half?false:h.halfDefence};
+  updateDamage(without);
+  d.prevented=Math.max(0,incomingDamage({...s,pending:without})-incomingDamage(s));
+ }else d.prevented=d.directPrevention;
+ if(d.returnGenerated){
+  const without={...h,returnDamage:Math.max(0,(h.returnDamage??0)-d.returnGenerated)};
+  d.returnDealt=Math.max(0,returnDamageFor(s)-returnDamageFor({...s,pending:without}));
+ }
+ defenceClose(s);
+}
+function defenceRow(d){
+ const values=defenceValueKeys.map(k=>d[k]);
+ // Only assess no recorded outcome for attacks that actually settled.
+ if(d.settled&&['returnDealt','prevented','healed','cp','drawn','ownStatuses','opponentStatuses','mechanicChanges','healthStolen','blockedStatuses'].every(k=>!d[k]))values[defenceValueKeys.indexOf('noOutcome')]=1;
+ return values;
+}
+function defenceClose(s){
+ const ledger=s.matchDefences,d=ledger?.open;if(!d)return;
+ detailGroup(ledger.rows,[d.seat,d.form,d.name],defenceRow(d));delete ledger.open;
+}
+function matchDefencePacket(s){
+ const ledger=s.matchDefences;if(!ledger)return undefined;
+ const rows=structuredClone(ledger.rows),names=[];
+ if(ledger.open){const d=ledger.open;detailGroup(rows,[d.seat,d.form,d.name],defenceRow(d));}
+ return {v:1,names,rows:DTBridge.packDetailRows(rows.map(([seat,form,name,...v])=>{let i=names.indexOf(name);if(i<0){i=names.length;names.push(name);}return [seat,form,i,...v];}),3+defenceValueKeys.length)};
+}
+
 // Statistics are optional and travel with the cloned engine state. No observer,
 // logging side effect or global counter: discarded preview transitions cannot count.
 function setTrackedHealth(player,value,category,source){
@@ -312,6 +411,7 @@ function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetr
 function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
  state.matchReductions=[];
+ state.matchDefences={serial:0,rows:[]};
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};
@@ -393,6 +493,7 @@ function observeMatchTelemetry(previous,next,action){
  const current=next.telemetry;
  telemetryCheckDeclaration(previous,next);
  mechanicObserve(previous,next,action);
+ defenceObserve(previous,next,action);
  removalObserve(previous,next,action);
  for(let i=0;i<2;i++)current.maxDeficit[i]=Math.max(current.maxDeficit[i],next.players[1-i].hp-next.players[i].hp);
  if(next.turn!==previous.turn)telemetryAdd(next.players[next.active],'turnsTaken');
