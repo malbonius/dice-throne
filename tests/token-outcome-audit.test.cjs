@@ -94,3 +94,33 @@ test('Chi and Retribution record nominal contributions without double-counting s
  let s=make([0,4],"grantStatus(s.players[1],'chi',3)");s=defensive(s,'preventChi',{amount:3});s=settle(s);check(s,1,'Chi','Prevention (nominal)',3);check(s,1,'Chi','Damage prevented',3);
  s=make([0,5],"grantStatus(s.players[1],'retribution')");s=defensive(s,'retribution');s=settle(s);check(s,1,'Retribution','Bonus damage (nominal)',3);check(s,1,'Retribution','Damage dealt',3);
 });
+
+function reductions(s){c.s=s;return plain(run("(()=>{const p=matchReductionPacket(s);return p&&DTBridge.decodeReductions(p).map(([seat,k,n,count])=>[seat,DTBridge.reductionKinds[k],n,count])})()")??null)}
+test('Wither, spent Shame and Decrep-ify are recorded once at real attack settlement, not prevention',()=>{
+ for(const rules of ['classic','jan2027']){
+  c.rules=rules;
+  let s=run("(()=>{let i=0;const s=createMatch(()=>i++===0?6:1,{heroes:[0,13],trackStatistics:true,random:()=>.37,rules});s.players.forEach(p=>{p.hand=[];p.cp=0});grantStatus(s.players[0],'wither',2,1);grantStatus(s.players[0],'shame',2,1);grantStatus(s.players[0],'decrepify',1,1);return s;})()");
+  s=step(s,'begin');s=step(s,'roll',{},[1,1,1,1,1]);s=step(s,'declare',{ability:'Smack'});s=step(s,'accept');
+  assert.equal(s.pending.shameReduction,2);assert.equal(s.players[0].shame,0);assert.deepEqual(reductions(s),[]);
+  s=step(s,'resolveTarget');assert.equal(s.pending.damage,3);assert.deepEqual(reductions(s),[]);
+  if(s.stage==='defence')s=step(s,'skipDefence');
+  const before=plain(s);let next=settle(s);assert.deepEqual(plain(s),before,'preview leaves original state unchanged');
+  assert.deepEqual(reductions(next),[[0,'Wither',2,1],[0,'Shame',2,1],[0,'Decrep-ify',1,1]]);
+  assert.equal(next.players[1].hp,47);assert.equal(next.players[1].matchTelemetry.prevented,0);
+  next=step(next,'settle');assert.deepEqual(reductions(next),[[0,'Wither',2,1],[0,'Shame',2,1],[0,'Decrep-ify',1,1]]);
+ }
+});
+test('reduction cap, simultaneous effects, collateral and prevention remain mathematically separate',()=>{
+ const cases=[
+  ["s.pending.grossDamage=1;s.pending.witherReduction=2",[[0,'Wither',1,1]],0,0],
+  ["s.pending.grossDamage=3;s.pending.witherReduction=2;s.pending.shameReduction=2;s.pending.decrepReduction=1",[[0,'Combined reductions',3,1]],0,0],
+  ["s.pending.grossDamage=6;s.pending.witherReduction=2;s.pending.shameReduction=1;s.pending.decrepReduction=1;s.pending.prevention=1",[[0,'Wither',2,1],[0,'Shame',1,1],[0,'Decrep-ify',1,1]],1,1],
+  ["s.pending.grossDamage=4;s.pending.collateral=2;s.pending.witherReduction=2;s.pending.shameReduction=2",[[0,'Combined reductions',2,1]],2,0]
+ ];
+ for(const [code,expected,damage,prevented] of cases){
+  let s=make([0,13],code+';updateDamage(s.pending)');s=settle(s);assert.deepEqual(reductions(s),expected);
+  assert.equal(s.players[1].hp,50-damage);assert.equal(s.players[1].matchTelemetry.prevented,prevented);
+ }
+ let s=make([0,13],"s.pending.witherReduction=2;updateDamage(s.pending);delete s.matchReductions");s=settle(s);assert.equal(reductions(s),null);
+ s=make([0,13]);s=settle(s);assert.deepEqual(reductions(s),[]);
+});

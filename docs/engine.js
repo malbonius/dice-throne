@@ -4154,7 +4154,9 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       add(`${names[1-state.active]} takes ${defenderDamage} damage${returnDamage ? ` and ${names[state.active]} takes ${returnDamage}` : ''}.`);
       if(p.grossDamage!==undefined){
         const base=p.abilityDamage===undefined?undefined:p.abilityDamage+(p.collateral??0);
-        logDamageTotal(state,1-state.active,p.name??'Attack',p.grossDamage,defenderDamage,{base,reduction:attackReduction(p),toNyra});
+        const reduction=attackReduction(p);
+        recordAttackReduction(state,p,reduction);
+        logDamageTotal(state,1-state.active,p.name??'Attack',p.grossDamage,defenderDamage,{base,reduction,toNyra});
       }
       logDamageTotal(state,state.active,'Return damage',returnGross,returnDamage);
       if(thorSaved){

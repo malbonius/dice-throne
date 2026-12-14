@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.125
+# Dice Throne Offline — Playtest 0.53.126
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,19 +9,17 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.125 (Status-effect outcome audit)
+## Latest update — 0.53.126 (Damage reduction statistics)
 
-Apply over 0.53.124 and pair with Tournament Manager 1.0.21. Audited
-status-effect damage, healing, prevention, related nominal attack modifiers
-and explicit spends across the hero and shared settlement paths.
-New tracked non-Test games tag the audited outcome coverage. Named
-Skyward, Shadows, Vibranium Suit, Force Field, RPS, Bolsterate and other
-outcomes now settle with their proper source. Sun Marked healing,
-Dreadful's Terrorize and Nanite detonation use the canonical status names.
-Dynamic bonuses use their final committed contribution; mixed pools and
-card-dependent effects are not double-counted. Historic in-progress games
-retain their existing coverage. See [TOKEN-OUTCOME-AUDIT.md](TOKEN-OUTCOME-AUDIT.md)
-for the detailed findings, boundaries and tests.
+Apply over 0.53.125; update Tournament Manager to 1.0.22 first for the full
+statistics. Wither, Shame and Decrep-ify record the actual settled attack
+reduction before prevention. Individual amounts are capped by the
+reducible attack damage; overlapping capped effects with no unique
+attribution remain a Combined reductions pool. Each event is recorded
+once in an optional compact reduction packet, including an empty packet
+for a covered new game with no reductions. Older matches retain their
+original coverage. Existing game rules, damage/prevention totals,
+save/bridge versions and offline play are unchanged.
 
 ## Previous releases
 
@@ -29,6 +27,7 @@ for the detailed findings, boundaries and tests.
 
 | Version | Summary |
 |---|---|
+| 0.53.125 | Audited token damage, healing, prevention, nominal modifiers, spending and secondary outcomes; corrected Sun Marked, Nanite and Terrorize labels, added coverage and regression tests. |
 | 0.53.124 | Corrected Wind Shear isolated damage and named nominal/actual prevention, with explicit coverage for new tracked matches. |
 | 0.53.123 | Combined Forgemaster armour activation and Masterwork doubling into one choice; named material-specific nominal and settled outcomes and preserved old coverage. |
 | 0.53.122 | Sorted Rejects by location, offered eligible cards and CP costs before resolution, and fixed January defensive Squishy/Regift! timing. |

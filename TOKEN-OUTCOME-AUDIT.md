@@ -77,3 +77,13 @@ attribution, dynamic modifiers, known upkeep sources, historical packet
 projection, covered rates/CSV, mobile-route rendering and backup/Drive
 round-trips. Live Android/Windows PWA testing is still required for the
 user's exact device state.
+
+## Follow-up — 0.53.126 / Manager 1.0.22
+
+The separate damage reduction metric identified above is now implemented
+for Wither, Shame and Decrep-ify. The dedicated optional packet records
+actual capped reduction at settlement, independently of prevention;
+combined capped effects remain pooled when attribution is ambiguous.
+The Manager projects the same ledger from beneficiary and affected
+attacker perspectives with its own coverage. Historic results remain
+unchanged.

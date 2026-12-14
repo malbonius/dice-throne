@@ -16,6 +16,24 @@ function attackReduction(hit) {
   return Math.min(reduction, Math.max(0, hit.grossDamage - (hit.collateral ?? 0)));
 }
 
+// Record the engine's settled attack reduction exactly once, not prevention or HP loss.
+// When the cap binds on several effects there is no defined allocation by token.
+function recordAttackReduction(state,hit,reduction){
+ if(!Array.isArray(state.matchReductions)||!Number.isSafeInteger(reduction)||reduction<=0)return;
+ const parts=[['Wither',hit.witherReduction??0],['Shame',hit.shameReduction??0],['Decrep-ify',hit.decrepReduction??0]].filter(([,n])=>n>0);
+ const add=(name,amount)=>{
+  const kind=DTBridge.reductionKinds.indexOf(name);
+  detailGroup(state.matchReductions,[state.active,kind],[amount,1]);
+ };
+ if(parts.length===1)add(parts[0][0],reduction);
+ else if(parts.reduce((total,[,n])=>total+n,0)===reduction)for(const [name,n] of parts)add(name,n);
+ else add('Combined reductions',reduction);
+}
+function matchReductionPacket(state){
+ if(!Array.isArray(state.matchReductions))return undefined;
+ return {v:1,rows:DTBridge.packDetailRows(state.matchReductions,4)};
+}
+
 // Hail the King counts its collateral damage as part of the combined attack.
 function modifiedAttackDamage(hit) {
   return Math.max(0, hit.grossDamage - (hit.iceman ? 0 : hit.collateral ?? 0) - attackReduction(hit));
@@ -245,6 +263,7 @@ function setTrackedHealth(player,value,category,source){
 function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetry;if(stats){const change=value-player.cp;if(change>0){stats.cpGained+=change;if(player.matchMechanicContext)mechanicMeasure(player,...player.matchMechanicContext,'CP gained',change);}else {stats.cpLost-=change;if(['card','effect','dice'].includes(kind)){stats.cpSpent-=change;if(kind!=='card')stats.effectCP-=change;}}if(change)detailCP(player,change,kind,source);}player.cp=value;}
 function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
+ state.matchReductions=[];
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};

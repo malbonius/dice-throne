@@ -1,6 +1,22 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.125. This patch builds on 0.53.124.
+Current version is Playtest 0.53.126. This patch builds on 0.53.125.
+
+## Damage reduction attribution
+
+New tracked games initialise state.matchReductions. The existing
+attackReduction function remains authoritative: at primary attack
+settlement recordAttackReduction records the actual capped value, not
+a nominal token value or actual HP prevented. Wither, Shame and Decrep-ify
+contributions are kept separately when unambiguous. Multiple sources
+exceeding the reducible attack damage go into Combined reductions.
+One row per attacker and source aggregates amount/event count. The
+optional telemetryReductions v1 packet uses four integers per row
+(attacker seat, source index, amount, event count). Older bridge readers
+can ignore the optional field without invalidating the result. New
+matches with no activity carry an empty covered packet; older in-progress
+saves do not. The Manager derives the two perspectives without adding
+them to damage/prevention totals.
 
 ## Status-effect outcome audit
 
