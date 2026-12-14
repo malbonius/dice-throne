@@ -4069,6 +4069,104 @@ function checkMatchInterface() {
     assert.doesNotMatch(arenaMarkup(),/data-action="advance-roll"|data-action="roll-request"/);
   }
 
+  // Jinx/Jinx II use the same original effect tray throughout every Crown
+  // batch. Both dice roll in one operation; resolved slots are display-only.
+  for(const rules of ['classic','jan2027'])for(const up of [false,true])for(const testMode of [false,true]){
+    let jinx=start(engine,[29,0]);
+    Object.assign(jinx,{rules,stage:'offence',attempts:1,dice:[1,2,4,4,5],held:Array(5).fill(false)});
+    jinx.players.forEach(player=>player.hand=[]);
+    if(up)jinx.players[0].upgrades.Jinx=20;
+    jinx=step(engine,jinx,'declare',{ability:'Jinx'});
+    jinx=step(engine,jinx,'accept');
+    assert.equal(jinx.stage,'effect');
+    jinx=step(engine,jinx,'rollEffect',{},()=>6);
+    assert.equal(jinx.stage,'effectResponse');
+    context.testMatch=jinx;
+    vm.runInContext(`state=testMatch; names=heroNames(state); testToggle.checked=${testMode}; render();`,context);
+    const diceMarkup=()=>arenaMarkup().split('<div class="decision-actions">')[1].split('<details class="action-log"')[0];
+    const countDice=()=> (diceMarkup().match(/class="die(?: |")/g)??[]).length;
+    const countNew=()=> (diceMarkup().match(/class="reroll-badge"/g)??[]).length;
+    const title=up?'Jinx II':'Jinx';
+    const assertTray=()=>{assert.equal(countDice(),2);assert.match(arenaMarkup(),new RegExp('id="action-title">(?:<[^>]+>)*'+title));assert.doesNotMatch(arenaMarkup(),/data-action="advance-roll"|data-action="roll-request"/);};
+    assertTray();
+    context.jinxRollCalls=0;context.jinxFaces=up?[2,6]:[2];
+    vm.runInContext('Math.random=()=>{jinxRollCalls++;return ((jinxFaces.shift()??1)-.5)/6;}',context);
+    match.click('resolveEffect');
+    if(testMode){
+      assertTray();
+      assert.equal((diceMarkup().match(/data-action="test-die-slot"/g)??[]).length,up?2:1);
+      match.click('test-die-slot',0);match.click('test-die-face',2);
+      if(up){match.click('test-die-slot',1);match.click('test-die-face',6);}
+      match.click('test-dice-confirm');
+      assert.equal(context.jinxRollCalls,0);
+    }else assert.equal(context.jinxRollCalls,up?2:1);
+    assertTray();
+    assert.equal(countNew(),up?2:1);
+    assert.deepEqual(savedMatch().scarletJinx.dice,up?[2,6]:[2]);
+    assert.equal(savedMatch().pending.damage,up?8:7);
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    if(!up)assert.match(diceMarkup(),/Die 2, 6 Crown, resolved/);
+    if(up){
+      context.jinxRollCalls=0;context.jinxFaces=[4];
+      match.click('resolveScarletJinx');
+      if(testMode){assertTray();assert.equal((diceMarkup().match(/data-action="test-die-slot"/g)??[]).length,1);assert.match(diceMarkup(),/Die 2, choose face/);match.click('test-die-slot',0);match.click('test-die-face',4);match.click('test-dice-confirm');}
+      assert.equal(context.jinxRollCalls,testMode?0:1);
+      assertTray();assert.equal(countNew(),1);
+      assert.match(diceMarkup(),/Die 1, 2 Warp, resolved/);
+      assert.match(diceMarkup(),/Die 2, 4 Chaos, rerolled/);
+      assert.deepEqual(savedMatch().scarletJinx.dice,[4]);
+    }
+    match.click('resolveScarletJinx');
+    assert.equal(savedMatch().stage,'scarletAbility');
+    assert.equal(savedMatch().pending.damage,up?11:9);
+    assert.equal(savedMatch().players[0].probabilityManipulation,up?1:0);
+    assertTray();assert.equal(countNew(),0);assert.equal((diceMarkup().match(/, resolved"/g)??[]).length,2);
+    match.click('finishScarletAbility');
+    assert.notEqual(savedMatch().stage,'scarletAbility');
+    vm.runInContext('testToggle.checked=false;',context);
+  }
+
+  {
+    let jinx=start(engine,[29,0]);
+    Object.assign(jinx,{rules:'jan2027',stage:'offence',attempts:1,dice:[1,2,4,4,5],held:Array(5).fill(false)});
+    jinx.players.forEach(player=>player.hand=[]);
+    jinx.players[0].upgrades.Jinx=20;
+    jinx=step(engine,jinx,'declare',{ability:'Jinx'});
+    jinx=step(engine,jinx,'accept');
+    jinx=step(engine,jinx,'rollEffect',{},()=>6);
+    Object.assign(jinx.players[1],{hand:[8],cp:3});
+    context.testMatch=jinx;
+    vm.runInContext('state=testMatch; names=heroNames(state); testToggle.checked=false; render();',context);
+    match.click('resolveEffect');assert.equal(savedMatch().response?.january,'dice');
+    assert.deepEqual(savedMatch().pending.effectDice,[6,6]);
+    context.jinxFaces=[2,6];vm.runInContext('Math.random=()=>((jinxFaces.shift()??1)-.5)/6;',context);
+    match.click('passResponse');assert.deepEqual(savedMatch().scarletJinx.dice,[2,6]);
+    assert.doesNotMatch(arenaMarkup(),/data-action="advance-roll"|data-action="roll-request"/);
+    match.click('resolveScarletJinx');assert.equal(savedMatch().response?.january,'dice');
+    assert.match(arenaMarkup(),/id="action-title">(?:<[^>]+>)*Jinx II/);
+    context.jinxFaces=[4];match.click('passResponse');assert.deepEqual(savedMatch().scarletJinx.dice,[4]);
+    assert.match(arenaMarkup(),/Die 1, 2 Warp, resolved/);
+    assert.match(arenaMarkup(),/Die 2, 4 Chaos, rerolled/);
+    assert.doesNotMatch(arenaMarkup(),/data-action="advance-roll"|data-action="roll-request"/);
+    // Recover an unresolved pre-0.53.131 prompt, then an already-rolled one.
+    const before={...jinx,players:jinx.players.map(p=>({...p,hand:[]}))};
+    const older={action:{type:'resolveEffect'},rollType:'resolveEffect',description:'Resolve effect roll',count:1,randomPrefix:[]};
+    storage.set('dice-throne-card-pilot-v2',JSON.stringify({...before,uiRollRequest:older}));
+    context=mount();
+    assert.deepEqual(savedMatch().pending.effectDice,[6,6]);
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    assert.match(arenaMarkup(),/data-action="resolveEffect"/);
+    const next=step(engine,before,'resolveEffect',{},()=>2);
+    next.scarletJinx={seat:0,left:2,dice:[2]};
+    storage.set('dice-throne-card-pilot-v2',JSON.stringify({...before,uiRollRequest:{...older,next,reveal:[{dice:[2],seat:0}]}}));
+    context=mount();
+    assert.equal(savedMatch().uiRollRequest,undefined);
+    assert.deepEqual(savedMatch().scarletJinx.dice,[2]);
+    assert.equal(savedMatch().scarletJinx.left,2);
+    assert.equal(savedMatch().pending.damage,8);
+    assert.doesNotMatch(arenaMarkup(),/data-action="advance-roll"|data-action="roll-request"/);
+  }
+
   const companions = start(engine,[15,9]);
   companions.stage = 'main1';
   companions.players[1].bots.healbot = 2;
