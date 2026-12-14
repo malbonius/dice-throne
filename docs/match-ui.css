@@ -221,6 +221,15 @@ main {
   overflow-wrap: anywhere;
 }
 
+/* A tablet/desktop name may wrap at spaces, not partway through a word. */
+@media (min-width: 561px) {
+  .hero h2 {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+  }
+}
+
 .hero .vitals {
   display: flex;
   flex-wrap: wrap;
@@ -895,20 +904,38 @@ button.draw-count:hover {
   border-color: #8b7046;
 }
 
-/* Keep both groups side by side on desktop without squeezing the text. */
-@media (min-width: 841px) {
-  .abilities {
+/* At wide desktop widths both hero names have dedicated space, and each
+   board column stacks its own cards independently. No shared grid rows. */
+@media (min-width: 1280px) {
+  header > div, .install-strip, main { max-width: 1840px; }
+  main {
+    grid-template-columns: clamp(248px, 18vw, 305px) minmax(0, 1fr) clamp(248px, 18vw, 305px);
+  }
+  .hero-identity { --portrait-width: clamp(40px, 4vw, 52px); }
+  .hero h2 { font-size: clamp(1.06rem, 1.5vw, 1.4rem); }
+
+  .abilities[data-board-layout="desktop"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 12px;
   }
-  .ability-board-side[data-board-side="left"] { grid-column: 1; grid-row: 1; }
-  .ability-board-side[data-board-side="right"] {
+  .abilities[data-board-layout="desktop"] .ability-board-side[data-board-side="left"] { grid-column: 1; grid-row: 1; }
+  .abilities[data-board-layout="desktop"] .ability-board-side[data-board-side="right"] {
     grid-column: 2;
     grid-row: 1;
     border-top: 0;
     border-inline-start: 1px solid var(--line);
     padding-top: 0;
     padding-inline-start: 10px;
+  }
+  .abilities[data-board-layout="desktop"] .ability-board-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .ability-board-column {
+    display: grid;
+    min-width: 0;
+    align-content: start;
+    gap: 6px;
   }
   .ability-board-other,
   .ability-board-ultimate {
@@ -918,31 +945,6 @@ button.draw-count:hover {
     max-width: 440px;
     justify-self: center;
   }
-}
-
-/* The large-screen match uses the board's two-by-two panels on each side.
-   Left and right share row heights where subgrid is supported. Passives and
-   defence have no offence button, so their printed positions stay empty. */
-@media (min-width: 1200px) {
-  header > div, .install-strip, main { max-width: 1840px; }
-  main {
-    grid-template-columns: clamp(185px, 14vw, 258px) minmax(0, 1fr) clamp(185px, 14vw, 258px);
-  }
-  .abilities {
-    grid-template-rows: auto auto;
-  }
-  .ability-board-side[data-board-side] {
-    grid-row: 1 / span 2;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto;
-  }
-  @supports (grid-template-rows: subgrid) {
-    .ability-board-side[data-board-side] { grid-template-rows: subgrid; }
-  }
-  .ability-board-panel[data-board-panel="top-left"] { grid-column: 1; grid-row: 1; }
-  .ability-board-panel[data-board-panel="top-right"] { grid-column: 2; grid-row: 1; }
-  .ability-board-panel[data-board-panel="bottom-left"] { grid-column: 1; grid-row: 2; }
-  .ability-board-panel[data-board-panel="bottom-right"] { grid-column: 2; grid-row: 2; }
 }
 
 .ability {
@@ -1525,7 +1527,7 @@ button.card-preview:hover:not(:disabled) {
   width: clamp(44px, 11vw, 54px);
 }
 
-@media (max-width: 840px) {
+@media (width < 1280px) {
   main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "player-one player-two" "decision decision";
