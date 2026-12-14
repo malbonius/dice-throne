@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.128
+# Dice Throne Offline — Playtest 0.53.129
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,27 +9,24 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.128 (Defensive ability statistics)
+## Latest update — 0.53.129 (Responsive ability layout)
 
-Apply over 0.53.127; update Tournament Manager to 1.0.25 first.
-New tracked, non-Test games collect a separate defensive ability packet for
-all 45 heroes. A defence is identified by the chosen ability, current
-upgrade and board form at the start of its roll. Rerolls and response
-handoffs do not create additional rolls. Rolls started, resolutions and
-attacks settled have independent counts.
+Apply over 0.53.128. Tournament Manager 1.0.25 remains compatible.
 
-The packet includes generated return damage, marginal settled return
-damage and prevention (holding all other mitigation fixed), actual capped
-healing, CP gained, cards drawn, observed own/opponent status gains, hero
-mechanic changes, health stolen and tracked status cancellations. Forced
-defensive choices are included where captured; subsequent unrelated
-card/token activity is excluded. Masterwork credits only the extra armour
-doubling, not ordinary armour activation. A settled defence with no tracked
-outcome is distinguishable from an interrupted defence or missing coverage.
-Indirect and untracked secondary effects are not represented as exact
-defensive outcomes. These figures are an alternative view, not extra combat
-totals. Existing matches in progress retain their earlier coverage; no
-game rules, save format migration or bridge protocol version change.
+- Below 1,280 CSS pixels (including tablet layouts), both hero panels
+  sit above the decision area and offensive ability groups use the
+  stacked mobile layout. Tablet and desktop hero names wrap between
+  words rather than splitting words into narrow vertical fragments.
+- At 1,280 CSS pixels and above, wider hero side panels and restrained
+  name/portrait sizes reserve space for the longest hero names. The
+  board's four offensive ability columns stack independently, using
+  consistent small gaps even when other columns contain shared straights,
+  upgrade variants or fewer abilities. The Ultimate remains centred
+  below the two sides.
+- Crossing the breakpoint updates only the current ability list, preserving
+  the match, original selectable ability indices, and the focused ability
+  where possible. Mobile retains its previous reading order.
+- No gameplay, save, telemetry, bridge or artwork changes.
 
 ## Previous releases
 
@@ -37,6 +34,7 @@ game rules, save format migration or bridge protocol version change.
 
 | Version | Summary |
 |---|---|
+| 0.53.128 | Added defence-specific outcome telemetry by ability, upgrade and board form, including settled return damage and prevention, with Manager 1.0.25. |
 | 0.53.127 | Added separate board-form activity, transformations, exposure, ability usage and outcome telemetry for Cursed Pirate, Pale Lady, Jean Grey and Druid. |
 | 0.53.126 | Added separately covered Wither, Shame and Decrep-ify actual damage reduction with capped mixed pools and optional v1 telemetry. |
 | 0.53.125 | Audited token damage, healing, prevention, nominal modifiers, spending and secondary outcomes; corrected Sun Marked, Nanite and Terrorize labels, added coverage and regression tests. |

@@ -1,6 +1,6 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.128. This patch builds on 0.53.127.
+Current version is Playtest 0.53.129. This patch builds on 0.53.128.
 
 ## Defensive ability telemetry
 
@@ -141,12 +141,20 @@ visible in a fallback section before the Ultimate. Disabled/Unearthed
 buttons, spellbound indicators, potions and Lightning are unchanged.
 Selectable indices are derived from the original abilitiesFor array rather
 than the presentation order, including for Test mode and covered abilities.
-Desktop CSS uses four physical columns at widths of at least 1200px, with
-passive/defensive slots left empty, and a centred Ultimate beneath the sides.
-Intermediate widths use two readable side lists and mobile stacks the
-groups with dividers. No engine, save, statistics, artwork or integration
-changes. Architecture tests audit coverage, ordering, upgraded and alternate
-forms and actual declaration indices for both rules modes.
+As of 0.53.129, screens below 1280 CSS pixels use the compact two-hero
+row over the arena and stack the ability groups in the original reading
+order. At 1280 CSS pixels and above, desktop hero rails reserve at least
+248px, names wrap only between words, and offenceBoardColumns groups the
+four physical columns independently. Within each column, top and bottom
+panels and variants stack with a uniform 6px gap; there are no shared row
+heights or blank passive/defence placeholders between selectable abilities.
+The Ultimate remains centred beneath both sides. A matching media-query
+listener replaces only the visible ability list on a breakpoint change,
+retaining focus where possible without saving or modifying state. The
+single layout rendered at a time has no duplicate action buttons.
+No engine, save, statistics, artwork or integration changes. Architecture
+tests audit coverage, reading order, upgraded and alternate forms,
+both layout modes, live list changes and declaration indices for both rules modes.
 
 ## Board viewer fit
 
