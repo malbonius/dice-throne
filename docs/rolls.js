@@ -78,7 +78,7 @@ function rollContext(s) {
  if(s.nevermoreRoll&&!s.cardRoll)return {dice:s.nevermoreRoll.dice,seat:s.nevermoreRoll.target};
  if(s.preyRoll&&!s.cardRoll)return {dice:s.preyRoll,seat:s.active};
  if(s.bleedRoll&&!s.cardRoll)return {dice:s.bleedRoll,seat:s.active};
- if(s.cardRoll) return {dice:s.cardRoll.dice,seat:s.cardRoll.roller??s.cardRoll.seat};
+ if(s.cardRoll) return {dice:s.cardRoll.dice,seat:s.cardRoll.roller??s.cardRoll.seat,cardRoll:s.cardRoll};
  if(s.stage==='gunReload')return {dice:s.gunReload.dice,seat:s.gunReload.seat};
  if(s.stage==='gunContest')return opposedRollContext(s.gunContest,1-s.gunContest.seat);
  if(s.stage==='undeadRoll')return {dice:s.undeadRoll.dice,seat:s.undeadRoll.seat};
@@ -286,9 +286,9 @@ function detailRoller(previous,action,original){
  };
  roll.detailReroll=(dice,index,scalar,meta)=>{
   const before=dice[index]??0,face=original.forDie?original.forDie(dice,index,scalar):original();
-  push(meta?.kind??'reactiveReroll',meta?.owner,meta?.actor,before,face,index,meta?.source??label);return face;
+  push(meta?.kind??'reactiveReroll',meta?.owner,meta?.actor,before,face,index,meta?.source??label);if(meta?.cardRoll)meta.cardRoll.statRerolls=(meta.cardRoll.statRerolls??0)+1;return face;
  };
- roll.detailChange=(ctx,index,value,actor,source)=>{push('change',dieOwner(ctx,index),actor,ctx.dice[index]??0,value,index,source??label);return value;};
+ roll.detailChange=(ctx,index,value,actor,source)=>{push('change',dieOwner(ctx,index),actor,ctx.dice[index]??0,value,index,source??label);if(ctx.cardRoll)ctx.cardRoll.statChanges=(ctx.cardRoll.statChanges??0)+1;return value;};
  return {roll,commit(next){if(next===previous||!next.telemetryDetail||!events.length)return;
   // A response handoff can share the previous object. Never mutate an earlier save.
   if(next.telemetryDetail===previous.telemetryDetail)next.telemetryDetail=structuredClone(next.telemetryDetail);
@@ -296,5 +296,5 @@ function detailRoller(previous,action,original){
  }};
 }
 function detailSingle(roll,owner,source,kind='supplementary',index,actor){return roll.detailSingle?roll.detailSingle(owner,source,kind,index,actor):roll();}
-function detailDieMeta(ctx,index,actor,source,kind='reactiveReroll'){return {owner:dieOwner(ctx,index),actor,source,kind};}
+function detailDieMeta(ctx,index,actor,source,kind='reactiveReroll'){return {owner:dieOwner(ctx,index),actor,source,kind,cardRoll:ctx.cardRoll};}
 function detailChange(roll,ctx,index,value,actor,source){return roll.detailChange?roll.detailChange(ctx,index,value,actor,source):value;}

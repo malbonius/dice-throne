@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.132
+# Dice Throne Offline — Playtest 0.53.133
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,28 +9,23 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.132 (Token removal and deferred transfer accounting)
+## Latest update — 0.53.133 (Card effectiveness telemetry)
 
-Apply over 0.53.131. Tournament Manager 1.0.29 adds improved reporting
-of earlier unconfirmed transfers and per-source token comparisons.
+Apply over 0.53.132. Pair with Tournament Manager 1.0.30.
 
-- Fixes Transference! receipt attribution when the receiving hero's
-  status gain is processed through a deferred task, including Support,
-  Battle Plan, Acuity, Flame Blast, Ice Shards, Dissolution, Rage and
-  Electrokinesis. The original loss is recorded at removal; the receipt
-  is confirmed only when the corresponding grant succeeds, including
-  across an overflow decision or reload.
-- A last transferred Kinetic Energy that immediately triggers a burst
-  is counted as received and naturally resolved, rather than incorrectly
-  treated as unreceived. A declined or blocked receipt is not counted as
-  a successful transfer.
-- Shared-card and Cleanse coverage audited across 511 actual status
-  removal/transfer paths, with additional named token-action checks
-  (Blood Power, Dissolution, Force Field and Tactical Advantage), both
-  rulesets, and completed-result capture.
-- Existing recorded results are not overwritten. The reason-specific
-  telemetry packet, bridge and saved-game schema remain unchanged.
-  Updated the offline cache manifest.
+- Records one optional compact row for each resolved standard card roll:
+  card identity and actor, counts of final effective faces, reactive
+  rerolls and deterministic changes on that roll. Original random
+  values remain in the existing event ledger.
+- Attributes the second sequential Try, Try Again! reroll and the
+  subsequent Tsunami rerolls to their cards rather than a generic
+  action. Tracks Wild rerolls on the Mystic Brawler card tray.
+- Retains actual capped CP, health, damage and prevention source
+  accounting, and reason-specific token actions. No gameplay rules
+  or timing windows changed.
+- The optional packet is emitted only for fresh tracked games; earlier
+  saves and results remain valid without invented final-face data.
+  Test-mode results remain excluded. Updated the offline manifest.
 
 ## Previous releases
 
@@ -38,6 +33,7 @@ of earlier unconfirmed transfers and per-source token comparisons.
 
 | Version | Summary |
 |---|---|
+| 0.53.132 | Fixed deferred and immediately resolved transfer receipt attribution; audited shared removal/transfer cards and Cleanse across statuses. |
 | 0.53.131 | Batched Scarlet Witch Jinx II Crown rerolls in the original tray; base Jinx limit, response windows and legacy queue recovery preserved. |
 | 0.53.130 | Kept the full dice pool visible for Cursed Pirate Ransom; rerolled the selected die directly with legacy save recovery. |
 | 0.53.129 | Responsive hero names and independent desktop ability columns with compact tablet/mobile layout. |

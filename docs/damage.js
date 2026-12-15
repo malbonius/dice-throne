@@ -411,6 +411,7 @@ function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetr
 function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
  state.matchReductions=[];
+ state.matchCardRolls=[];
  state.matchDefences={serial:0,rows:[]};
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
@@ -587,6 +588,13 @@ function detailCombinedDamage(s,receiver,kind,label,gross,resolved,actual,compon
   for(const [name,owner,amount] of components)detailDamage(s,receiver,kind,name,owner,amount,amount,actual===resolved?amount:0,[[name,owner,amount]]);
   if(actual!==resolved&&actual>0)detailDamage(s,receiver,kind,'HP loss across mixed sources',owners.length===1?owners[0]:2,0,0,actual);
  }else detailDamage(s,receiver,kind,label,owners.length===1?owners[0]:2,gross,resolved,actual,components);
+}
+function matchCardRollPacket(s){return {v:1,rows:DTBridge.packDetailRows(s.matchCardRolls,11)};}
+function recordCardRoll(s,card,dice){
+ if(!Array.isArray(s.matchCardRolls)||!Number.isInteger(card.id)||!dice.length)return;
+ const faces=[0,0,0,0,0,0,0];
+ for(const f of dice)faces[Number.isInteger(f)&&f>=1&&f<=6?f-1:6]++;
+ s.matchCardRolls.push([card.seat,card.id,card.statRerolls??0,card.statChanges??0,...faces]);
 }
 function matchDetailPacket(s){
  if(!s.telemetryDetail||s.players.some(p=>!p.matchCardDetail))return undefined;

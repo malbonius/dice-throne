@@ -69,7 +69,7 @@ const storm=(()=>{
    if(card===28){chargeEffect(s,random);return true;}
    if(card===29){removalCapture(p,'tornado',()=>{p.tornado-=3;},'Spent');borrow(s,5);return true;}
    if(card===30){removeStatus(p,'tornado',undefined,'Spent');p.ragingWindsTurn=s.turn;return true;}
-   if(card===31||card===32){const c=rollContext(s),before=c.dice.slice();c.dice[choice.i]=card===31?detailChange(roll,c,choice.i,choice.v,seat,'Card '+card):rerollDie(roll,c.dice,choice.i,c.scalar,detailDieMeta(c,choice.i,seat,'Tsunami'));if(c.scalar)s.effectDie=c.dice[0];if(card===32)s.retry={seat,before,remaining:2};else releaseChangedAnnouncement(s,c,before);return true;}return false;
+   if(card===31||card===32){const c=rollContext(s),before=c.dice.slice();c.dice[choice.i]=card===31?detailChange(roll,c,choice.i,choice.v,seat,'Card '+card):rerollDie(roll,c.dice,choice.i,c.scalar,detailDieMeta(c,choice.i,seat,'Tsunami'));if(c.scalar)s.effectDie=c.dice[0];if(card===32)s.retry={seat,before,remaining:2,cardId:card};else releaseChangedAnnouncement(s,c,before);return true;}return false;
   },
   cardRollSize:card=>({25:3,27:4,33:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts:c,hit,random}){

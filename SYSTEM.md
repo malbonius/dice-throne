@@ -1,6 +1,17 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.132. This patch builds on 0.53.131.
+Current version is Playtest 0.53.133. This patch builds on 0.53.132.
+
+## Card effectiveness telemetry
+
+Fresh tracked games initialise matchCardRolls. Each completeCardRoll records
+one row [seat, card ID, rerolls, changes, counts for effective faces 1–6, other].
+The optional v1 telemetryCardRolls packet is independent of the strictly validated
+Phase 4 detail packet. Natural dice and actor attribution remain in the detailed
+dice ledger. Card-roll contexts carry modifier counts through cloned transitions
+and saves; staged Try, Try Again!/Tsunami retry actions retain their card ID.
+Old saves do not acquire fake coverage; Test-mode results do not export telemetry.
+
 
 ## Reason-specific transfer receipt accounting
 

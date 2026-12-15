@@ -855,6 +855,7 @@ function completeCardRoll(s,roll,random,add){
 function completeCardRollRaw(s,roll,random,add){
  const {id,seat,dice:rawDice,target,roller}=s.cardRoll;
  const hero=heroId(s,seat),p=s.players[seat],opponent=s.players[1-seat],dice=effectiveDice(rawDice,s.players[roller??seat]),counts=tally(dice,hero),hit=s.pending;
+ recordCardRoll(s,s.cardRoll,dice);
  s.cardRoll=null;
  if(id===null){
   const heal=Math.ceil(dice[0]/2);
@@ -980,7 +981,7 @@ function applyCardRaw(s,seat,id,choice,roll,random,add,bypassSanta=false) {
  if(id===12||id===16){
   dice[choice.i]=rerollDie(roll,dice,choice.i,ctx.scalar,detailDieMeta(ctx,choice.i,seat,c.name));
   if(Number.isInteger(choice.j))dice[choice.j]=rerollDie(roll,dice,choice.j,false,detailDieMeta(ctx,choice.j,seat,c.name));
-  else if(id===12)s.retry={seat,before};
+  else if(id===12)s.retry={seat,before,cardId:id};
  } else {
   dice[choice.i]=detailChange(roll,ctx,choice.i,choice.v,seat,c.name);
   if(Number.isInteger(choice.j))dice[choice.j]=detailChange(roll,ctx,choice.j,choice.w,seat,c.name);
@@ -3366,7 +3367,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const ctx=rollContext(state), {before,seat}=state.retry;
       if(action.type==='retryDie'){
         if(!Number.isInteger(action.index)||action.index<0||action.index>=ctx.dice.length||dieOwner(ctx,action.index)!==seat||iceman.contextLocked(state,ctx,action.index))return previous;
-        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar,detailDieMeta(ctx,action.index,seat));
+        ctx.dice[action.index]=rerollDie(roll,ctx.dice,action.index,ctx.scalar,detailDieMeta(ctx,action.index,seat,state.retry.cardId?seatCard(state,seat,state.retry.cardId).name:undefined));
         if(ctx.scalar)state.effectDie=ctx.dice[0];
         add(`${names[seat]} uses ${state.retry.remaining?'a Tsunami reroll':'the second reroll'}: ${ctx.dice.join(', ')}.`);
         if(state.retry.remaining>1){state.retry.remaining--;break;}
