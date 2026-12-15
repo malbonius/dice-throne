@@ -14,7 +14,7 @@ const version = source.match(/const version = '([^']+)'/)[1];
 const html = fs.readFileSync(path.join(docs,'index.html'),'utf8');
 if (!html.includes(`data-version="${version}"`) || !html.includes(`Playtest ${version}`)) throw Error('Version mismatch in index.html');
 const app = fs.readFileSync(path.join(docs,'app.js'),'utf8');
-if (!app.includes(`gameVersion:'${version}'`)) throw Error('Version mismatch in app.js');
+if (!app.includes(`const gameVersion = '${version}';`)) throw Error('Version mismatch in app.js');
 for (const [, p] of html.matchAll(/<script src="\.\/([^"?]+)"/g)) if (!paths.includes(p)) throw Error('Uncached script: '+p);
 // All URL-only artwork catalogues must resolve to explicitly cached images.
 const cachedPaths = new Set(paths);
