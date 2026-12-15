@@ -2457,7 +2457,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.135');
+  assert.equal(download.json.gameVersion, '0.53.136');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -2805,6 +2805,34 @@ function checkMatchInterface() {
     element('hand-dialog').close();
   }
 
+  const displayedBombs = () => [...match.innerHTML.matchAll(
+    /class="hero-token-button"[^>]*aria-label="(Time Bomb · 0:0[12](?: ×2)?)"[^>]*>(.*?)<\/button>/g)];
+  const assertBombStack = ticks => {
+    const groups = displayedBombs();
+    assert.equal(groups.length, 1);
+    assert.equal(groups[0][1], `Time Bomb · 0:0${ticks} ×2`);
+    assert.ok(groups[0][2].includes(`src="bomb-0${ticks}.webp"`));
+    assert.match(groups[0][2], /<small class="token-count"[^>]*>2<\/small>/);
+  };
+  for (const ticks of [1,2]) {
+    const stack = start(engine, [29,25]);
+    stack.stage = 'upkeep';
+    const timers = [{id:7,ticks}, {id:8,ticks}];
+    Object.assign(stack.players[0], {timeBomb:2,timeBombTimers:timers,hand:[1],cp:5});
+    context.testMatch = stack;
+    vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+    assertBombStack(ticks);
+    assert.deepEqual(savedMatch().players[0].timeBombTimers, timers);
+    for (const id of [7,8]) {
+      assert.match(match.innerHTML, new RegExp(`data-action="widowBombRoll"[^>]*data-index="${id}"`));
+    }
+    const card = vm.runInContext(
+      'cardChoices({...state,stage:"main1"}, 0, 1).filter(choice=>choice.status==="timeBomb").map(choice=>choice.bombId)',
+      context
+    );
+    assert.deepEqual(Array.from(card), [7,8]);
+  }
+
   const bombMatch = start(engine, [29, 25]);
   bombMatch.stage = 'upkeep';
   Object.assign(bombMatch.players[0], {
@@ -2816,9 +2844,9 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /src="bomb-02.webp" alt="">Time Bomb · 0:02/);
   assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb · 0:01/);
   assert.match(match.innerHTML, /aria-label="Time Bomb · 0:01"[^>]*><img[^>]*src="bomb-01\.webp"[^>]*><\/button>/);
-  const bombIcons = [...match.innerHTML.matchAll(/class="hero-token-button"[^>]*aria-label="Time Bomb · 0:0[12]"[^>]*>(.*?)<\/button>/g)];
+  const bombIcons = displayedBombs();
   assert.equal(bombIcons.length, 2);
-  assert.ok(bombIcons.every(([, contents]) => !contents.includes('token-count')));
+  assert.ok(bombIcons.every(([, , contents]) => !contents.includes('token-count')));
   assert.match(match.innerHTML, /src="bomb-01.webp" alt=""><span>Roll for bomb · 0:01/);
   const removeBombChoice = vm.runInContext(`tokenChoiceLabel(state,
     {target:0, status:'timeBomb', bombId:8, label:'Remove Time Bomb 0:01'}, 1)`, context);
@@ -2838,7 +2866,9 @@ function checkMatchInterface() {
   context = mount();
   assert.match(match.innerHTML, /checks Time Bombs[\s\S]+class="die"><img[^>]+alt="3 /);
   match.click('widowBombResolve');
-  assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb · 0:01/);
+  assertBombStack(1);
+  assert.match(match.innerHTML, /data-action="widowBombRoll"[^>]*data-index="8"/);
+  assert.doesNotMatch(match.innerHTML, /data-action="widowBombRoll"[^>]*data-index="7"/);
 
   const showUiScenario = (heroes,stage,extra = {}) => {
     const view = Object.assign(start(engine,heroes), {rules:'jan2027',stage},extra);
