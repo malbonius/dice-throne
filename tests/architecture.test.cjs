@@ -5445,6 +5445,31 @@ function checkMatchInterface() {
   globals.location.hash=new URL(bridge.url(bridge.receipt(captured.resultId),'ack')).hash;
   vm.runInContext('acceptBridgeLaunch()',context);assert.ok(!outbox().pending.some(r=>r.resultId===captured.resultId));
   context=mount();assert.ok(!outbox().pending.some(r=>r.resultId===captured.resultId));
+  // Full result capture must carry the actual Cyclops transfer and removal
+  // packet, not just a unit-test packet constructed manually.
+  vm.runInContext(`state=createMatch((()=>{let n=0;return ()=>n++===0?6:1;})(),{heroes:[0,32],trackStatistics:true,random:()=>.37,rules:'jan2027'});
+    names=heroNames(state);bridgeTicket=null;startSeat=0;resultId='removal-transfer-e2e';capturedResult=null;testUsed=false;testToggle.checked=false;rollRequest=null;
+    state.stage='main';state.players.forEach(p=>{p.hand=[];p.cp=10;});
+    grantStatus(state.players[1],'support');grantStatus(state.players[1],'battlePlan');
+    grantStatus(state.players[1],'cleanse');grantStatus(state.players[1],'burn',1,0);
+    state.players[0].hand=[1,7];
+    for(const [id,status] of [[1,'support'],[7,'battlePlan']]){
+      const choice=cardChoices(state,0,id).findIndex(c=>c.target===1&&c.status===status);
+      if(choice<0)throw Error('Missing removal choice');
+      state=transition(state,{type:'playCard',seat:0,id,choice},()=>3,()=>.37,true);
+    }
+    state.active=1;state.stage='offence';state=transition(state,{type:'useCleanse',status:'burn'},()=>3,()=>.37,true);
+    setTrackedHealth(state.players[1],0);state.stage='finished';state.winner='Barbarian wins';render();`,context);
+  const removalResult=outbox().pending.find(r=>r.resultId==='removal-transfer-e2e');
+  assert.ok(removalResult?.telemetryRemovals,'Actual completed result retains reason telemetry');
+  assert.ok(removalResult.telemetryMechanics);
+  const removed=bridge.decodeRemovals(removalResult.telemetryRemovals);
+  const namedRemovals=removed.rows.map(([holder,actor,reason,token,source,amount,count])=>[holder,actor,bridge.removalReasons[reason],removed.names[token],removed.names[source],amount,count]);
+  assert.ok(namedRemovals.some(r=>JSON.stringify(r)===JSON.stringify([1,0,'Transferred','Support','Transference!',1,1])));
+  assert.ok(namedRemovals.some(r=>JSON.stringify(r)===JSON.stringify([1,0,'Deliberate removal','Battle Plan','Buh, Bye!',1,1])));
+  assert.ok(namedRemovals.some(r=>JSON.stringify(r)===JSON.stringify([1,1,'Deliberate removal','Burn','Cleanse',1,1])));
+  assert.ok(!namedRemovals.some(r=>r[2]==='Unclassified decrease'&&r[3]==='Support'));
+  if(process.env.DT_REMOVAL_FIXTURE_OUT)fs.writeFileSync(process.env.DT_REMOVAL_FIXTURE_OUT,JSON.stringify(removalResult,null,2)+'\n');
   // Test-mode use survives turning it off and survives a new game/reload in the outbox.
   element('reset').activate();
   vm.runInContext('Math.random=(()=>{let n=0;return ()=>++n%2?.9:.1})()',context);
