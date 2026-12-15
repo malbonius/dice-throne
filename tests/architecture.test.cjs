@@ -680,14 +680,34 @@ function checkMatchInterface() {
   const desktop = {matches: false};
   const abilityMedia = {matches:false,addEventListener(type,fn){if(type==='change')this.change=fn;}};
   let createdCount=0;
+  let downloadBlob;
+  const downloads = [];
   const globals = {
     structuredClone, ResizeObserver,
+    Blob: class {
+      constructor(parts, options) { this.text = parts.join(''); this.type = options.type; }
+    },
+    URL: {
+      createObjectURL(blob) { downloadBlob = blob; return 'blob:match-export'; },
+      revokeObjectURL(url) { assert.equal(url,'blob:match-export'); downloadBlob = undefined; }
+    },
+    setTimeout(callback) { callback(); },
     confirm: () => true,
     alert(message) { throw Error(message); },
     location: {hash:'',pathname:'/dice-throne/',search:'',assign(url){this.destination=url;}},
     history: {state:null,replaceState(){globals.location.hash='';}},
     document: {
-      createElement(tag) { return element('created-'+tag+'-'+(++createdCount)); },
+      body: {append() {}},
+      createElement(tag) {
+        if (tag === 'a') return {
+          click() {
+            assert.equal(this.href,'blob:match-export');
+            downloads.push({filename:this.download, type:downloadBlob.type, json:JSON.parse(downloadBlob.text)});
+          },
+          remove() {}
+        };
+        return element('created-'+tag+'-'+(++createdCount));
+      },
       getElementById(id) { return id === 'card-choice' ? null : element(id); },
       querySelectorAll(selector) { return selector==='img[data-deck-card-back]'?[liveDeckIcon]:[]; }
     },
@@ -2430,6 +2450,19 @@ function checkMatchInterface() {
   assert.match(match.innerHTML,/<li>Test action 1<\/li>/);
   match.click('toggle-action-log');
   assert.doesNotMatch(match.innerHTML,/<li>Test action 1<\/li>/);
+  const beforeDownload = storage.get('dice-throne-card-pilot-v2');
+  match.click('download-match-snapshot');
+  const download = downloads.at(-1);
+  assert.match(download.filename, /^dice-throne-match-.+\.json$/);
+  assert.equal(download.type, 'application/json');
+  assert.equal(download.json.format, 'dice-throne-offline-match-state');
+  assert.equal(download.json.formatVersion, 1);
+  assert.equal(download.json.gameVersion, '0.53.135');
+  assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
+  assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
+  assert.equal(download.json.match.log.length, 53);
+  assert.equal(download.json.match.log.at(-1), 'Test action 1');
+  assert.equal(storage.get('dice-throne-card-pilot-v2'), beforeDownload);
 
   const highStakes = start(engine,[0,33],1);
   highStakes.players[0].hand = [];
@@ -2442,6 +2475,9 @@ function checkMatchInterface() {
   assertHighStakes('2 or 5');
   match.click('gambitHighStakes',undefined,'data-amount="5"');
   assertHighStakes(5);
+  assert.ok(savedMatch().uiRollRequest);
+  match.click('download-match-snapshot');
+  assert.deepEqual(downloads.at(-1).json.match, savedMatch());
   match.click('roll-request');
   assertHighStakes(5);
   match.click('advance-roll');
@@ -2765,7 +2801,7 @@ function checkMatchInterface() {
     hand.click('playCard',28);
     if (savedMatch().mainAction) match.click('finishMainCard');
     assert.equal(savedMatch().players[1].timeBombTimers[0].ticks,ticks);
-    assert.match(match.innerHTML,new RegExp(`aria-label="Time Bomb · 0:0${ticks}"[^>]*><img[^>]*src="bomb-0${ticks}\\.webp"[^>]*><small class="token-count"[^>]*>${ticks}</small>`));
+    assert.match(match.innerHTML,new RegExp(`aria-label="Time Bomb · 0:0${ticks}"[^>]*><img[^>]*src="bomb-0${ticks}\\.webp"[^>]*></button>`));
     element('hand-dialog').close();
   }
 
@@ -2779,7 +2815,10 @@ function checkMatchInterface() {
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   assert.match(match.innerHTML, /src="bomb-02.webp" alt="">Time Bomb · 0:02/);
   assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb · 0:01/);
-  assert.match(match.innerHTML, /aria-label="Time Bomb · 0:01"[^>]*><img[^>]*src="bomb-01\.webp"[^>]*><small class="token-count"[^>]*>1<\/small>/);
+  assert.match(match.innerHTML, /aria-label="Time Bomb · 0:01"[^>]*><img[^>]*src="bomb-01\.webp"[^>]*><\/button>/);
+  const bombIcons = [...match.innerHTML.matchAll(/class="hero-token-button"[^>]*aria-label="Time Bomb · 0:0[12]"[^>]*>(.*?)<\/button>/g)];
+  assert.equal(bombIcons.length, 2);
+  assert.ok(bombIcons.every(([, contents]) => !contents.includes('token-count')));
   assert.match(match.innerHTML, /src="bomb-01.webp" alt=""><span>Roll for bomb · 0:01/);
   const removeBombChoice = vm.runInContext(`tokenChoiceLabel(state,
     {target:0, status:'timeBomb', bombId:8, label:'Remove Time Bomb 0:01'}, 1)`, context);
