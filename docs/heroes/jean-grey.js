@@ -61,7 +61,7 @@ const jeanGrey=(()=>{
   if(s.stage!=='jeanChoices'||s.response||s.cardRoll||s.retry||s.sideDamage)return;
   while(s.jeanTask){const t=s.jeanTask,p=s.players[t.seat],h=t.queue[0];if(!h){s.jeanTask=t.parent??null;s.stage=t.resume;if(s.stage!=='jeanChoices')return;continue;}
    if(['passive','essence'].includes(h.kind))return;
-   if(h.kind==='gain'){if(psylocke.block(s,p,h.key,h.amount)){t.queue.shift();continue;}if(!h.collect&&(h.overflow||(p[h.key]??0)+h.amount>statusCap(p,h.key))){h.overflow=true;return;}grantStatus(p,h.key,h.amount);}
+   if(h.kind==='gain'){if(psylocke.block(s,p,h.key,h.amount)){t.queue.shift();continue;}if(!h.collect&&(h.overflow||(p[h.key]??0)+h.amount>statusCap(p,h.key))){h.overflow=true;return;}receiveDeferredTransfer(s,h.removalTransfer,()=>grantStatus(p,h.key,h.amount));}
    if(h.kind==='field')grantStatus(p,'forceField');
    if(h.kind==='draw')drawCards(p,h.amount,random,t.exclude);
    t.queue.shift();

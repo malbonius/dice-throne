@@ -49,7 +49,7 @@ const iceman=(()=>{
    if(h.kind==='gain'){
     if(psylocke.block(s,p,'iceShard',h.amount)){t.queue.shift();continue;}
     if(!h.collect&&(h.overflow||(p.iceShard??0)+h.amount>5)){h.overflow=true;return;}
-    grantStatus(p,'iceShard',h.amount);if(h.snapshot&&s.pending?.iceman)s.pending.iceman.shardSnapshot=Math.max(s.pending.iceman.shardSnapshot??0,p.iceShard??0);
+    receiveDeferredTransfer(s,h.removalTransfer,()=>grantStatus(p,'iceShard',h.amount));if(h.snapshot&&s.pending?.iceman)s.pending.iceman.shardSnapshot=Math.max(s.pending.iceman.shardSnapshot??0,p.iceShard??0);
    }
    if(h.kind==='store'){
     const n=Math.min(h.left,5-p.freezer.shards);p.freezer.shards+=n;h.left-=n;if(h.left){h.overflow=true;return;}

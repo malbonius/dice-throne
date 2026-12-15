@@ -97,7 +97,7 @@ const wolverine=(()=>{
    }
    if(a.type==='collectRage'){
     const gain=s.wolverineGain;
-    grantStatus(s.players[gain.seat],'rage',gain.amount);
+    receiveDeferredTransfer(s,gain.removalTransfer,()=>grantStatus(s.players[gain.seat],'rage',gain.amount));
     delete s.wolverineGain;
    }
    if(a.type==='resolveRageRecovery')resolveRecovery(s,random);

@@ -80,7 +80,7 @@ const gambit=(()=>{
    if(h.kind==='dissolution'){if(psylocke.block(s,p,'dissolution',h.amount)){t.queue.shift();continue;}
     const canSpend=t.seat===s.active&&['main','main1'].includes(phase(s));
     if(!h.collect&&canSpend&&(h.overflow||(p.dissolution??0)+h.amount>2)){h.overflow=true;return;}
-    grantStatus(p,'dissolution',h.amount);
+    receiveDeferredTransfer(s,h.removalTransfer,()=>grantStatus(p,'dissolution',h.amount));
    }
    if(h.kind==='cp')gainCP(p,h.amount);
    if(h.kind==='draw')drawCards(p,h.amount,random,t.exclude);

@@ -83,7 +83,7 @@ const cyclops=(()=>{
    if(step.kind==='then'&&!january2027(s)||['choice','hand','scout','defence'].includes(step.kind))return;
    if(step.kind==='gain'){if(psylocke.block(s,p,step.key,step.amount)){t.queue.shift();continue;}
     if(!step.collect&&(step.overflow||(p[step.key]??0)+step.amount>statusCap(p,step.key))){step.overflow=true;return;}
-    grantStatus(p,step.key,step.amount);
+    receiveDeferredTransfer(s,step.removalTransfer,()=>grantStatus(p,step.key,step.amount));
    }
    if(step.kind==='draw')drawCards(p,step.amount,random,t.exclude);
    if(step.kind==='noMatterBonus')changeDamage(s,2*Math.min(2,other(s,t.seat)));

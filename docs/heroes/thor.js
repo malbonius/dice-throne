@@ -158,7 +158,7 @@ const thor=(()=>{
    const s=structuredClone(previous);s.response=null;
    if(a.type==='thorPassive'){const p=s.players[seat],card=p.hand.splice(a.index,1)[0];p.discard.push(card);detailCard(p,'discard',card);s.log.unshift(`${heroNames(s)[seat]} discards ${seatCard(s,seat,card).name} for Mjölnir.`);move(s,seat,'toggle',card);}
    if(a.type==='thorDraw'||a.type==='thorOverflowDraw'){const p=s.players[seat];removalCapture(p,'electrokinesis',()=>{p.electrokinesis-=4;},'Spent');p.electroDrawTurn=s.turn;drawCards(p,1,random,o?.exclude);s.log.unshift(`${heroNames(s)[seat]} spends 4 Electrokinesis to draw a card.`);}
-   if(a.type.startsWith('thorOverflow')){delete s.thorOverflow;s.stage=o.resume;if(a.type==='thorOverflowDraw')gain(s,seat,o.amount,o.exclude);}
+   if(a.type.startsWith('thorOverflow')){delete s.thorOverflow;s.stage=o.resume;if(a.type==='thorOverflowDraw')receiveDeferredTransfer(s,o.removalTransfer,()=>gain(s,seat,o.amount,o.exclude));}
    if(a.type==='thorHammerStop')s.thorTask.queue.shift();
    if(a.type==='thorHammerChoice'){s.thorTask.queue[0].left--;move(s,t.seat,'toggle',t.exclude);}
    if(a.type==='chooseThorChain'){
