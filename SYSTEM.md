@@ -1,6 +1,13 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.136. This patch builds on 0.53.135.
+Current version is Playtest 0.53.137. This patch builds on 0.53.136.
+
+## Sabotage Time Bomb threshold
+
+Both Sabotage and Sabotage II inflict one Time Bomb on two or more Widow
+symbols in the final defence dice. The upgrade rolls four dice instead of
+three. The fix applies at defence resolution in both rules profiles and
+requires no save migration.
 
 ## Match snapshots and Time Bomb icons
 

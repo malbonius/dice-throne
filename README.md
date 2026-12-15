@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.136
+# Dice Throne Offline — Playtest 0.53.137
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,14 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.136 (Time Bomb stacks)
+## Latest update — 0.53.137 (Sabotage Time Bomb threshold)
 
-Apply over 0.53.135.
+Apply over 0.53.136.
 
-- Time Bombs with the same countdown share one icon. The artwork shows
-  the countdown and the yellow badge shows the quantity when there are
-  two bombs. Different countdowns have separate icons.
-- Each bomb remains individually selectable for Upkeep and card effects.
+- Black Widow’s Sabotage and Sabotage II inflict one Time Bomb when the final
+  defence roll contains at least two Widow symbols (sixes).
+- The fix applies when resolving a defence. Previously recorded bombs and
+  damage remain in existing match saves.
 
 ## Previous releases
 
@@ -24,6 +24,7 @@ Apply over 0.53.135.
 
 | Version | Summary |
 |---|---|
+| 0.53.136 | Grouped Time Bomb icons by countdown and used the yellow badge for quantity. |
 | 0.53.135 | Added full match-and-log downloads and removed countdown values from Time Bomb badges. |
 | 0.53.134 | Added named offensive CP and exact offensive source attribution, plus optional defence prevention frequency. |
 | 0.53.133 | Added optional final effective card-roll faces and modifier counts; fixed staged card-reroll attribution. |
