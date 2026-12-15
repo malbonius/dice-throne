@@ -41,6 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
+const gameVersion = '0.53.135';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -546,7 +547,7 @@ function heroStatuses(seat) {
     p.radiance>0&&status('radiance',`Radiance ×${p.radiance}`),
     p.covertOps>0&&status('covertOps',`Covert Ops ×${p.covertOps}`),
     p.agility>0&&status('agility',`Agility ×${p.agility}`),
-    ...(p.timeBombTimers??[]).map(b=>status('timeBomb',`Time Bomb · 0:0${b.ticks}`,`timeBomb-${b.id}`,b.id,b.ticks)),
+    ...(p.timeBombTimers??[]).map(b=>status('timeBomb',`Time Bomb · 0:0${b.ticks}`,`timeBomb-${b.id}`,b.id,0)),
     p.kineticEnergy>0&&status('kineticEnergy',`Kinetic Energy ${p.kineticEnergy}/${statusCap(p,'kineticEnergy')}`),
     p.vibraniumSuit&&status('vibraniumSuit','Vibranium Suit'),
     p.sunMarked&&status('sunMarked','Sun Marked'),
@@ -922,6 +923,18 @@ function actionLogEntry(event) {
   return position===undefined ? event : footworkPositionLabel(position,event);
 }
 
+function actionLog() {
+  const events = showEarlierActions ? state.log : state.log.slice(0, recentActionCount);
+  return `<details class="action-log" data-disclosure="action-log"><summary>Action log</summary>
+    <ol reversed start="${state.log.length}">${events.map(event=>`<li>${actionLogEntry(event)}</li>`).join('')}</ol>
+    <div class="controls">
+      ${state.log.length>recentActionCount ? button('toggle-action-log', showEarlierActions ? 'Show recent actions' : 'Show earlier actions') : ''}
+      ${button('download-match-snapshot','Download match state and log')}
+    </div>
+    <p id="match-export-error" role="status" hidden></p>
+  </details>`;
+}
+
 function footworkChoices(seat,choices,action) {
   const position = state.players[seat].footwork;
   const ordered = choices.map((choice,index)=>({...choice,index})).sort((a,b)=>b.steps-a.steps);
@@ -1049,6 +1062,7 @@ function cardChoicePanel(draft) {
       : fields.length ? recipientPanel(seat,id,choices,fields,draft)
       : cardSpendPicker(seat,id,choices,'confirm-card-choice',draft) || cardChoiceButtons(seat,choices,'confirm-card-choice')}
     <div class="controls">${button('cancel-card-choice','Cancel')}</div>
+    ${actionLog()}
   </section>`;
 }
 
@@ -1325,7 +1339,9 @@ function diceEditorPanel(editor) {
       ? ready.map(option=>button('confirm-card-dice',option.confirm ?? confirm,`data-choice="${option.choiceIndex}"`)).join('')
       : button('confirm-card-dice',ready[0]?.confirm ?? confirm,`class="primary" ${ready.length?'':'disabled'}`)}
     ${editor.options.filter(option=>!option.dice.length).map(option=>button('confirm-card-dice',option.label,`data-choice="${option.choiceIndex}"`)).join('')}
-    ${button('cancel-card-dice','Cancel')}</div></section>`;
+    ${button('cancel-card-dice','Cancel')}</div>
+    ${actionLog()}
+  </section>`;
 }
 
 function confirmedDiceOptions(editor) {
@@ -2146,7 +2162,7 @@ function rollRequestPanel(request) {
         ? effectAbilityReference(heading) : '')}
     ${testRoll ? testRollControls(testRoll) : dice + button(readyToAdvance ? 'advance-roll' : 'roll-request',label,'class="primary"')}
     ${!testRoll && request.rollType!=='spendRage' && Number.isInteger(card?.id) ? backToCardHand(card.seat) : ''}
-    ${setup ? '' : matchTools(cardActor(state))}
+    ${setup ? '' : actionLog() + matchTools(cardActor(state))}
   </section>`;
 }
 
@@ -4139,10 +4155,7 @@ function arena(seat, responding, decisionSeat) {
       highStakes || defenceReference()+effectAbilityReference(heading)}
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
     <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) : content}</div>
-    <details class="action-log" data-disclosure="action-log"><summary>Action log</summary>
-      <ol reversed start="${state.log.length}">${(showEarlierActions?state.log:state.log.slice(0,recentActionCount)).map(event=>`<li>${actionLogEntry(event)}</li>`).join('')}</ol>
-      ${state.log.length>recentActionCount?button('toggle-action-log',showEarlierActions?'Show recent actions':'Show earlier actions'):''}
-    </details>
+    ${actionLog()}
     ${matchTools(responding)}
     </section>`;
 }
@@ -4594,6 +4607,54 @@ const matchToolsObserver = typeof ResizeObserver==='function' ? new ResizeObserv
   }
 }) : null;
 
+function matchSnapshot() {
+  return {
+    ...state,
+    uiRollRequest: rollRequest ?? undefined,
+    uiDefenceChoice: selectedDefence,
+    uiBridgeTicket: bridgeTicket,
+    uiStartSeat: startSeat,
+    uiResultId: resultId,
+    uiTestUsed: testUsed,
+    uiCapturedResult: capturedResult
+  };
+}
+
+function downloadJson(value, filename) {
+  const blob = new Blob([JSON.stringify(value, null, 2)], {type:'application/json'});
+  const link = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  try {
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+}
+
+function downloadMatchSnapshot() {
+  if (!state) return;
+  const error = document.getElementById('match-export-error');
+  error.hidden = true;
+  try {
+    const exportedAt = new Date().toISOString();
+    downloadJson({
+      format: 'dice-throne-offline-match-state',
+      formatVersion: 1,
+      gameVersion,
+      exportedAt,
+      heroes: heroNames(state),
+      match: matchSnapshot()
+    }, `dice-throne-match-${exportedAt.replace(/[:.]/g,'-')}.json`);
+  } catch {
+    error.textContent = 'Could not download the match snapshot. Try again.';
+    error.hidden = false;
+  }
+}
+
 function render() {
   if (!canWriteGame()) return;
   if (state?.deadpoolLucky?.step!=='hope') luckyHopeDraft = undefined;
@@ -4654,8 +4715,7 @@ function render() {
   captureCompletedResult();
   try {
     if (!saveReadError && (state || rollRequest)) {
-      const saved = {...state, uiRollRequest: rollRequest ?? undefined, uiDefenceChoice: selectedDefence, uiBridgeTicket:bridgeTicket, uiStartSeat:startSeat, uiResultId:resultId, uiTestUsed:testUsed, uiCapturedResult:capturedResult};
-      localStorage.setItem(storageKey, JSON.stringify(saved));
+      localStorage.setItem(storageKey, JSON.stringify(matchSnapshot()));
       saveWriteError=false;
     }
   } catch {saveWriteError=true;}
@@ -5226,7 +5286,12 @@ match.addEventListener('change', event => {
   }
 });
 match.addEventListener('click', event => {
-  if(event.target.closest('button[data-action]')?.dataset.action==='toggle-action-log'){
+  const action = event.target.closest('button[data-action]')?.dataset.action;
+  if (action === 'download-match-snapshot') {
+    downloadMatchSnapshot();
+    return;
+  }
+  if(action==='toggle-action-log'){
     showEarlierActions=!showEarlierActions;
     render();
     match.querySelector('button[data-action="toggle-action-log"]')?.focus();
@@ -5624,7 +5689,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.134'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
@@ -5681,7 +5746,7 @@ function renderBridgeStatus(){
   const resultUrl=DTBridge.url(r,'result'),large=resultUrl.split('#')[1].length+1>8192;
   if(!large)addButton(r.link?'Record result in Tournament Manager':'Record as standalone match',()=>{if(unfinishedGame()&&!confirm('Leave the unfinished game to transfer this earlier result?'))return;location.assign(resultUrl);});
   if(large){const warning=document.createElement('p');warning.textContent='Full statistics exceed the safe link size. Download the result file, then import it from Tournament Manager → Settings → Transfers and CSV exports → Import Offline game result. The result remains pending until acknowledged.';el.append(warning);
-   addButton('Download full game result',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(r)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='dice-throne-result-'+r.resultId+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+   addButton('Download full game result',()=>downloadJson(r,`dice-throne-result-${r.resultId}.json`));
    addButton('Open Tournament Manager',()=>location.assign(DTBridge.MANAGER_URL));
   }
   addButton('Discard pending result',()=>{if(!canWriteGame())return;if(confirm('Discard this pending result? No match will be recorded automatically.')){try{DTBridge.handleResult(localStorage,r.resultId);render();}catch(e){alert(e.message);}}});
