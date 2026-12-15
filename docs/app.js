@@ -5624,7 +5624,7 @@ function captureCompletedResult(){
    if(winner<0&&state.winner!=='Draw')throw Error('Unknown outcome');
    const completedAt=Date.now();
    const minutes=Number.isSafeInteger(state.startedAt)&&completedAt>=state.startedAt?Math.round((completedAt-state.startedAt)/60000):null;
-   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.133'},'result');
+   capturedResult=DTBridge.validate({v:1,type:'result',resultId,link:bridgeTicket,heroes,outcome:winner<0?'draw':heroes[winner],starterId:heroes[startSeat]??null,playedAt:new Date(completedAt).toISOString(),startingHealth:state.startingHealth,minutes,ultimates:state.ultimateCounts??[null,null],health:state.players.map(p=>p.hp),cp:state.players.map(p=>p.cp),turns:state.turn??null,testUsed,promo:!!state.promo,gameVersion:'0.53.134'},'result');
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
@@ -5637,6 +5637,7 @@ function captureCompletedResult(){
      if(capturedResult.telemetryDetail&&Array.isArray(state.matchCardRolls)){try{const telemetryCardRolls=DTBridge.validateCardRolls(matchCardRollPacket(state));capturedResult=DTBridge.validate({...capturedResult,telemetryCardRolls},'result');}catch{/* retain existing telemetry */}}
      if(capturedResult.telemetryMechanics&&state.players.every(p=>p.matchRemovals)){try{const telemetryRemovals=DTBridge.validateRemovals(matchRemovalPacket(state));capturedResult=DTBridge.validate({...capturedResult,telemetryRemovals},'result');}catch{/* retain Phase 5 detail */}}
      if(capturedResult.telemetryMechanics&&state.matchDefences){try{const telemetryDefences=DTBridge.validateDefences(matchDefencePacket(state),heroes);capturedResult=DTBridge.validate({...capturedResult,telemetryDefences},'result');}catch{/* retain other telemetry */}}
+     if(capturedResult.telemetryDefences&&Array.isArray(state.matchDefences?.frequency)){try{const telemetryDefenceFrequency=DTBridge.validateDefenceFrequency(matchDefenceFrequencyPacket(state,capturedResult.telemetryDefences),capturedResult.telemetryDefences,heroes);capturedResult=DTBridge.validate({...capturedResult,telemetryDefenceFrequency},'result');}catch{/* retain defence totals */}}
      if(capturedResult.telemetryMechanics&&state.players.some(p=>p.matchForms)){try{const telemetryForms=DTBridge.validateForms(matchFormPacket(state),heroes);capturedResult=DTBridge.validate({...capturedResult,telemetryForms},'result');}catch{/* retain existing telemetry */}}
      if(capturedResult.telemetryMechanics&&Array.isArray(state.matchReductions)){try{const telemetryReductions=DTBridge.validateReductions(matchReductionPacket(state));capturedResult=DTBridge.validate({...capturedResult,telemetryReductions},'result');}catch{/* retain existing telemetry */}}
     }else{

@@ -390,7 +390,11 @@ function defenceRow(d){
 }
 function defenceClose(s){
  const ledger=s.matchDefences,d=ledger?.open;if(!d)return;
- detailGroup(ledger.rows,[d.seat,d.form,d.name],defenceRow(d));delete ledger.open;
+ detailGroup(ledger.rows,[d.seat,d.form,d.name],defenceRow(d));if(Array.isArray(ledger.frequency)&&d.settled&&d.prevented>0)detailGroup(ledger.frequency,[d.seat,d.form,d.name],[1]);delete ledger.open;
+}
+function matchDefenceFrequencyPacket(s,defences){
+ const rows=s.matchDefences?.frequency;if(!Array.isArray(rows))return undefined;
+ return {v:1,rows:DTBridge.packDetailRows(rows.map(([seat,form,name,n])=>[seat,form,defences.names.indexOf(name),n]),4)};
 }
 function matchDefencePacket(s){
  const ledger=s.matchDefences;if(!ledger)return undefined;
@@ -412,7 +416,7 @@ function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
  state.matchReductions=[];
  state.matchCardRolls=[];
- state.matchDefences={serial:0,rows:[]};
+ state.matchDefences={serial:0,rows:[],frequency:[]};
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};
@@ -654,7 +658,7 @@ function mechanicStockEntries(p){
  if(p.aces)for(const [k,v] of Object.entries(p.aces)){put('Hero mechanic','Ace '+k+' face up',v.up);put('Hero mechanic','Ace '+k+' charge',v.charge);}
  return out;
 }
-function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchWindShearPrevention=true;p.matchTokenOutcomeAudit=true;if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
+function mechanicStart(p,seat){p.matchMechanics=[];p.matchMechanicsSeat=seat;p.matchMechanicInflict=[];p.matchWindShearPrevention=true;p.matchTokenOutcomeAudit=true;p.matchDirectOffensiveCP=true;if(p.armor)p.matchArmourTracked=true;p.matchMechanicInitial=mechanicStockEntries(p);}
 function mechanicBalance(p,key){const v=p[key];return typeof v==='number'||typeof v==='boolean'?Number(v):0;}
 function mechanicGrant(p,key,prior,sourceSeat){
  const amount=mechanicBalance(p,key)-prior;if(!p.matchMechanics||amount<=0)return;
@@ -790,6 +794,7 @@ function matchMechanicsPacket(s){
  // marker, not a fabricated token or zero outcome. No old save is upgraded.
  if(s.players.every(p=>p.matchWindShearPrevention))index('Coverage: Wind Shear prevention v1');
  if(s.players.every(p=>p.matchTokenOutcomeAudit))index('Coverage: token outcome audit v1');
+ if(s.players.every(p=>p.matchDirectOffensiveCP))index('Coverage: direct offensive CP v1');
  const put=(seat,cat,name,metric,amount,count)=>{detailGroup(rows,[seat,mechanicCategories.indexOf(cat),index(name),mechanicMetrics.indexOf(metric)],[amount,count]);};
  for(const [seat,p] of s.players.entries()){
   for(const [cat,name,metric,n,count] of p.matchMechanics)put(seat,cat,name,metric,n,count);

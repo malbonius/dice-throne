@@ -1054,6 +1054,15 @@ function playOneCard(s,seat,id,choice,roll,random,add,chooseRecipient,confirmedC
 }
 
 const bounded = (v, cap) => Math.min(cap, Math.max(0, v));
+// Direct named ability CP only. Actual gain already respects the cap and
+// Coal; card/token gains and unrelated CP changes retain their own sources.
+function offensiveStatName(player,pending){return player.matchDirectOffensiveCP&&pending?.telemetryName?pending.telemetryName:pending?.name??'Attack';}
+function gainOffensiveCP(player,pending,amount){
+ if(!player.matchDirectOffensiveCP||!pending?.telemetryName)return gainCP(player,amount);
+ const old=player.matchMechanicContext;player.matchMechanicContext=['Offensive ability (combined)',pending.telemetryName];
+ try{return gainCP(player,amount);}finally{if(old)player.matchMechanicContext=old;else delete player.matchMechanicContext;}
+}
+
 function gainCP(player,amount){
  const before=player.cp;
  if(amount>0&&before<15&&player.coal===4&&!player.resurrected){removalCapture(player,'coal',()=>{player.coal=0;},'Natural resolution');amount=Math.max(0,amount-1);}
@@ -2260,7 +2269,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     const parlayBlocked=!!attacker.parlay;
     p.damage+=(p.collateral??0);
     if(parlayBlocked){
-      logDamageTotal(state,1-state.active,`${p.name} (Parlay)`,p.damage,0);detailDamage(state,1-state.active,'primary',p.name??'Attack',state.active,p.damage,0,0);
+      logDamageTotal(state,1-state.active,`${p.name} (Parlay)`,p.damage,0);detailDamage(state,1-state.active,'primary',offensiveStatName(attacker,p),state.active,p.damage,0,0);
       p.damage=0;p.parlayBlocked=true;
     }
     if(state.cards){
@@ -2330,7 +2339,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.blessing){grantStatus(attacker,'blessing');p.blessing=false;}
     if(p.heal){
       const health=attacker.hp;
-      setTrackedHealth(attacker, bounded(health+p.heal,60),"Offensive ability (combined)",p.name);
+      setTrackedHealth(attacker, bounded(health+p.heal,60),"Offensive ability (combined)",offensiveStatName(attacker,p));
       p.heal=0;
       add(`${names[state.active]} heals ${attacker.hp-health}.`);
     }
@@ -2352,7 +2361,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   function gainTitheCP(p){
     if(!p.titheGain)return;
     p.titheGain=false;
-    gainCP(attacker,1);
+    gainOffensiveCP(attacker,p,1);
     add(`${names[state.active]} uses Tithe II to gain 1 CP.`);
   }
   function continueOffence(p) {return psylocke.withAbility(state,()=>continueOffenceBody(p));}
@@ -2521,7 +2530,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         return;
       }
     }
-    if(p.cpGain)gainCP(attacker,p.cpGain);
+    if(p.cpGain)gainOffensiveCP(attacker,p,p.cpGain);
     if(p.cpDamage)p.damage+=Math.ceil(attacker.cp*p.cpDamage);
     if(p.corpses)necromancer.gain(attacker,p.corpses);
     if(p.harvest){
@@ -3387,7 +3396,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     }
     case 'paleMoonChoice':
       if(![0,1].includes(action.choice))return previous;
-      if(action.choice===0)gainCP(attacker,1);
+      if(action.choice===0)gainOffensiveCP(attacker,state.pending,1);
       else paleLady.gain(attacker);
       continueOffence(state.pending);
       break;
@@ -3912,7 +3921,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
         p.damage+=counts.Slash??0;
         if(counts['Full Moon']){
           paleLady.gain(attacker);
-          gainCP(attacker,1);
+          gainOffensiveCP(attacker,p,1);
         }
         if(counts.Crescent){state.stage='paleMoonChoice';break;}
       } else if(p.harvest){
@@ -4136,7 +4145,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       const actualBefore=defender.matchTelemetry?.hpLost??0;
       const defenderSaved=thorSaved?false:takeDamage(defender,defenderDamage,!p.stun&&!p.ultimate&&!attackLocked(state));
       if(thorSaved)setTrackedHealth(defender, 1);
-      if(state.telemetryDetail){const primaryGross=Math.max(0,(p.grossDamage??damage)-toNyra);detailDamage(state,1-state.active,'primary',p.name??'Attack',state.active,primaryGross,defenderDamage,detailLost(defender,actualBefore));}
+      if(state.telemetryDetail){const primaryGross=Math.max(0,(p.grossDamage??damage)-toNyra);detailDamage(state,1-state.active,'primary',offensiveStatName(attacker,p),state.active,primaryGross,defenderDamage,detailLost(defender,actualBefore));}
       rogue.drive(state,1-state.active,defenderDamage);
       const returnDamage=returnDamageFor(state);
       const returnGross=returnDamageFor(state,true),returnComponents=state.telemetryDetail?detailReturnComponents(state):[];
@@ -4146,7 +4155,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       if(vine)add(`Barbed Vine adds ${vine} to ${names[state.active]}’s incoming damage.`);
       psylocke.useAbility(state);
       for(const key of p.paladinAfter??[])grantStatus(attacker,key);
-      if(p.afterCP)gainCP(attacker,p.afterCP);
+      if(p.afterCP)gainOffensiveCP(attacker,p,p.afterCP);
       if(p.afterChiCap)attacker.chiCap=statusCap(attacker,'chi')+p.afterChiCap;
       if(p.afterChi)grantStatus(attacker,'chi',p.afterChi);
       if(p.afterEvasive)grantStatus(attacker,'evasive',p.afterEvasive);

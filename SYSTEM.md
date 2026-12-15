@@ -1,6 +1,23 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.133. This patch builds on 0.53.132.
+Current version is Playtest 0.53.134. This patch builds on 0.53.133.
+
+## Ability performance instrumentation
+
+New tracked games mark direct offensive CP coverage in the existing mechanic
+packet dictionary. Explicit printed CP grants use gainOffensiveCP, which
+temporarily scopes the actual capped increase to the declared ability. New
+primary damage and common healing sources use the exact declaration rather
+than merging shared upgrade display labels. All gameplay display names and
+rules are retained. Indirect/carded effects are not blanket-attributed.
+
+The optional telemetryDefenceFrequency v1 packet references the existing exact
+defence dictionary (seat, form, name index, count of settled defences with
+positive marginal prevention). Its presence establishes coverage; an empty
+packet means zero successes, not missing data. Frequency is incremented once
+when the existing defence ledger is closed. Older saves retain their original
+coverage, and test-mode results do not carry telemetry.
+
 
 ## Card effectiveness telemetry
 

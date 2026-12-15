@@ -67,7 +67,7 @@ const thor=(()=>{
    if(step.kind==='move')move(s,t.seat,step.mode,t.exclude);
    if(step.kind==='electro')gain(s,t.seat,step.amount,t.exclude);
    if(step.kind==='guard')grantStatus(p,'guardBreak',step.amount);
-   if(step.kind==='cp')gainCP(p,step.amount);
+   if(step.kind==='cp'){if(step.ability&&t.seat===s.active)gainOffensiveCP(p,s.pending,step.amount);else gainCP(p,step.amount);}
    if(step.kind==='bonus')s.pending.damage+=p.electrokinesis??0;
    if(step.kind==='collateral')s.pending.collateral=step.amount;
    if(step.kind==='isolated')startSideDamage(s,1-t.seat,step.amount,'Chain Lightning',false,{keepPending:true,thorAbilityDamage:true,thorOwner:t.seat},t.seat);
@@ -91,7 +91,7 @@ const thor=(()=>{
   if(!q.length)return false;
   begin(s,seat,q,'thorAbility',{locked:!!h.ultimate});return true;
  }
- function odin(s,counts){const q=[];if(counts.Hammer>=2)q.push({kind:'move',mode:'toggle'});if(counts.Worthy>=2)q.push({kind:'cp',amount:1});if(counts.Thunder)q.push({kind:'electro',amount:counts.Thunder});q.push({kind:'bonus'});begin(s,s.active,q,'thorAbility');}
+ function odin(s,counts){const q=[];if(counts.Hammer>=2)q.push({kind:'move',mode:'toggle'});if(counts.Worthy>=2)q.push({kind:'cp',amount:1,ability:true});if(counts.Thunder)q.push({kind:'electro',amount:counts.Thunder});q.push({kind:'bonus'});begin(s,s.active,q,'thorAbility');}
  function refresh(s){const e=s.sideDamage;if(e?.thorAbilityDamage){e.shadowBlocked=!!s.players[e.seat].shadows;e.parlayBlocked=!!s.players[e.thorOwner].parlay;}}
  function busy(s){return !!(s.thorOverflow||s.cardRoll||s.retry||s.conjureTask||s.scarletJinx||s.lokiTask||s.lokiIllusion||s.lokiBag||s.strangeTask||s.premonitionTask||s.widowTask||s.widowReveal||s.widowAgility||s.widowBombRoll||s.cosmicRayRoll||s.growth||s.mainChoice||s.mainAction||s.sideDamage||s.forgeTask||s.shapeOverflow||s.ravenFeathers||s.grimOverflow||s.tacticalOverflow||s.tacticalRemoval||s.honorOverflow||s.bloodOverflow||s.mesmerizeRoll);}
  function canMove(s,seat){return !!(s.cards&&heroId(s,seat)===id&&s.players[seat].hand.length&&!busy(s)&&s.stage!=='finished'&&

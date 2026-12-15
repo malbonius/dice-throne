@@ -94,3 +94,14 @@ test('half-damage defence and status-producing defensive ability have distinct c
  s=hit(make(3));s=defend(s,[6,6,6],{defence:'shadowDefence'});s=settle(s);
  assert.ok(packet(s)[0]['Own status gains']>0);
 });
+
+test('positive prevention frequency counts settlements rather than prevention amount, and older saves remain uncovered',()=>{
+ let s=hit(make(20),"setBoardForm(s,1,'druidForm','bear')");
+ s=settle(defend(s,[1,1,4,6])); // two damage prevented
+ s=hit(s,"setBoardForm(s,1,'druidForm','bear')");
+ s=defend(s,[4,5,6,6]);s=setup(s,"s.pending.evaded=true;updateDamage(s.pending)");s=settle(s);
+ c.s=s;const freq=plain(run("(()=>{const d=matchDefencePacket(s),h=s.players.map(p=>DTBridge.ids[p.hero]);return DTBridge.decodeDefenceFrequency(matchDefenceFrequencyPacket(s,d),d,h)})()"));
+ assert.deepEqual(freq,[[1,2,0,1]]);assert.equal(packet(s)[0]['Attacks settled'],2);assert.equal(packet(s)[0]['Damage prevented'],2);
+ const legacy=plain(s);delete legacy.matchDefences.frequency;c.s=legacy;
+ assert.equal(run('matchDefenceFrequencyPacket(s,matchDefencePacket(s))'),undefined);
+});

@@ -37,10 +37,10 @@ const santa=(()=>{
    }
    if(h.kind==='mistletoe'||h.kind==='apology')return;
    t.queue.shift();
-   if(h.kind==='cp')gainCP(p,h.amount);
-   if(h.kind==='allCP')s.players.forEach(p=>gainCP(p,h.amount));
+   if(h.kind==='cp'){if(t.offensiveSource===s.active&&t.seat===s.active)gainOffensiveCP(p,s.pending,h.amount);else gainCP(p,h.amount);}
+   if(h.kind==='allCP')s.players.forEach((q,seat)=>{if(t.offensiveSource===s.active&&seat===s.active)gainOffensiveCP(q,s.pending,h.amount);else gainCP(q,h.amount);});
    if(h.kind==='cards')drawCards(p,h.amount,random,h.exclude);
-   if(h.kind==='heal')setTrackedHealth(p, bounded(p.hp+h.amount,60));
+   if(h.kind==='heal'){if(t.offensiveSource===s.active&&t.seat===s.active&&s.pending?.telemetryName)setTrackedHealth(p,bounded(p.hp+h.amount,60),'Offensive ability (combined)',s.pending.telemetryName);else setTrackedHealth(p, bounded(p.hp+h.amount,60));}
    if(h.kind==='calculate'){const r=s.pending.santa;let n=0;if(r.festive)n=s.players.length;if(r.rosey)n=p.cheer??0;if(r.reindeer)n=(p.eggNog??0)+r.reindeer*(p.cheer??0);s.pending.damage+=n;}
    if(h.kind==='side'){startSideDamage(s,1-t.seat,h.amount,h.source,false,{keepPending:true,pantherLocked:!!attackLocked(s)},t.seat);return;}
   }};if(t.offensiveSource!==undefined)psylocke.withAbility(s,body);else psylocke.withoutAbility(s,body);

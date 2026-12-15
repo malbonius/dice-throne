@@ -34,12 +34,12 @@ const paladin = (() => {
       if(p.effect==='righteousCombat'){
         p.damage+=2*Sword+Helmet;
         p.heal+=2*Heart;
-        gainCP(attacker,Prayer);
+        gainOffensiveCP(attacker,p,Prayer);
       } else {
         if(Sword)grantStatus(attacker,'crit');
         if(Helmet)grantStatus(attacker,'protect');
         if(Heart)drawCards(attacker,p.effectCount===3?Heart:1,random);
-        gainCP(attacker,2*(p.effectCount===3?Prayer:Number(Prayer>0)));
+        gainOffensiveCP(attacker,p,2*(p.effectCount===3?Prayer:Number(Prayer>0)));
       }
   }
   const effects = {

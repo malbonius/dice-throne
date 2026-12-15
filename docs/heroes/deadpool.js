@@ -35,7 +35,7 @@ const deadpool=(()=>{
    if(h.kind==='donuts'){if(!h.checked){h.checked=true;if(psylocke.block(s,p,'donut',h.left)){t.queue.shift();continue;}}if(h.left)return;h.allocation.forEach((n,seat)=>{if(n)psylocke.withoutAbility(s,()=>grantStatus(s.players[seat],'donut',n));});t.queue.shift();continue;}
    if(h.kind==='gain'){if(!h.checked){h.checked=true;if(psylocke.block(s,p,h.key,h.amount)){t.queue.shift();continue;}if((p[h.key]??0)+h.amount>statusCap(p,h.key)){h.window=true;if(h.key==='rps'?canRps(s,t.seat):onomChoices(s,t.seat).length)return;h.window=false;}}if(h.window)return;t.queue.shift();psylocke.withoutAbility(s,()=>grantStatus(p,h.key,h.amount));continue;}
    if(['speechCP','speechTaco','fourth'].includes(h.kind))return;
-   t.queue.shift();if(h.kind==='cp')gainCP(p,h.amount);if(h.kind==='draw')drawCards(p,h.amount,random,h.exclude);if(h.kind==='shoot')p.shootActive=true;
+   t.queue.shift();if(h.kind==='cp'){if(t.offensiveSource===s.active&&t.seat===s.active)gainOffensiveCP(p,s.pending,h.amount);else gainCP(p,h.amount);}if(h.kind==='draw')drawCards(p,h.amount,random,h.exclude);if(h.kind==='shoot')p.shootActive=true;
   }};if(t.offensiveSource!==undefined)psylocke.withAbility(s,body);else psylocke.withoutAbility(s,body);
  }
  function ability(s){const h=s.pending;if(!h.deadpool||h.deadpool.ready)return false;h.deadpool.ready=true;s.stage='deadpoolAbility';return true;}
@@ -92,7 +92,7 @@ const deadpool=(()=>{
    const s=structuredClone(previous),p=s.players[seat];psylocke.setState(s);s.response=null;
    if(a.type==='deadpoolDonutTarget'){const q=s.deadpoolTask.queue[0];q.left--;q.allocation[a.target]++;}
    if(a.type==='deadpoolCollect'){const q=s.deadpoolTask.queue.shift();psylocke.withoutAbility(s,()=>grantStatus(p,q.key,q.amount));}
-   if(a.type==='deadpoolSpeech'){s.deadpoolTask.queue.shift();if(a.status==='yes'||p.curmudgeon){if(h.kind==='speechCP')gainCP(p,1);else s.pending.damage++;}}
+   if(a.type==='deadpoolSpeech'){s.deadpoolTask.queue.shift();if(a.status==='yes'||p.curmudgeon){if(h.kind==='speechCP'){if(s.deadpoolTask.offensiveSource===s.active&&s.deadpoolTask.seat===s.active)gainOffensiveCP(p,s.pending,1);else gainCP(p,1);}else s.pending.damage++;}}
    if(a.type==='deadpoolFourth'){s.deadpoolTask.queue.shift();if(c.key==='donut')s.deadpoolTask.queue.unshift({kind:'donuts',left:1,allocation:[0,0]});else{const task=s.deadpoolTask;delete s.deadpoolTask;s.deadpoolFourthResume=task;s.stage=task.resume;gainCopiedStatus(s,seat,c.key,1-seat);}}
    if(a.type==='spendOnomatopoeia'){removalCapture(p,'onomatopoeia',()=>{p.onomatopoeia--;},'Spent');const d=rollContext(view(s)),before=d.dice.slice();d.dice[c.index]=detailChange(roll,d,c.index,c.to,seat,'Onomatopoeia');if(d.scalar)s.effectDie=c.to;releaseChangedAnnouncement(s,d,before);}
    if(a.type==='spendRps'){removeStatus(p,'rps',undefined,'Spent');p.rpsUsedTurn=s.turn;if(s.pending.ultimate){const n=p.shootActive?3:2;damage(s,n);tokenOutcome(p,'RPS','Bonus damage (nominal)',n);}else{s.deadpoolRps={seat,attacking:seat===s.active,resume:s.stage,step:'first',picks:[null,null]};s.stage='deadpoolRps';}}

@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.133
+# Dice Throne Offline — Playtest 0.53.134
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,23 +9,24 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.133 (Card effectiveness telemetry)
+## Latest update — 0.53.134 (Ability performance instrumentation)
 
-Apply over 0.53.132. Pair with Tournament Manager 1.0.30.
+Apply over 0.53.133. Pair with Tournament Manager 1.0.31.
 
-- Records one optional compact row for each resolved standard card roll:
-  card identity and actor, counts of final effective faces, reactive
-  rerolls and deterministic changes on that roll. Original random
-  values remain in the existing event ledger.
-- Attributes the second sequential Try, Try Again! reroll and the
-  subsequent Tsunami rerolls to their cards rather than a generic
-  action. Tracks Wild rerolls on the Mystic Brawler card tray.
-- Retains actual capped CP, health, damage and prevention source
-  accounting, and reason-specific token actions. No gameplay rules
-  or timing windows changed.
-- The optional packet is emitted only for fresh tracked games; earlier
-  saves and results remain valid without invented final-face data.
-  Test-mode results remain excluded. Updated the offline manifest.
+- Fresh tracked games identify primary damage and common direct healing
+  by the exact declared offensive ability, retaining the upgraded board
+  label in gameplay. Small and large straight variants remain distinct.
+- Attribute actual capped direct CP from named offensive ability grants,
+  including the common CP paths, Tithe II and identified hero-specific
+  printed effects and queues. Card/token and indirect resource effects
+  retain their own attribution; no blanket assumption about all CP gains.
+- Add an optional defence-frequency packet counting settled defences
+  with positive marginal prevention, by exact defence, upgrade and form.
+  Zero-prevention defences stay in the new denominator, and older games
+  do not acquire fabricated frequency coverage.
+- No gameplay rules or timing changes, no saved-match schema migration.
+  Prior result packets remain valid; Test-mode telemetry is excluded.
+  Updated the verified offline manifest.
 
 ## Previous releases
 
@@ -33,6 +34,7 @@ Apply over 0.53.132. Pair with Tournament Manager 1.0.30.
 
 | Version | Summary |
 |---|---|
+| 0.53.133 | Added optional final effective card-roll faces and modifier counts; fixed staged card-reroll attribution. |
 | 0.53.132 | Fixed deferred and immediately resolved transfer receipt attribution; audited shared removal/transfer cards and Cleanse across statuses. |
 | 0.53.131 | Batched Scarlet Witch Jinx II Crown rerolls in the original tray; base Jinx limit, response windows and legacy queue recovery preserved. |
 | 0.53.130 | Kept the full dice pool visible for Cursed Pirate Ransom; rerolled the selected die directly with legacy save recovery. |

@@ -32,7 +32,7 @@ const iceman=(()=>{
  function canGlide(s){return !!(s.stage==='iceGlideOffer'&&path(s)&&s.players[s.active].glide);}
  function ability(s){
   const h=s.pending;if(!h.iceman||h.icePrepared)return false;h.icePrepared=true;const i=h.iceman,q=[];
-  if(i.cp)q.push({kind:'cp',amount:i.cp});
+  if(i.cp)q.push({kind:'cp',amount:i.cp,ability:true});
   if(i.store)q.push({kind:'store',left:i.store});
   if(i.shards)q.push({kind:'gain',amount:i.shards,snapshot:true});
   if(i.glide)q.push({kind:'glide'});
@@ -55,7 +55,7 @@ const iceman=(()=>{
     const n=Math.min(h.left,5-p.freezer.shards);p.freezer.shards+=n;h.left-=n;if(h.left){h.overflow=true;return;}
    }
    if(h.kind==='glide')grantStatus(p,'glide');
-   if(h.kind==='cp')gainCP(p,h.amount);
+   if(h.kind==='cp'){if(h.ability&&t.seat===s.active)gainOffensiveCP(p,s.pending,h.amount);else gainCP(p,h.amount);}
    if(h.kind==='draw')drawCards(p,h.amount,random,t.exclude);
    t.queue.shift();
   }

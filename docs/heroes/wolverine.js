@@ -30,7 +30,7 @@ const wolverine=(()=>{
  function inflictAlpha(s,target,source,roll,resume=s.stage){const p=s.players[target];if(p.alpha||psylocke.block(s,p,'alpha'))return false;grantStatus(p,'alpha',1,source);s.alphaRoll={seat:source,target,dice:rollToken(roll,'alpha',target,2,[source,target]),resume,locked:!!attackLocked(s)};s.stage='alphaRoll';return true;}
  function ability(s){const h=s.pending;if(!h.wolverine||h.wolverine.ready)return false;h.wolverine.ready=true;s.stage='wolverineAbility';return true;}
  function printed(s,roll,random){const r=s.pending.wolverine,p=s.players[s.active];
-  if(!r.healed){r.healed=true;setTrackedHealth(p, bounded(p.hp+(r.heal??0),60));if(r.draw&&!r.drawAfter)drawCards(p,r.draw,random);}
+  if(!r.healed){r.healed=true;setTrackedHealth(p, bounded(p.hp+(r.heal??0),60),p.matchDirectOffensiveCP&&s.pending.telemetryName?'Offensive ability (combined)':undefined,p.matchDirectOffensiveCP?s.pending.telemetryName:undefined);if(r.draw&&!r.drawAfter)drawCards(p,r.draw,random);}
   if(r.remove&&!r.removed){s.stage='wolverineRemove';return true;}
   if(r.choice&&!r.chosen){s.stage='wolverineBarrage';return true;}
   if(!r.gained){r.gained=true;gain(s,s.active,r.rage??0);if(s.wolverineGain)return true;}

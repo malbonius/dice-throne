@@ -35,7 +35,7 @@ const storm=(()=>{
   if(r.charge==='thunder')grantStatus(p,'tornado',2);if(r.charge==='thunderUp')grantStatus(p,'tornado',3);
   if(r.charge==='gust')grantStatus(p,'tornado');if(r.charge==='gustLarge')grantStatus(p,'tornado',2);
   if(r.charge==='blizzard')h.undefendable=true;
-  if(r.charge==='maelstrom'){gainCP(p,1);drawCards(p,1,random);}
+  if(r.charge==='maelstrom'){gainOffensiveCP(p,h,1);drawCards(p,1,random);}
   if(r.charge==='tempest'){grantStatus(p,'tornado',2);h.damage+=2;}
  }
  function ability(s){const h=s.pending;if(!h.storm||h.stormReady)return false;h.stormReady=true;s.stage=h.storm.eligible?'stormCharge':'stormAbility';return true;}

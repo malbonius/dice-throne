@@ -51,9 +51,9 @@ const krampus=(()=>{
     const target=1-t.seat;if(h.board){const hit=s.pending;hit.coal=(hit.coal??0)+h.amount;if(!hit.krampusCoalApplied){hit.krampusCoalApplied=true;hit.krampusCoalPrior=s.players[target].coal??0;}}
     grantStatus(s.players[target],'coal',h.amount);
    }
-   if(h.kind==='cp')gainCP(p,h.amount);
+   if(h.kind==='cp'){if(t.offensiveSource===s.active&&t.seat===s.active)gainOffensiveCP(p,s.pending,h.amount);else gainCP(p,h.amount);}
    if(h.kind==='cards')drawCards(p,h.amount,random);
-   if(h.kind==='heal')setTrackedHealth(p, bounded(p.hp+h.amount,60));
+   if(h.kind==='heal'){if(t.offensiveSource===s.active&&t.seat===s.active&&s.pending?.telemetryName)setTrackedHealth(p,bounded(p.hp+h.amount,60),'Offensive ability (combined)',s.pending.telemetryName);else setTrackedHealth(p, bounded(p.hp+h.amount,60));}
    if(h.kind==='bad')s.pending.damage=2*(s.players[1-t.seat].coal??0);
   }};
   if(t.offensiveSource!==undefined)psylocke.withAbility(s,body);else psylocke.withoutAbility(s,body);

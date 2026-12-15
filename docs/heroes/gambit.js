@@ -82,7 +82,7 @@ const gambit=(()=>{
     if(!h.collect&&canSpend&&(h.overflow||(p.dissolution??0)+h.amount>2)){h.overflow=true;return;}
     receiveDeferredTransfer(s,h.removalTransfer,()=>grantStatus(p,'dissolution',h.amount));
    }
-   if(h.kind==='cp')gainCP(p,h.amount);
+   if(h.kind==='cp'){if(h.ability&&t.seat===s.active)gainOffensiveCP(p,s.pending,h.amount);else gainCP(p,h.amount);}
    if(h.kind==='draw')drawCards(p,h.amount,random,t.exclude);
    if(h.kind==='extra')bump(s,t.seat,h.amount);
    if(h.kind==='damage')changeDamage(s,h.amount);
@@ -98,10 +98,10 @@ const gambit=(()=>{
   const h=s.pending;if(!h.gambit||h.gambitPrepared)return false;h.gambitPrepared=true;const g=h.gambit,q=[];
   const allowed=[...(g.usesRed?['heart','diamond']:[]),...(g.usesBlack?['club','spade']:[])];
   if(allowed.length)q.push(accel(1,allowed),{kind:'window',label:'Activation acceleration is complete. Continue with the ability effects.'});
-  if(g.regainBefore){if(g.dissolution)q.push({kind:'dissolution',amount:g.dissolution});if(g.cp)q.push({kind:'cp',amount:g.cp});if(g.draw)q.push({kind:'draw',amount:g.draw});q.push({kind:'regain',left:g.regainBefore},{kind:'window',label:'Continue after regaining · accelerate four times.'});}
+  if(g.regainBefore){if(g.dissolution)q.push({kind:'dissolution',amount:g.dissolution});if(g.cp)q.push({kind:'cp',amount:g.cp,ability:true});if(g.draw)q.push({kind:'draw',amount:g.draw});q.push({kind:'regain',left:g.regainBefore},{kind:'window',label:'Continue after regaining · accelerate four times.'});}
   if(g.sleight)q.push({kind:'sleight',upgraded:g.sleight===2});
   else if(g.accelerate)q.push(accel(g.accelerate));
-  if(!g.regainBefore){if(g.dissolution)q.push({kind:'dissolution',amount:g.dissolution});if(g.cp)q.push({kind:'cp',amount:g.cp});if(g.draw)q.push({kind:'draw',amount:g.draw});}
+  if(!g.regainBefore){if(g.dissolution)q.push({kind:'dissolution',amount:g.dissolution});if(g.cp)q.push({kind:'cp',amount:g.cp,ability:true});if(g.draw)q.push({kind:'draw',amount:g.draw});}
   if(g.extra)q.push({kind:'extra',amount:g.extra});
   if(g.regainAfter)q.push({kind:'window',label:'Before “then” · you may explode a charged Ace before regaining.'},{kind:'regain',left:g.regainAfter,optional:false});
   if(!q.length)return false;if(!allowed.length&&h.damage>0)q.unshift({kind:'window',label:'You may explode a charged Ace before resolving these ability effects.'});begin(s,s.active,q,'gambitAbility',{locked:!!h.ultimate});return true;
