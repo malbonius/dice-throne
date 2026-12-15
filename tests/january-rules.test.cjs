@@ -387,6 +387,35 @@ test('defensive dice and final damage use separate response windows with active-
   assert.equal(state.players[1].hp, 50);
 });
 
+test('Sabotage and Sabotage II inflict one Time Bomb on two or more Widows', () => {
+  const cases = [
+    {faces:[1, 2, 3], bombs:0, prevention:2, retaliation:1},
+    {faces:[1, 6, 1], bombs:0, prevention:2, retaliation:0},
+    {faces:[1, 6, 2], bombs:0, prevention:2, retaliation:0},
+    {faces:[6, 6, 3], bombs:1, prevention:0, retaliation:1},
+    {faces:[6, 6, 6], bombs:1, prevention:0, retaliation:0},
+    {faces:[1, 6, 2, 3], upgraded:true, bombs:0, prevention:2, retaliation:1},
+    {faces:[1, 6, 6, 3], upgraded:true, bombs:1, prevention:1, retaliation:1},
+    {faces:[6, 6, 6, 6], upgraded:true, bombs:1, prevention:0, retaliation:0},
+  ];
+  for (const rules of ['jan2027', 'classic']) {
+    for (const {faces, upgraded, bombs, prevention, retaliation} of cases) {
+      let state = begin([0, 25], rules);
+      state.players[1].upgrades = upgraded ? {Infiltrate:20, defence:25} : {Infiltrate:20};
+      state = announce(state, 'Smack', [2, 1, 3, 2, 6]);
+      state = step(step(state, 'accept'), 'resolveTarget');
+      state = step(state, 'defend', {}, faces);
+      assert.deepEqual(plain(state.defenceDice), faces);
+      state = step(state, 'resolveDefence');
+      assert.equal(state.stage, 'damage');
+      const timers = state.players[0].timeBombTimers ?? [];
+      assert.deepEqual(Array.from(timers, bomb => bomb.ticks), bombs ? [2] : [], `${rules} · ${faces}`);
+      assert.equal(state.pending.prevention, prevention);
+      assert.equal(state.pending.returnDamage, retaliation);
+    }
+  }
+});
+
 test('four upgrades grant one Sabotage II reroll for the defender’s selected dice', () => {
   for (const rules of ['jan2027', 'classic']) {
     let state = announce(begin([25, 0], rules, 1), 'Smack', [1, 1, 1, 2, 4]);
