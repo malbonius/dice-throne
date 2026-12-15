@@ -1,6 +1,6 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.135. This patch builds on 0.53.134.
+Current version is Playtest 0.53.136. This patch builds on 0.53.135.
 
 ## Match snapshots and Time Bomb icons
 
@@ -8,8 +8,9 @@ The Action log downloads a local JSON snapshot. Its match field uses the same
 snapshot as autosave, including the complete log in newest-first order and
 pending roll data. Export metadata names the format, game version, timestamp
 and heroes. The button also appears in pending roll, dice and card-choice
-panels during a match. Each Time Bomb renders its own countdown artwork and
-accessible countdown label.
+panels during a match. The hero display groups Time Bombs by countdown. Each
+group uses the matching artwork and a quantity badge for multiple bombs.
+Individual bomb IDs are used for gameplay choices and countdown resolution.
 
 ## Ability performance instrumentation
 

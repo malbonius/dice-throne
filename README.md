@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.135
+# Dice Throne Offline — Playtest 0.53.136
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,14 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.135 (Time Bomb icons and match snapshots)
+## Latest update — 0.53.136 (Time Bomb stacks)
 
-Apply over 0.53.134.
+Apply over 0.53.135.
 
-- Each Time Bomb uses its own countdown icon. The artwork shows the timer
-  and yellow badges show token quantities.
-- Open **Action log** and select **Download match state and log** to save
-  a JSON snapshot for bug reports. It includes the game version, current
-  match state, any pending roll and every action recorded in the match.
-  The snapshot contains both players' hands and deck order.
+- Time Bombs with the same countdown share one icon. The artwork shows
+  the countdown and the yellow badge shows the quantity when there are
+  two bombs. Different countdowns have separate icons.
+- Each bomb remains individually selectable for Upkeep and card effects.
 
 ## Previous releases
 
@@ -26,6 +24,7 @@ Apply over 0.53.134.
 
 | Version | Summary |
 |---|---|
+| 0.53.135 | Added full match-and-log downloads and removed countdown values from Time Bomb badges. |
 | 0.53.134 | Added named offensive CP and exact offensive source attribution, plus optional defence prevention frequency. |
 | 0.53.133 | Added optional final effective card-roll faces and modifier counts; fixed staged card-reroll attribution. |
 | 0.53.132 | Fixed deferred and immediately resolved transfer receipt attribution; audited shared removal/transfer cards and Cleanse across statuses. |
