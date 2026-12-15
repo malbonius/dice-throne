@@ -88,10 +88,10 @@ const blackWidow=(()=>{
     initialize(s,seat){Object.assign(s.players[seat],{covertOps:3,agility:0});},
     complexity: 4,
     defenceDiceCount(p){return p.upgrades?.defence?4:3;},
-    resolveDefence({state,seat,defender,counts,updateDamage}){
+    resolveDefence({state,seat,counts,updateDamage}){
       state.pending.returnDamage+=counts.Batons??0;
       state.pending.prevention=(state.pending.prevention??0)+(counts.Espionage??0);
-      if((counts.Widow??0)>=(defender.upgrades.defence?2:1))inflict(state,1-seat,seat);
+      if((counts.Widow??0)>=2)inflict(state,1-seat,seat);
       updateDamage(state.pending);return 'damage';
     },
     effects:{widowVengeance(p,c,{attacker,grantStatus}){p.damage+=c.Batons??0;if(c.Espionage)p.timeBomb=true;if(c.Widow>=2)grantStatus(attacker,'covertOps');}},
