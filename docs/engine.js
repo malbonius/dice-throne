@@ -549,14 +549,14 @@ function flushPowderKegs(state) {
  startSideDamage(state,seat,3,'Powder Keg',false,{keepPending:true,pantherLocked:event.locked},event.detailOwner);
  return state;
 }
-function grantPirateStatus(state,seat,status,afterRoll=false,sourceSeat) {
+function grantPirateStatus(state,seat,status,afterRoll=false,sourceSeat,transferReceipt) {
  if(psylocke.block(state,state.players[seat],status))return;
- if(['support','battlePlan'].includes(status)){cyclops.gain(state,seat,status);return;}
- if(['acuity','flameBlast'].includes(status)){jeanGrey.gain(state,seat,status);return;}
- if(status==='rage'){wolverine.gain(state,seat);return;}
- if(status==='iceShard'){iceman.gain(state,seat);return;}
- if(status==='dissolution'){gambit.gainDissolution(state,seat);return;}
- if(status==='electrokinesis'){thor.gain(state,seat);return;}
+ if(['support','battlePlan'].includes(status)){cyclops.gain(state,seat,status);deferRemovalTransfer(transferReceipt,state.cyclopsTask?.queue[0]);return;}
+ if(['acuity','flameBlast'].includes(status)){jeanGrey.gain(state,seat,status);deferRemovalTransfer(transferReceipt,state.jeanTask?.queue[0]);return;}
+ if(status==='rage'){const before=state.wolverineGain;wolverine.gain(state,seat);if(state.wolverineGain!==before)deferRemovalTransfer(transferReceipt,state.wolverineGain);return;}
+ if(status==='iceShard'){iceman.gain(state,seat);deferRemovalTransfer(transferReceipt,state.iceTask?.queue[0]);return;}
+ if(status==='dissolution'){gambit.gainDissolution(state,seat);deferRemovalTransfer(transferReceipt,state.gambitTask?.queue[0]);return;}
+ if(status==='electrokinesis'){const before=state.thorOverflow;thor.gain(state,seat);if(state.thorOverflow!==before)deferRemovalTransfer(transferReceipt,state.thorOverflow);return;}
  if(status==='webbed'){spiderMan.inflict(state,seat);return;}
  const player=state.players[seat];
  if(status==='powderKeg'&&player.powderKeg)
@@ -907,11 +907,15 @@ function applyCardRaw(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   }
   if(choice.status==='constrict'&&choice.target===s.active)delete s.wasConstricted;
   if(choice.status==='decrepify'&&choice.target===s.active)delete s.wasDecrepified;
-  const transferBefore=id===1?[mechanicBalance(s.players[choice.target],choice.status),mechanicBalance(s.players[1-choice.target],choice.status)]:null;
-  removeStatus(s.players[choice.target],choice.status,choice.tokenId,id===1?'skip':'Deliberate removal',seat,c.name);
-  if(choice.status==='prey')removePreyBonus(s,choice.target,choice.preyIndex);
-  if(choice.status==='barbed'&&choice.target===s.active)s.vineAttempts=0;
-  if(id===1){grantPirateStatus(s,1-choice.target,choice.status,false,seat);const lost=Math.max(0,transferBefore[0]-mechanicBalance(s.players[choice.target],choice.status)),moved=Math.min(lost,Math.max(0,mechanicBalance(s.players[1-choice.target],choice.status)-transferBefore[1]));removalNote(s.players[choice.target],choice.status,moved,'Transferred',seat,c.name);removalNote(s.players[choice.target],choice.status,lost-moved,'Unclassified decrease',seat,c.name+' (not received)');}
+  const remove=()=>{
+   removeStatus(s.players[choice.target],choice.status,choice.tokenId,id===1?'skip':'Deliberate removal',seat,c.name);
+   if(choice.status==='prey')removePreyBonus(s,choice.target,choice.preyIndex);
+   if(choice.status==='barbed'&&choice.target===s.active)s.vineAttempts=0;
+  };
+  if(id===1)removalTransfer(s,choice.target,choice.status,seat,c.name,receipt=>{
+   remove();grantPirateStatus(s,1-choice.target,choice.status,false,seat,receipt);
+  });
+  else remove();
   if(choice.status==='bounty')removeBountyBonus(s,choice.target);
   if(choice.status==='shadows'&&choice.target!==s.active&&s.stage==='damage'&&s.pending?.shadowSkippedDefence&&!s.pending.parlayBlocked&&!s.players[choice.target].shadows){
    s.pending.shadowSkippedDefence=false;s.stage='defence';

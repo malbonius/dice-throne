@@ -814,14 +814,50 @@ function removalClear(p,key,reason,actor,source){
 // Track a successful actual transfer, not just choosing a transfer option.
 // If a gain is blocked or capped, record the lost token separately.
 function removalTransfer(state,from,key,actor,source,fn){
- const p=state.players[from],q=state.players[1-from],before=mechanicBalance(p,key),other=mechanicBalance(q,key),result=fn();
- if(p.matchRemovals){
-  const lost=Math.max(0,before-mechanicBalance(p,key)),moved=Math.min(lost,Math.max(0,mechanicBalance(q,key)-other));
+ const p=state.players[from],q=state.players[1-from],before=mechanicBalance(p,key),other=mechanicBalance(q,key),receivedLosses=removalTotals(q).get(statusLabel(key))?.all??0;
+ // A hero-specific gain can be queued until after the current card's mutation.
+ // Attach a state-local receipt to that exact gain, not to an arbitrary later
+ // increase of the same token. A provisional known-source loss covers saves
+ // paused at an overflow decision; it is reclassified only on actual receipt.
+ const receipt=p.matchRemovals?{from,key,actor,source,amount:0}:null;
+ const result=fn(receipt);
+ if(receipt){
+  const lost=Math.max(0,before-mechanicBalance(p,key));
+  // A received token can immediately resolve (e.g. the final Kinetic Energy
+  // triggers a burst). Include that actual loss when calculating the grant.
+  const received=mechanicBalance(q,key)-other+(removalTotals(q).get(statusLabel(key))?.all??0)-receivedLosses;
+  const moved=Math.min(lost,Math.max(0,received));
+  receipt.amount=lost-moved;
   removalNote(p,key,moved,'Transferred',actor,source);
   removalNote(p,key,lost-moved,'Unclassified decrease',actor,source+' (not received)');
  }
  return result;
 }
+function deferRemovalTransfer(receipt,task){
+ if(receipt&&task)task.removalTransfer=receipt;
+}
+// Resolve a single queued transfer against its own actual grant. The pending
+// loss was already recorded in the original card action, so never add it twice.
+function receiveDeferredTransfer(state,receipt,fn){
+ if(!receipt||!receipt.amount)return fn();
+ const p=state.players[receipt.from],q=state.players[1-receipt.from],key=receipt.key;
+ const before=mechanicBalance(q,key),losses=removalTotals(q).get(statusLabel(key))?.all??0,result=fn();
+ const received=mechanicBalance(q,key)-before+(removalTotals(q).get(statusLabel(key))?.all??0)-losses;
+ const moved=Math.min(receipt.amount,Math.max(0,received));
+ if(moved>0&&p.matchRemovals){
+  const name=statusLabel(key),who=detailSeat(receipt.actor),label=String(receipt.source+' (not received)').slice(0,80);
+  const index=p.matchRemovals.findIndex(row=>row[0]===name&&row[1]==='Unclassified decrease'&&row[2]===who&&row[3]===label);
+  if(index>=0&&p.matchRemovals[index][4]>=moved){
+   const row=p.matchRemovals[index];row[4]-=moved;
+   if(moved===receipt.amount)row[5]--;
+   if(!row[4])p.matchRemovals.splice(index,1);
+   removalNote(p,key,moved,'Transferred',receipt.actor,receipt.source);
+  }
+ }
+ receipt.amount=0;
+ return result;
+}
+
 function removalTotals(p){
  const out=new Map();
  for(const [name,reason,actor,source,amount] of p.matchRemovals??[]){
