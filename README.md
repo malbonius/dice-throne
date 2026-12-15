@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.131
+# Dice Throne Offline — Playtest 0.53.132
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,27 +9,28 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.131 (Scarlet Witch Jinx Crown rerolls)
+## Latest update — 0.53.132 (Token removal and deferred transfer accounting)
 
-Apply over 0.53.130. Tournament Manager 1.0.25–1.0.28 remains compatible.
+Apply over 0.53.131. Tournament Manager 1.0.29 adds improved reporting
+of earlier unconfirmed transfers and per-source token comparisons.
 
-- Jinx II resolves all Crowns in the current roll, then rerolls the
-  corresponding dice together in a single new batch. Further Crowns
-  trigger another batch. Base Jinx retains its once-per-symbol limit:
-  two Crowns only add 1 damage and reroll one die, once per activation.
-- The ability retains its original roll tray, heading and artwork.
-  New faces receive the usual New indicator; resolved faces remain
-  visible but cannot be matched or modified. The final resolved tray
-  stays visible until the ability continues. No separate roll or
-  acknowledgement prompt is needed for a Crown batch.
-- Test mode allows all eligible dice in each batch to be chosen together.
-  Classic and January response windows, Probability Manipulation, and
-  the distinction between resolved and active dice remain intact.
-- Older saved single-die Crown queues keep their remaining rerolls;
-  pending/revealed standalone roll prompts resume without duplicating
-  dice or effects. Supplementary rolls retain named Jinx telemetry.
-- Updated the offline cache manifest and added engine and interface
-  regression tests. No game bridge or save schema changes.
+- Fixes Transference! receipt attribution when the receiving hero's
+  status gain is processed through a deferred task, including Support,
+  Battle Plan, Acuity, Flame Blast, Ice Shards, Dissolution, Rage and
+  Electrokinesis. The original loss is recorded at removal; the receipt
+  is confirmed only when the corresponding grant succeeds, including
+  across an overflow decision or reload.
+- A last transferred Kinetic Energy that immediately triggers a burst
+  is counted as received and naturally resolved, rather than incorrectly
+  treated as unreceived. A declined or blocked receipt is not counted as
+  a successful transfer.
+- Shared-card and Cleanse coverage audited across 511 actual status
+  removal/transfer paths, with additional named token-action checks
+  (Blood Power, Dissolution, Force Field and Tactical Advantage), both
+  rulesets, and completed-result capture.
+- Existing recorded results are not overwritten. The reason-specific
+  telemetry packet, bridge and saved-game schema remain unchanged.
+  Updated the offline cache manifest.
 
 ## Previous releases
 
@@ -37,6 +38,7 @@ Apply over 0.53.130. Tournament Manager 1.0.25–1.0.28 remains compatible.
 
 | Version | Summary |
 |---|---|
+| 0.53.131 | Batched Scarlet Witch Jinx II Crown rerolls in the original tray; base Jinx limit, response windows and legacy queue recovery preserved. |
 | 0.53.130 | Kept the full dice pool visible for Cursed Pirate Ransom; rerolled the selected die directly with legacy save recovery. |
 | 0.53.129 | Responsive hero names and independent desktop ability columns with compact tablet/mobile layout. |
 | 0.53.128 | Added defence-specific outcome telemetry by ability, upgrade and board form, including settled return damage and prevention, with Manager 1.0.25. |

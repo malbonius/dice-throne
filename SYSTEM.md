@@ -1,6 +1,23 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.131. This patch builds on 0.53.130.
+Current version is Playtest 0.53.132. This patch builds on 0.53.131.
+
+## Reason-specific transfer receipt accounting
+
+The shared Transference! path uses removalTransfer. Previously the
+recipient's balance was checked before Cyclops, Jean Grey, Iceman and
+Gambit's queued gain pumps had run. The lost token was therefore recorded
+as an unclassified transfer with source "(not received)" even when later
+received. A state-local receipt now travels with the exact queued gain;
+Wolverine/Thor overflow paths are covered too. The original holder loss
+is logged once as an unconfirmed receipt, then receiveDeferredTransfer
+reclassifies the same row only if that grant succeeds. No unrelated
+future gain can satisfy the receipt. For an immediate natural resolution
+such as a Kinetic Energy burst, actual token losses during the specific
+grant augment the observed balance difference. Older rows lacking the
+receipt are not speculatively changed. Both apps keep the same bridge
+packet and schema. Manager 1.0.29 derives unconfirmed-transfer labels
+from the known actor and source of such rows.
 
 ## Scarlet Witch Jinx Crown batches
 
