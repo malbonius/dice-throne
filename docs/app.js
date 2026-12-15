@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.135';
+const gameVersion = '0.53.136';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -506,6 +506,12 @@ const botNotes = {
 
 function heroStatuses(seat) {
   const p = state.players[seat];
+  const bombGroups = new Map();
+  for (const {id, ticks} of p.timeBombTimers ?? []) {
+    const group = bombGroups.get(ticks);
+    if (group) group.quantity++;
+    else bombGroups.set(ticks, {id, ticks, quantity: 1});
+  }
   const status = (key, label, suffix, bombId, count = Number.isInteger(p[key]) ? p[key] : undefined) =>
     ({key, label, suffix, bombId, count, note:statusNotes[key], icon:tokenImage(state,seat,key,bombId)});
   const resource = (key, resourceTitle, count, note = statusNotes[key]) =>
@@ -547,7 +553,11 @@ function heroStatuses(seat) {
     p.radiance>0&&status('radiance',`Radiance ×${p.radiance}`),
     p.covertOps>0&&status('covertOps',`Covert Ops ×${p.covertOps}`),
     p.agility>0&&status('agility',`Agility ×${p.agility}`),
-    ...(p.timeBombTimers??[]).map(b=>status('timeBomb',`Time Bomb · 0:0${b.ticks}`,`timeBomb-${b.id}`,b.id,0)),
+    ...Array.from(bombGroups.values(), ({id, ticks, quantity}) => {
+      const count = quantity > 1 ? quantity : 0;
+      const label = `Time Bomb · 0:0${ticks}${count ? ` ×${count}` : ''}`;
+      return status('timeBomb', label, `timeBomb-${ticks}`, id, count);
+    }),
     p.kineticEnergy>0&&status('kineticEnergy',`Kinetic Energy ${p.kineticEnergy}/${statusCap(p,'kineticEnergy')}`),
     p.vibraniumSuit&&status('vibraniumSuit','Vibranium Suit'),
     p.sunMarked&&status('sunMarked','Sun Marked'),
