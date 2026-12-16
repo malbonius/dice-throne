@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.137';
+const gameVersion = '0.53.138';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -3940,11 +3940,17 @@ function arena(seat, responding, decisionSeat) {
       phase='Damage assignment'; heading='Huntress and Nyra';
       const total=nyraIncoming(state), companion=state.players[seat];
       detail=`Assign ${total} incoming damage. Nyra has ${companion.nyra.hp} Health${p.nyraDefenceHeal?` and ${p.nyraDefenceHeal} defence healing pending`:''}.`;
-      content=`<div class="controls">${button('settle',`Huntress takes all ${total}`,'data-amount="0"')}
+      const split=companion.nyraBond&&total>1;
+      content=(split?`<div class="nyra-allocation">
+        <label for="nyra-damage">Damage assigned to Nyra</label>
+        <input id="nyra-damage" type="range" min="1" max="${total-1}" value="1" ${total===2?'disabled':''}>
+        <output for="nyra-damage" class="nyra-allocation-preview">
+          <span>Huntress <strong id="nyra-huntress-share">${total-1}</strong></span>
+          <span>Nyra <strong id="nyra-companion-share">1</strong></span>
+        </output>
+        ${button('settle','Spend Nyra’s Bond and split damage','class="primary" data-nyra-split="true"')}
+      </div>`:'')+`<div class="controls nyra-assign-all">${button('settle',`Huntress takes all ${total}`,'data-amount="0"')}
         ${button('settle',`Nyra takes all ${total}`,`data-amount="${total}"`)}</div>`;
-      if(companion.nyraBond&&total>1)addStageEffect(seat,'nyra-split','Nyra’s Bond',`<div class="controls"><label>Damage to Nyra
-        <select id="nyra-damage">${Array.from({length:total-1},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select></label>
-        ${button('settle','Spend Nyra’s Bond to split damage','data-nyra-split="true"')}</div>`);
       break;
     }
     case 'damage':
@@ -5236,6 +5242,13 @@ function handleAction(event) {
     (nextCard??handDialog.querySelector('button')).focus({preventScroll:true});
   }
 }
+match.addEventListener('input', event => {
+  if(event.target.id!=='nyra-damage'||state.stage!=='nyraDamage')return;
+  const toNyra=Number(event.target.value);
+  document.getElementById('nyra-huntress-share').textContent=String(nyraIncoming(state)-toNyra);
+  document.getElementById('nyra-companion-share').textContent=String(toNyra);
+});
+
 match.addEventListener('change', event => {
   const selector = event.target.closest('select[data-bone-armor]');
   if (selector) {
