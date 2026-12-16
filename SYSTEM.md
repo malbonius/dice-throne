@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.137. This patch builds on 0.53.136.
+Current version is Playtest 0.53.138. This patch builds on 0.53.137.
+
+## Nyra’s Bond damage preview
+
+The assignment screen shows both damage shares while adjusting Nyra’s
+share. The range is restricted to partial allocations, with a single
+possible split at two damage. The preview updates the displayed amounts
+without settling the hit or spending the token. All-or-nothing assignments
+and the existing defence healing and settlement rules remain available.
 
 ## Sabotage Time Bomb threshold
 
