@@ -2457,7 +2457,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.137');
+  assert.equal(download.json.gameVersion, '0.53.138');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -4872,12 +4872,28 @@ function checkMatchInterface() {
   nyra.players[1].nyraBond = 1;
   context.testMatch = nyra;
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
-  assertEffectControl('Huntress', 'settle', 'data-nyra-split="true"');
-  element('nyra-damage').value = '1';
+  assert.match(match.innerHTML, /id="nyra-damage" type="range" min="1" max="6" value="1"/);
+  assert.match(match.innerHTML, /id="nyra-huntress-share">6<\/strong>/);
+  assert.match(match.innerHTML, /id="nyra-companion-share">1<\/strong>/);
+  const beforeSplit = savedMatch();
+  const splitSlider = element('nyra-damage');
+  splitSlider.id = 'nyra-damage';
+  splitSlider.value = '3';
+  match.activate('input', {target:splitSlider});
+  assert.equal(element('nyra-huntress-share').textContent,'4');
+  assert.equal(element('nyra-companion-share').textContent,'3');
+  assert.deepEqual(savedMatch(),beforeSplit);
   match.click('settle', undefined, 'data-nyra-split="true"');
   assert.ok(!savedMatch().players[1].nyraBond);
-  assert.equal(savedMatch().players[1].nyra.hp, nyra.players[1].nyra.hp - 1);
-  assert.equal(savedMatch().players[1].hp, nyra.players[1].hp - 6);
+  assert.equal(savedMatch().players[1].nyra.hp, nyra.players[1].nyra.hp - 3);
+  assert.equal(savedMatch().players[1].hp, nyra.players[1].hp - 4);
+
+  context.testMatch = {...nyra,players:plain(nyra.players)};
+  context.testMatch.players[1].nyraBond = 0;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assert.doesNotMatch(match.innerHTML, /id="nyra-damage"/);
+  match.click('settle', undefined, 'data-amount="7"');
+  assert.equal(savedMatch().players[1].hp, nyra.players[1].hp);
 
   vm.runInContext('Math.random = () => .37;', context);
   const showdown = start(engine, [12, 0]);
