@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.138';
+const gameVersion = '0.53.139';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -423,16 +423,6 @@ function oreCardLabel(view,seat,id,label) {
 function forgeArmorKey(slot,tier) {
   const material = forgemaster.armorName(slot,tier).split(' ')[0].toLowerCase();
   return material+(slot==='helm'?'Helm':'Shield');
-}
-
-function forgeArmorButtons(action,seat,choices) {
-  const {armor} = state.players[seat];
-  const renderChoice=({label,slots},i)=>button(action,tokenChoiceLabel(state,{
-    tokens:slots.map(slot=>forgeArmorKey(slot,armor[slot])),label
-  },seat),`data-choice="${i}"`);
-  const main=[],alternative=[];
-  choices.forEach((choice,i)=>(choice.preferred?main:alternative).push(renderChoice(choice,i)));
-  return main.join('')+(alternative.length?`<details class="board-upgrades"><summary>Other armour combinations</summary><div class="controls">${alternative.join('')}</div></details>`:'');
 }
 
 function playerPair(controls) {
@@ -999,6 +989,38 @@ function allocationRows({choices,kinds,count,picks={},seat,name,token,field,limi
 function stageQuantities() {
   if (stageQuantityDraft?.view!==state) stageQuantityDraft={view:state};
   return stageQuantityDraft;
+}
+
+const forgeArmourSlots = ['helm','shield'];
+const forgeArmourMode = (choice,slot) => !choice.slots.includes(slot) ? 0
+  : state.stage==='forgeMasterwork' && choice.doubled.includes(slot) ? 2 : 1;
+
+function forgeArmourPicker(seat) {
+  const action = state.stage;
+  const choices = forgemaster.armorChoices(state,action==='forgeMasterwork');
+  const picks = stageQuantities().armour ?? {};
+  const selected = allocationOptions(choices,forgeArmourSlots,forgeArmourMode,picks)[0];
+  const doubleBoth = choices.find(choice=>forgeArmourSlots.every(slot=>forgeArmourMode(choice,slot)===2));
+  const {armor} = state.players[seat];
+  const rows = forgeArmourSlots.map(slot=>{
+    if (!choices.some(choice=>choice.slots.includes(slot))) return '';
+    const allowed = allocationOptions(choices,forgeArmourSlots,forgeArmourMode,picks,slot);
+    const modes = ['Off','Activate','Double'].map((label,mode)=>{
+      const option = choices.find(choice=>forgeArmourMode(choice,slot)===mode);
+      if (!option) return '';
+      const effect = !mode ? '' : slot==='helm' ? `${option.damage} return damage` : `Prevent up to ${option.prevention}`;
+      const enabled = allowed.some(choice=>forgeArmourMode(choice,slot)===mode);
+      return `<label><input type="radio" name="forge-armour-${slot}" data-forge-armour="${slot}" value="${mode}"${(picks[slot]??0)===mode?' checked':''}${enabled?'':' disabled'}>
+        <span>${label}${effect?`<small>${effect}</small>`:''}</span></label>`;
+    }).join('');
+    const legend = tokenChoiceLabel(state,{key:forgeArmorKey(slot,armor[slot]),label:forgemaster.armorName(slot,armor[slot])},seat);
+    return `<fieldset class="effect-amount"><legend>${legend}</legend><div class="effect-amount-picks forge-armour-modes">${modes}</div></fieldset>`;
+  }).join('');
+  const effects = [selected.damage&&`${selected.damage} return damage`,selected.prevention&&`prevent up to ${selected.prevention} damage`].filter(Boolean);
+  const label = effects.length ? `Apply · ${effects.join(' · ')}` : 'Skip armour';
+  return `<div class="forge-armour-picker">${rows}
+    ${doubleBoth?button('forge-armour-double-both','Double both',`aria-pressed="${selected===doubleBoth}"`):''}
+    ${button(action,label,`class="primary" data-choice="${choices.indexOf(selected)}"`)}</div>`;
 }
 
 function potionRemovalPicker(task,choices,reward) {
@@ -3553,14 +3575,13 @@ function arena(seat, responding, decisionSeat) {
       break;
     case 'forgeMasterwork': {
       phase='Defensive Roll';heading=abilityName(defenceName(state,seat));
-      detail=p.armorDoubleLimit===2?'Choose up to two different armour pieces to double and activate.':'Choose one armour piece to double. You may also activate the other normally.';
-      content=forgeArmorButtons('forgeMasterwork',seat,forgemaster.armorChoices(state,true));
+      if (p.armorDoubleLimit===1) detail='You can double one piece.';
+      content=forgeArmourPicker(seat);
       break;
     }
     case 'forgeArmor':
       phase='Damage response';heading='Armour';
-      detail='Choose the armour effects to activate.';
-      content=forgeArmorButtons('forgeArmor',seat,forgemaster.armorChoices(state));
+      content=forgeArmourPicker(seat);
       break;
     case 'duelMove': {
       const {max}=state.duelMovement;
@@ -5110,6 +5131,16 @@ function handleAction(event) {
     return;
   }
   if (rollRequest) return;
+  if (type==='forge-armour-double-both') {
+    if (state.stage!=='forgeMasterwork') return;
+    const picks = {helm:2,shield:2};
+    const choices = forgemaster.armorChoices(state,true);
+    if (!allocationOptions(choices,forgeArmourSlots,forgeArmourMode,picks).length) return;
+    stageQuantities().armour = picks;
+    render();
+    match.querySelector('button[data-action="forge-armour-double-both"]')?.focus({preventScroll:true});
+    return;
+  }
   if (type==='choose-defence'||type==='change-defence') {
     if (state.stage!=='defence'||!legal(state).defend) return;
     const kinds=defenceKinds(1-state.active);
@@ -5250,6 +5281,19 @@ match.addEventListener('input', event => {
 });
 
 match.addEventListener('change', event => {
+  const armour = event.target.closest('input[data-forge-armour]');
+  if (armour) {
+    const slot = armour.dataset.forgeArmour, mode = Number(armour.value);
+    if (!armour.checked || !forgeArmourSlots.includes(slot) || !['forgeMasterwork','forgeArmor'].includes(state.stage)) return;
+    const draft = stageQuantities();
+    const picks = {...draft.armour,[slot]:mode};
+    const choices = forgemaster.armorChoices(state,state.stage==='forgeMasterwork');
+    if (!allocationOptions(choices,forgeArmourSlots,forgeArmourMode,picks).length) return;
+    draft.armour = picks;
+    render();
+    match.querySelector(`input[data-forge-armour="${slot}"]:checked`)?.focus({preventScroll:true});
+    return;
+  }
   const selector = event.target.closest('select[data-bone-armor]');
   if (selector) {
     const draft = cardChoiceDraft;

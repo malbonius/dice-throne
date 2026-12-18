@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.138. This patch builds on 0.53.137.
+Current version is Playtest 0.53.139. This patch builds on 0.53.138.
+
+## Forgemaster armour picker
+
+The post-roll Masterwork and ordinary armour prompts group choices by equipped
+Helmet and Shield. The existing engine choices determine available modes,
+their nominal effects and the single action that commits the selection. The
+Double both shortcut sets the draft when that combination is legal. The UI
+draft is scoped to the current match state and starts with all pieces off.
 
 ## Nyra’s Bond damage preview
 

@@ -8,8 +8,11 @@ const docs = path.join(__dirname, '../docs');
 const read = file => fs.readFileSync(path.join(docs, file), 'utf8');
 const elements = new Map();
 function makeElement() {
+  const handlers = new Map();
   return {
-    dataset: {}, addEventListener() {}, querySelectorAll: () => [], querySelector: () => null,
+    dataset: {}, addEventListener(type, handler) { handlers.set(type, handler); },
+    dispatch(type, target) { handlers.get(type)({target}); },
+    querySelectorAll: () => [], querySelector: () => null, focus() {},
     append() {}, replaceChildren() {}, classList: {toggle() {}, add() {}, remove() {}},
     style: {setProperty() {}}
   };
@@ -108,7 +111,31 @@ test('Forge counts, Ore actions and mining choices use the matching leaflet icon
   assert.match(html,/data-status="all"[^>]*>[^]*?gold-ore\.webp[^]*?diamond-ore\.webp[^]*?ultimanium-ore\.webp[^]*?<span>Reveal all Ore/);
 });
 
-test('Masterwork shows equipped armour, exact effects and commits the choice only once', () => {
+function armourMode(slot, value) {
+  const ui=getElement('match');
+  const control=ui.innerHTML.match(new RegExp(`<input[^>]*data-forge-armour="${slot}" value="${value}"[^>]*>`))?.[0];
+  assert.ok(control);
+  return control;
+}
+
+function chooseArmour(slot, value) {
+  assert.doesNotMatch(armourMode(slot,value), / disabled/);
+  const input={dataset:{forgeArmour:slot},value:String(value),checked:true};
+  input.closest=selector=>selector==='input[data-forge-armour]'?input:null;
+  getElement('match').dispatch('change',input);
+}
+
+function clickArmourButton(action) {
+  const ui=getElement('match');
+  const control=ui.innerHTML.match(new RegExp(`<button[^>]*data-action="${action}"([^>]*)>(.*?)</button>`));
+  assert.ok(control);
+  const target={dataset:{action,choice:control[1].match(/data-choice="(\d+)"/)?.[1]},textContent:control[2]};
+  target.closest=selector=>selector.startsWith('button[')?target:null;
+  ui.dispatch('click',target);
+  return control[2];
+}
+
+test('Masterwork previews each piece and commits the selection only once', () => {
   for (const [die,helmet,shield] of [[4,1,2],[6,2,3],[6,3,1]]) {
     const match = start([0,22]);
     Object.assign(match.players[1],{cp:0,armor:{helm:helmet,shield}});
@@ -127,15 +154,31 @@ test('Masterwork shows equipped armour, exact effects and commits the choice onl
     const chosen=choices.findIndex(c=>c.slots.length===2&&c.doubled.includes('helm')&&c.doubled.length===(die===6?2:1));
     const expected=choices[chosen];
     render();
-    const markup=getElement('match').innerHTML;
-    const control=markup.match(new RegExp(`data-action="forgeMasterwork" data-choice="${chosen}"[^>]*>(.*?)</button>`))?.[1];
-    assert.ok(control);
-    assert.ok(control.includes(helmetPath)&&control.includes(shieldPath));
-    assert.ok(control.includes('+'+expected.damage+' return damage'));
-    assert.ok(control.includes('prevent up to '+expected.prevention+' damage'));
-    assert.match(markup,/Double (Gold|Diamond|Ultimanium) Helmet/);
+    const ui=getElement('match');
+    assert.ok(ui.innerHTML.includes(helmetPath)&&ui.innerHTML.includes(shieldPath));
+    assert.match(ui.innerHTML,/data-action="forgeMasterwork"[^>]*>Skip armour<\/button>/);
+    assert.match(armourMode('helm',0),/ checked/);
+    assert.match(armourMode('shield',0),/ checked/);
+    assert.ok(ui.innerHTML.includes(`Double<small>${expected.damage} return damage</small>`));
+    assert.ok(ui.innerHTML.includes(`Prevent up to ${expected.prevention}</small>`));
+    assert.equal((ui.innerHTML.match(/data-action="forgeMasterwork"/g)??[]).length,1);
+    const pendingBefore=structuredClone(result.pending);
+    if (die===6) {
+      assert.equal(clickArmourButton('forge-armour-double-both'),'Double both');
+      assert.match(armourMode('helm',2),/ checked/);
+      assert.match(armourMode('shield',2),/ checked/);
+      assert.match(ui.innerHTML,/data-action="forge-armour-double-both" aria-pressed="true"/);
+    } else {
+      assert.doesNotMatch(ui.innerHTML,/data-action="forge-armour-double-both"/);
+      chooseArmour('shield',1);
+      assert.match(armourMode('helm',1),/ disabled/);
+      chooseArmour('helm',2);
+      assert.match(armourMode('shield',2),/ disabled/);
+    }
+    assert.deepEqual(structuredClone(result.pending),pendingBefore);
     const gross=result.pending.grossDamage;
-    result=step('forgeMasterwork',{choice:chosen});
+    assert.equal(clickArmourButton('forgeMasterwork'),`Apply · ${expected.damage} return damage · prevent up to ${expected.prevention} damage`);
+    result=vm.runInContext('state',vmContext);
     assert.equal(result.stage,'damage');
     assert.equal(result.pending.armorResolved,true);
     assert.equal(result.pending.returnDamage,expected.damage);
@@ -147,6 +190,22 @@ test('Masterwork shows equipped armour, exact effects and commits the choice onl
     assert.equal(result.players[0].hp,50-expected.damage);
     assert.equal(result.players[1].hp,50-gross+expected.prevention);
   }
+});
+
+test('ordinary armour shows only the piece that can activate against undefendable damage', () => {
+  const match=start([0,22]);
+  match.stage='damage';
+  match.pending={name:'Test attack',attack:true,undefendable:true,grossDamage:5,damage:5,returnDamage:0};
+  match.players[1].armor={helm:3,shield:3};
+  assert.equal(step('settle').stage,'forgeArmor');
+  render();
+  const ui=getElement('match');
+  assert.doesNotMatch(ui.innerHTML,/data-forge-armour="helm"|value="2"[^>]*>\s*<span>Double/);
+  chooseArmour('shield',1);
+  assert.equal(clickArmourButton('forgeArmor'),'Apply · prevent up to 2 damage');
+  const result=vm.runInContext('state',vmContext);
+  assert.equal(result.pending.damage,3);
+  assert.equal(result.pending.returnDamage,0);
 });
 
 test('Outcasts retain single-option Grim Pursuit, Corpses and Feathers headings', () => {

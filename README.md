@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.138
+# Dice Throne Offline — Playtest 0.53.139
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,14 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.138 (Nyra’s Bond damage preview)
+## Latest update — 0.53.139 (Forgemaster armour picker)
 
-Apply over 0.53.137.
+Apply over 0.53.138.
 
-- Set Nyra’s share of incoming damage on the assignment screen. Huntress’s
-  and Nyra’s amounts update as you move the slider.
-- Choose **Spend Nyra’s Bond and split damage** to commit. Assigning all
-  damage to one recipient is still available on the same screen.
+- Choose **Off**, **Activate** or **Double** for each eligible piece of
+  armour. Each option shows the Helmet’s return damage or the Shield’s
+  prevention, and the confirmation button previews the combined effects.
+- Use **Double both** to select both pieces when Masterwork allows it.
 
 ## Previous releases
 
@@ -24,6 +24,7 @@ Apply over 0.53.137.
 
 | Version | Summary |
 |---|---|
+| 0.53.138 | Added a live preview of Huntress and Nyra’s damage shares before spending Nyra’s Bond. |
 | 0.53.137 | Corrected the Time Bomb threshold to two Widow symbols for both versions of Sabotage. |
 | 0.53.136 | Grouped Time Bomb icons by countdown and used the yellow badge for quantity. |
 | 0.53.135 | Added full match-and-log downloads and removed countdown values from Time Bomb badges. |

@@ -2028,3 +2028,28 @@ button.card-preview:hover:not(:disabled) {
 .nyra-allocation-preview,.nyra-assign-all{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;max-width:29rem}
 .nyra-allocation-preview>span{display:flex;align-items:center;justify-content:space-between;gap:.3rem;padding:.45rem;background:rgba(255,255,255,.06);border-radius:8px}
 .nyra-allocation-preview strong{font-size:1.2em}
+
+.forge-armour-picker {
+  display: grid;
+  gap: 8px;
+  max-width: 32rem;
+}
+
+.forge-armour-modes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin-bottom: 0;
+}
+
+.forge-armour-modes label > span {
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px;
+  text-align: center;
+}
+
+.forge-armour-modes input:disabled { cursor: default; }
+.forge-armour-modes input:disabled + span { opacity: .5; }
+.forge-armour-picker > button { min-height: 44px; }
+.forge-armour-picker > [aria-pressed="true"] { border-color: var(--gold); }
