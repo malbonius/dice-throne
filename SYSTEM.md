@@ -1,6 +1,17 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.139. This patch builds on 0.53.138.
+Current version is Playtest 0.53.140. This patch builds on 0.53.139.
+
+## Available Effects and Blind
+
+Available Effects uses the width of the match area to lay out the two
+players’ panels. Target groups inside an effect have their own minimum
+column width so stacked disclosures leave room for their labels.
+
+The match screen renders both the prepared and rolled Blind prompt with the
+same reference and die tray. Pending Blind rolls restored from autosave or
+triggered by Glide Path use that prompt as well. Controls and player priority
+follow the existing response transitions.
 
 ## Forgemaster armour picker
 

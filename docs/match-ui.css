@@ -1229,11 +1229,20 @@ button.card-preview:hover:not(:disabled) {
 
 .ability small.ability-effect { color: var(--ink); }
 
+.effect-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  column-gap: 10px;
+}
+
 .match-effects {
+  min-width: 0;
   margin: 8px 0;
   border: 1px solid var(--line);
   border-radius: 9px;
   background: #182126;
+  overflow-wrap: break-word;
 }
 
 .match-effects > summary {
@@ -1312,12 +1321,20 @@ button.card-preview:hover:not(:disabled) {
   border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .effect-row > summary { background: #222f34; }
 .effect-row[open] > summary { border-color: var(--gold); }
-.effect-row > summary .token-choice { display: inline-flex; vertical-align: middle; }
+.effect-row > summary .token-choice {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  vertical-align: middle;
+}
+.match-effects :is(summary, button) > .token-choice > span:last-child {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
 .effect-targets > summary { color: var(--gold); }
 
 .effect-choices {
@@ -1937,6 +1954,10 @@ button.card-preview:hover:not(:disabled) {
 
 .hero-choice-groups:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.match-effects .hero-choice-groups {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
 }
 
 .player-pair > *,

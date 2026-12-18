@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.139';
+const gameVersion = '0.53.140';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -2221,6 +2221,10 @@ const manualRollActions = new Set([
   ...rerollActions
 ]);
 
+function blindRollOnScreen(view) {
+  return view.stage==='blind' || view.stage==='announce' && !!view.players[view.active].blind;
+}
+
 function upcomingTokenRoll(view, type) {
   const seat = view.active;
   const player = view.players[seat];
@@ -2845,7 +2849,7 @@ function damageStrip(view = state) {
   return `<aside class="damage-strip" role="status" aria-label="Incoming damage">${receivers}</aside>`;
 }
 
-function arena(seat, responding, decisionSeat) {
+function arena(seat, responding, decisionSeat, blindRequest) {
   const allowed=legal(state), p=state.pending;
   const pendingAbility=p?.name ? abilityName(p.name) : '';
   const activeName=names[state.active], actingName=names[seat];
@@ -3347,11 +3351,19 @@ function arena(seat, responding, decisionSeat) {
       (fields.length ? recipientPanel(seat,id,choices,fields,state.mainChoice)
         : cardSpendPicker(seat,id,choices,'resolveMainChoice') || cardChoiceButtons(seat,choices,'resolveMainChoice')) +
       backToCardHand(seat);
-  } else if(state.stage==='blind'&&!state.cardRoll) {
+  } else if((blindRequest||blindRollOnScreen(state))&&!state.cardRoll) {
+    const rolled = state.stage==='blind', response = !blindRequest&&state.response;
     phase='Status effect roll'; heading='Blind';
-    detail=state.response?'You can change this roll or pass.':'A 1 or 2 cancels the ability.';
-    content=scalarTray(state.active)+(state.response
-      ? button('passResponse','Pass','class="primary"') : button('resolveBlind','Resolve Blind','class="primary"'));
+    preparedToken = {token:'blind',seat:state.active};
+    const declared = blindRequest?.rollType==='activateIcemanGlide' ? abilityName(state.iceGlideTarget) : pendingAbility;
+    detail=response ? (rolled?'Change the Blind die or pass.':'Change the offensive dice or pass.')
+      : declared ? `${activeName} announces ${declared}.` : '';
+    const dice = rolled ? scalarTray(state.active)
+      : response ? blankRoll(1) : testBlankRoll(blindRequest??'accept',1,state.active);
+    const control = blindRequest ? button('roll-request','Roll die','class="primary"')
+      : response ? button('passResponse','Pass','class="primary"')
+      : rolled ? button('resolveBlind','Resolve Blind','class="primary"') : button('accept','Roll die','class="primary"');
+    content=`<div role="group" aria-label="Blind roll">${dice}</div>${control}`;
   } else if(state.response) {
     phase=['offence','announce'].includes(state.stage)?'Offensive Roll':
       ['defence','defenceResponse'].includes(state.stage)||state.gunContest?.kind==='duel'&&state.stage==='gunContest'?'Defensive Roll':'Response';
@@ -4181,8 +4193,8 @@ function arena(seat, responding, decisionSeat) {
     ${state.resurrectNotices?.map(message=>`<p role="status">${message}</p>`).join('')??''}
     ${state.log[0]?.startsWith('Crow’s Nest! · ') ? `<p role="status">${state.log[0]}</p>` : ''}
     ${state.thorWillNotice ? `<p role="status">${state.thorWillNotice.message}</p>` : ''}
-    ${preparedToken&&state.stage==='announce'&&state.dice.length ? tray(state.dice,state.active,false) : ''}
-    ${playerPair(effectPanels)}
+    ${preparedToken&&(state.stage==='announce'||state.stage==='blind')&&state.dice.length ? tray(state.dice,state.active,false) : ''}
+    ${!blindRequest&&effectPanels.some(Boolean)?`<div class="effect-panels">${effectPanels.join('')}</div>`:''}
     ${tokenRollReference(tokenRoll,heading) ||
       (labSeat!==undefined ? alchemistLabReference(labSeat,heading) : '') ||
       cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action) ??
@@ -4725,11 +4737,15 @@ function render() {
     const seat = actor(state);
     const responding = cardActor(state);
     const skywardPriority = january2027(state) && state.rogueRoll?.kind==='skyward' && !state.cardRoll && !state.retry;
-    const decisionSeat = cardChoiceDraft?.seat ?? diceEdit?.seat ?? (state.response || skywardPriority ? responding : seat);
+    // Glide Path and older saved prompts may pause just before the Blind die is rolled.
+    const blindRequest = rollRequest?.token?.token==='blind' && !rollRequest.reveal ? rollRequest : null;
+    const preparedBlind = state.stage==='announce' && blindRollOnScreen(state) && !state.cardRoll && !state.retry;
+    const decisionSeat = cardChoiceDraft?.seat ?? diceEdit?.seat ??
+      (blindRequest ? state.active : state.response || skywardPriority ? responding : preparedBlind ? state.active : seat);
     match.innerHTML = hero(0, decisionSeat, responding) + hero(1, decisionSeat, responding) +
-      (rollRequest ? rollRequestPanel(rollRequest) :
+      (rollRequest && !blindRequest ? rollRequestPanel(rollRequest) :
         diceEdit ? diceEditorPanel(diceEdit) : cardChoiceDraft ? cardChoicePanel(cardChoiceDraft)
-          : arena(seat, responding, decisionSeat));
+          : arena(seat, responding, decisionSeat, blindRequest));
   }
   if (matchToolsObserver) {
     matchToolsObserver.disconnect();
@@ -5263,11 +5279,12 @@ function handleAction(event) {
   const decisionChanged = oldStage!==state.stage || oldState.response?.seat!==state.response?.seat || revealOpened ||
     oldState.mainChoice!==state.mainChoice || type==='alchemistChoice'&&state!==oldState;
   const effectRoll=state!==oldState&&effectRollOnCurrentScreen(oldState,type);
+  const sameBlindScreen=blindRollOnScreen(oldState)&&blindRollOnScreen(state)&&!state.cardRoll&&!state.retry;
   const effects = effectPanelKey && match.querySelector(`[data-effect-panel="${effectPanelKey}"]`);
   const effectFocus = effects?.querySelector('[data-effect-row][open] > summary') ?? effects?.querySelector('summary');
   const focus=decisionChanged||effectRoll ? document.getElementById('action-title')
     : effectFocus ?? (type==='hold' ? match.querySelector(`button[data-index="${index}"][data-action="hold"]`) : match.querySelector('button[data-action="roll"]:enabled'));
-  if (focus && !handDialog.open) focus.focus({preventScroll:!decisionChanged||type==='defend'||effectRoll});
+  if (focus && !handDialog.open) focus.focus({preventScroll:!decisionChanged||type==='defend'||effectRoll||sameBlindScreen});
   else if(handDialog.open) {
     const nextCard=handContent.querySelector('button[data-action="select-card"]');
     (nextCard??handDialog.querySelector('button')).focus({preventScroll:true});
