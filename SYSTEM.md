@@ -1,6 +1,6 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.140. This patch builds on 0.53.139.
+Current version is Playtest 0.53.141. This patch builds on 0.53.140.
 
 ## Available Effects and Blind
 
@@ -256,17 +256,17 @@ discard/once-per-turn behaviour.
 The display-only offenceBoardLayouts table in app.js records each printed
 offensive panel for all 45 heroes; alternate Cursed Pirate and Werewolf
 boards have their own name mapping. Dark Phoenix and Druid forms retain the
-same panel layout. Left-side DOM order is top-left, top-right, bottom-left,
-bottom-right; right-side order is top-left, bottom-left, top-right,
-bottom-right. Shared straights use the same panel, and extra abilities use
+same panel layout. Both sides render in top-left, bottom-left, top-right,
+bottom-right order. Shared straights use the same panel, and extra abilities use
 their installed upgrade's parent slot. Unknown future abilities remain
 visible in a fallback section before the Ultimate. Disabled/Unearthed
 buttons, spellbound indicators, potions and Lightning are unchanged.
 Selectable indices are derived from the original abilitiesFor array rather
 than the presentation order, including for Test mode and covered abilities.
-As of 0.53.129, screens below 1280 CSS pixels use the compact two-hero
-row over the arena and stack the ability groups in the original reading
-order. At 1280 CSS pixels and above, desktop hero rails reserve at least
+Screens below 1280 CSS pixels use the compact two-hero row over the arena.
+Since 0.53.141, the compact ability list uses the order from
+offenceBoardColumns for both board sides. At 1280 CSS pixels and above,
+desktop hero rails reserve at least
 248px, names wrap only between words, and offenceBoardColumns groups the
 four physical columns independently. Within each column, top and bottom
 panels and variants stack with a uniform 6px gap; there are no shared row

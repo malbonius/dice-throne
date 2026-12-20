@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.140
+# Dice Throne Offline — Playtest 0.53.141
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,15 +9,13 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.140 (Available Effects and Blind)
+## Latest update — 0.53.141 (Mobile ability order)
 
-Apply over 0.53.139.
+Apply over 0.53.140.
 
-- Available Effects stacks the players’ panels and nested target groups
-  when the match area is too narrow for readable columns.
-- The Blind screen keeps the token reference and die tray visible through
-  the roll and response windows. The acting player and controls update as
-  priority changes.
+- On mobile and tablet, both sides of the ability list read down each board
+  column, starting with the left column. This keeps Shadow Thief’s two
+  straights next to each other.
 
 ## Previous releases
 
@@ -25,6 +23,7 @@ Apply over 0.53.139.
 
 | Version | Summary |
 |---|---|
+| 0.53.140 | Stacked Available Effects in narrow layouts and kept the Blind die tray visible through the roll and responses. |
 | 0.53.139 | Grouped Forgemaster’s armour choices by piece, with live totals and a Double both shortcut. |
 | 0.53.138 | Added a live preview of Huntress and Nyra’s damage shares before spending Nyra’s Bond. |
 | 0.53.137 | Corrected the Time Bomb threshold to two Widow symbols for both versions of Sabotage. |
