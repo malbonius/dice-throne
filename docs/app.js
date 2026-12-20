@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.141';
+const gameVersion = '0.53.142';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -637,13 +637,14 @@ function tokenSymbol(label, icon) {
 
 function heroTokenStrip(seat, statuses) {
   const {freezer,forgeOre} = state.players[seat];
-  const hasRejects = heroId(state,seat)===krampus.id;
-  if (!statuses.length && !freezer && !forgeOre && !hasRejects) return '';
+  const hero = heroId(state,seat);
   const permanent = [
     freezer ? mobileFreezer(seat,freezer) : '',
     forgeOre ? forgeSummary(seat) : '',
-    hasRejects ? rejectSummary(seat) : ''
+    hero===krampus.id ? rejectSummary(seat) : '',
+    hero===doctorStrange.id ? spellBookSummary(seat) : ''
   ];
+  if (!statuses.length && !permanent.some(Boolean)) return '';
   const attached = [];
   statuses.forEach(({key,icon,label,count,note,resourceTitle},index)=>{
     const symbol = tokenSymbol(label,icon);
@@ -677,6 +678,12 @@ function rejectSummary(seat) {
   const count = state.players[seat].rejects?.length??0;
   return button('open-deck',`<span>Rejects</span><span class="hero-resource-count" aria-hidden="true"><img src="${art.krampusRejectsBack}" alt=""><strong>${count}/3</strong></span>`,
     `class="hero-resource-summary" data-index="${seat}" data-location="rejects" aria-label="Rejects · ${count}/3 in play. View the Reject deck" aria-haspopup="dialog"`);
+}
+
+function spellBookSummary(seat) {
+  const count = state.players[seat].spellBook?.length ?? 0;
+  return button('open-spell-book',`<span>Book of Vishanti</span><strong>${count} prepared</strong>`,
+    `class="hero-resource-summary" data-index="${seat}" aria-haspopup="dialog" aria-controls="hero-sheet"`);
 }
 
 function oreInventory(seat) {
@@ -799,15 +806,16 @@ function hero(seat, decisionSeat, responding) {
   </section>`;
 }
 
-function heroInformation(seat, statuses, {compact = false, openForge = false} = {}) {
+function heroInformation(seat, statuses, {compact = false, openSection} = {}) {
   const p = state.players[seat];
   const hero = heroId(state,seat);
   const drawCount = p.deck.length ?? p.deck;
   const discardCount = p.discard?.length ?? 0;
   const shootLabel = `Shoot · ${p.shootActive?'Active':'Inactive'}`;
-  const spellBook = p.spellBook && `<div class="controls">${p.spellBook.map(id =>
+  const prepared = p.spellBook ?? [];
+  const spellBook = hero===doctorStrange.id && `<div class="controls">${prepared.map(id =>
     button('inspect-card',doctorStrange.spells[id],`data-index="${id}" data-seat="${seat}"`)).join('')||'No prepared Spells'}</div>`;
-  const spellBookLabel = `Book of Vishanti · ${p.spellBook?.length ?? 0} prepared`;
+  const spellBookLabel = `Book of Vishanti · ${prepared.length} prepared`;
   return `<div class="hero-information-body">
         ${heroStateRows(seat,compact?'sheet':undefined)}
         <div class="tokens">${statuses.filter(status=>!status.resourceTitle).map(({key,label,suffix,bombId,icon,note})=>key
@@ -826,9 +834,9 @@ function heroInformation(seat, statuses, {compact = false, openForge = false} = 
       ? `<div class="hero-reference-row">${button('inspect-shoot',shootLabel,`class="hero-component-link" data-index="${seat}" aria-haspopup="dialog"`)}</div>`
       : `<details class="token-actions deadpool-shoot" data-disclosure="shoot-${seat}"><summary>${shootLabel}</summary><div class="controls">${button('inspect-shoot',`<img src="${art.deadpoolShoot[p.shootActive?0:1]}" alt="${shootLabel}" style="max-width:120px;width:100%">`,`data-index="${seat}"`)}</div><p>The Shoot card is separate from the draw deck.</p></details>`):''}
     ${spellBook?(compact
-      ? `<details class="forge-inventory"><summary>${spellBookLabel}</summary>${spellBook}</details>`
+      ? `<details class="forge-inventory" data-disclosure="spell-book-${seat}"${openSection==='spell-book'?' open':''}><summary>${spellBookLabel}</summary>${spellBook}</details>`
       : `<div class="forge-inventory"><strong>${spellBookLabel}</strong>${spellBook}</div>`):''}
-    ${p.forgeOre?`<details class="forge-inventory" data-disclosure="forge-${seat}"${openForge?' open':''}><summary>The Forge · ${p.forgeOre.length} Ore</summary>
+    ${p.forgeOre?`<details class="forge-inventory" data-disclosure="forge-${seat}"${openSection==='forge'?' open':''}><summary>The Forge · ${p.forgeOre.length} Ore</summary>
       <div class="controls">${oreInventory(seat).map(({id,name,count})=>count
         ?button('inspect-card',oreCardLabel(state,seat,id,`${name} ×${count}`),`data-index="${id}" data-seat="${seat}"`):'').join('')}
         ${['mining','crafting'].map(key=>button('inspect-forging',key==='mining'?'Mining rules':'Crafting rules',`data-status="${key}"`)).join('')}</div>
@@ -3982,7 +3990,8 @@ function arena(seat, responding, decisionSeat, blindRequest) {
         </output>
         ${button('settle','Spend Nyra’s Bond and split damage','class="primary" data-nyra-split="true"')}
       </div>`:'')+`<div class="controls nyra-assign-all">${button('settle',`Huntress takes all ${total}`,'data-amount="0"')}
-        ${button('settle',`Nyra takes all ${total}`,`data-amount="${total}"`)}</div>`;
+        ${button('settle',`<span class="token-choice">${nyraIcon(companion.nyra.downed)}<span>Nyra takes all ${total}</span></span>`,
+          `data-amount="${total}"`)}</div>`;
       break;
     }
     case 'damage':
@@ -4966,12 +4975,12 @@ function openDeck(seat, location) {
   deckContent.scrollTop = 0;
 }
 
-function openHeroSheet(seat, openForge = false) {
+function openHeroSheet(seat, openSection) {
   document.getElementById('hero-sheet-title').textContent = names[seat];
-  heroSheetContent.innerHTML = heroInformation(seat,heroStatuses(seat),{compact:true,openForge});
+  heroSheetContent.innerHTML = heroInformation(seat,heroStatuses(seat),{compact:true,openSection});
   heroSheetContent.scrollTop = 0;
   heroSheet.showModal();
-  if (openForge) heroSheetContent.querySelector(`[data-disclosure="forge-${seat}"] > summary`)?.focus();
+  if (openSection) heroSheetContent.querySelector(`[data-disclosure="${openSection}-${seat}"] > summary`)?.focus();
 }
 
 function handleAction(event) {
@@ -5014,7 +5023,7 @@ function handleAction(event) {
     returnToCardHand(draft);
     return;
   }
-  if (cardChoiceDraft && !['confirm-card-choice','inspect-card','open-forge','inspect-forging'].includes(type)) return;
+  if (cardChoiceDraft && !['confirm-card-choice','inspect-card','open-forge','inspect-forging','open-spell-book'].includes(type)) return;
   if (type === 'test-edit-faces') {
     if (!testToggle.checked || state.stage !== 'offence' || !state.dice.length) return;
     editTestFaces = !editTestFaces;
@@ -5065,7 +5074,11 @@ function handleAction(event) {
     return;
   }
   if(type==='open-forge') {
-    if (state.players[index]?.forgeOre) openHeroSheet(index,true);
+    if (state.players[index]?.forgeOre) openHeroSheet(index,'forge');
+    return;
+  }
+  if(type==='open-spell-book') {
+    if ([0,1].includes(index) && heroId(state,index)===doctorStrange.id) openHeroSheet(index,'spell-book');
     return;
   }
   if(type==='open-deck') {

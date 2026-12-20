@@ -1137,7 +1137,8 @@ button.card-preview:hover:not(:disabled) {
   text-align: start;
 }
 
-.token-choice .token-icon {
+.token-choice .token-icon,
+.token-choice .nyra-art {
   flex: 0 0 26px;
   width: 26px;
   height: 26px;
