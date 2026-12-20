@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.140';
+const gameVersion = '0.53.141';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -2002,10 +2002,9 @@ function potionAttachmentChoices(seat, choices) {
   </div>`;
 }
 
-// Audited against the 45 full boards and five alternate forms. The left side
-// reads across each row; the right side reads down each column (straights
-// first). Null marks a printed passive/defensive panel, not an offensive action.
-// These are display slots only: never reorder abilitiesFor or saved indices.
+// The slots follow offencePanelPositions for each board side.
+// Null marks a printed passive or defensive panel. The renderer reads both
+// sides down each column while preserving abilitiesFor and saved indices.
 const offenceBoardLayouts = [
   [['Smack','Sturdy Blow','Fortitude','Overpower'],['Mighty Blow','Reckless','Crit Bash']], // Barbarian
   [['Longbow','Demising Shot','Covered Shot','Exploding Arrow'],['Entangling Shot','Blinding Shot','Eclipse']], // Moon Elf
@@ -2130,7 +2129,7 @@ function offenceAbilities(seat, available = [], desktop = desktopAbilities.match
   const renderPanel=panel=>`<div class="ability-board-panel" data-board-panel="${panel.position}">${panel.abilities.map(renderAbility).join('')}</div>`;
   const sideMarkup=sides.map((panels,side)=>panels.length ? `<div class="ability-board-side" data-board-side="${side?'right':'left'}" role="group" aria-label="${side?'Right':'Left'} side of the hero board">${desktop?
     offenceBoardColumns(panels).map((column,i)=>`<div class="ability-board-column" data-board-column="${i?'right':'left'}">${column.map(renderPanel).join('')}</div>`).join('')
-    :panels.map(renderPanel).join('')}</div>` : '').join('');
+    :offenceBoardColumns(panels).flat().map(renderPanel).join('')}</div>` : '').join('');
   return `<div class="abilities" data-board-layout="${desktop?'desktop':'mobile'}" data-ability-seat="${seat}">${sideMarkup}
     ${other.length?`<div class="ability-board-other" role="group" aria-label="Additional abilities">${other.map(renderAbility).join('')}</div>`:''}
     ${ultimate.length?`<div class="ability-board-ultimate" role="group" aria-label="Ultimate">${ultimate.map(renderAbility).join('')}</div>`:''}
