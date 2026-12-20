@@ -2461,7 +2461,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.141');
+  assert.equal(download.json.gameVersion, '0.53.142');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -3662,12 +3662,24 @@ function checkMatchInterface() {
   context.testMatch = plain(strange);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   const beforeSpellPreview = savedMatch();
+  const bookButton = () => match.innerHTML.match(/<div class="hero-permanent-tokens">(<button[^>]*data-action="open-spell-book"[^>]*>[^]*?<\/button>)<\/div>/)?.[1];
+  assert.match(bookButton(), /<span>Book of Vishanti<\/span><strong>1 prepared<\/strong>/);
+  match.click('open-spell-book', 0);
+  assert.equal(element('hero-sheet').open,true);
+  assert.match(heroSheetContent.innerHTML,/data-disclosure="spell-book-0" open><summary>Book of Vishanti · 1 prepared/);
+  heroSheetContent.click('inspect-card', 27);
+  assert.equal(element('viewer-image').src, 'hero-27-card-27.webp');
+  assert.deepEqual(savedMatch(), beforeSpellPreview);
+  element('viewer').close();
+  element('hero-sheet').close();
+
   match.click('inspect-card', 19);
   assert.equal(element('viewer-image').src, 'hero-27-card-19.webp');
   assert.deepEqual(savedMatch(), beforeSpellPreview);
   element('viewer').close();
   match.click('prepareSpell', 19);
   assert.deepEqual(savedMatch().players[0].spellBook, [...beforeSpellPreview.players[0].spellBook, 19]);
+  assert.match(bookButton(), /<strong>2 prepared<\/strong>/);
 
   strange.stage = 'strangeSpells';
   strange.players[0].hand = [];
@@ -3682,6 +3694,15 @@ function checkMatchInterface() {
   element('viewer').close();
   match.click('strangeChoose');
   assert.deepEqual(savedMatch().players[0].spellBook, [...beforeDiscardPreview.players[0].spellBook, 20]);
+
+  const emptyBook = start(engine, [0, 27]);
+  emptyBook.players[1].spellBook = [];
+  context.testMatch = emptyBook;
+  vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  assert.match(bookButton(), /data-index="1"[^>]*><span>Book of Vishanti<\/span><strong>0 prepared<\/strong>/);
+  match.click('open-spell-book', 1);
+  assert.match(heroSheetContent.innerHTML,/data-disclosure="spell-book-1" open><summary>Book of Vishanti · 0 prepared<\/summary><div class="controls">No prepared Spells<\/div>/);
+  element('hero-sheet').close();
 
   const divine = start(engine,[10,6]);
   divine.stage = 'main1';
@@ -4909,6 +4930,9 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /id="nyra-damage" type="range" min="1" max="6" value="1"/);
   assert.match(match.innerHTML, /id="nyra-huntress-share">6<\/strong>/);
   assert.match(match.innerHTML, /id="nyra-companion-share">1<\/strong>/);
+  const assignAllToNyra = /<button[^>]*data-action="settle"[^>]*data-amount="7"><span class="token-choice"><img class="companion-art nyra-art" src="nyra-active.webp" alt=""><span>Nyra takes all 7<\/span>/;
+  assert.match(match.innerHTML, assignAllToNyra);
+  assert.match(match.innerHTML, /data-amount="0">Huntress takes all 7<\/button>/);
   const beforeSplit = savedMatch();
   const splitSlider = element('nyra-damage');
   splitSlider.id = 'nyra-damage';
@@ -4926,6 +4950,7 @@ function checkMatchInterface() {
   context.testMatch.players[1].nyraBond = 0;
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
   assert.doesNotMatch(match.innerHTML, /id="nyra-damage"/);
+  assert.match(match.innerHTML, assignAllToNyra);
   match.click('settle', undefined, 'data-amount="7"');
   assert.equal(savedMatch().players[1].hp, nyra.players[1].hp);
 
