@@ -1,6 +1,13 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.141. This patch builds on 0.53.140.
+Current version is Playtest 0.53.142. This patch builds on 0.53.141.
+
+## Book of Vishanti and Nyra
+
+The Book of Vishanti shortcut in Doctor Strange’s permanent token area
+shows the live prepared Spell count and opens Hero details at the prepared
+Spells section. The individual Spell cards open in the existing card viewer.
+The all-damage assignment button for Nyra uses her companion icon.
 
 ## Available Effects and Blind
 

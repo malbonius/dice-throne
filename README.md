@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.141
+# Dice Throne Offline — Playtest 0.53.142
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,13 +9,14 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.141 (Mobile ability order)
+## Latest update — 0.53.142 (Book of Vishanti and Nyra)
 
-Apply over 0.53.140.
+Apply over 0.53.141.
 
-- On mobile and tablet, both sides of the ability list read down each board
-  column, starting with the left column. This keeps Shadow Thief’s two
-  straights next to each other.
+- Doctor Strange’s Book of Vishanti shows a prepared Spell count in the
+  permanent token area. Select it to open the prepared Spells in Hero details.
+- Huntress’s damage assignment screen shows Nyra’s icon on the button that
+  assigns all incoming damage to Nyra.
 
 ## Previous releases
 
@@ -23,6 +24,7 @@ Apply over 0.53.140.
 
 | Version | Summary |
 |---|---|
+| 0.53.141 | Read both sides of the mobile and tablet ability list down each column, keeping Shadow Thief’s straights together. |
 | 0.53.140 | Stacked Available Effects in narrow layouts and kept the Blind die tray visible through the roll and responses. |
 | 0.53.139 | Grouped Forgemaster’s armour choices by piece, with live totals and a Double both shortcut. |
 | 0.53.138 | Added a live preview of Huntress and Nyra’s damage shares before spending Nyra’s Bond. |
