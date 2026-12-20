@@ -1951,6 +1951,7 @@ function checkMatchInterface() {
 
   const abilityCoverage = vm.runInContext(`(() => {
     const previous = state;
+    const panelOrder=['top-left','bottom-left','top-right','bottom-right'];
     let total = 0;
     let displayed = 0, desktopDisplayed = 0;
     const unmapped=[], indexMismatches=[], desktopMismatches=[], omissions=[];
@@ -1967,7 +1968,8 @@ function checkMatchInterface() {
             state = {rules,players: [{hero, ...form, upgrades: equipped}]};
             const abilities=abilitiesFor(state,0);
             const groups=offenceBoardGroups(state,0,abilities);
-            const ordered=[...groups.sides.flatMap(side=>side.flatMap(panel=>panel.abilities)),
+            const ordered=[...groups.sides.flatMap(side=>panelOrder.flatMap(position=>
+              side.find(panel=>panel.position===position)?.abilities??[])),
               ...groups.other,...groups.ultimate];
             total += abilities.length;
             if(groups.other.length)unmapped.push([hero,form,equipped,groups.other.map(a=>a.name)]);
@@ -1978,12 +1980,11 @@ function checkMatchInterface() {
             const indices=[...markup.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
             if(indices.length!==ordered.length||indices.some((index,i)=>abilities[index]!==ordered[i]))
               indexMismatches.push([hero,form,equipped,indices,ordered.map(a=>a.name)]);
-            const desktopOrder=[...groups.sides.flatMap(side=>offenceBoardColumns(side).flatMap(column=>column.flatMap(panel=>panel.abilities))),...groups.other,...groups.ultimate];
             const wide=offenceAbilities(0,abilities.map(a=>a.name),true);
             desktopDisplayed += (wide.match(/class="ability-requirement">[^<]+/g) ?? []).length;
             const wideIndices=[...wide.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
-            if(wideIndices.length!==ordered.length||new Set(wideIndices).size!==ordered.length||wideIndices.some((index,i)=>abilities[index]!==desktopOrder[i]))
-              desktopMismatches.push([hero,form,equipped,wideIndices,desktopOrder.map(a=>a.name)]);
+            if(wideIndices.length!==ordered.length||new Set(wideIndices).size!==ordered.length||wideIndices.some((index,i)=>abilities[index]!==ordered[i]))
+              desktopMismatches.push([hero,form,equipped,wideIndices,ordered.map(a=>a.name)]);
           }
         }
       }
@@ -2067,7 +2068,7 @@ function checkMatchInterface() {
   match.querySelector=selector=>selector==='.abilities[data-ability-seat]'?list:selector==='.abilities [data-ability="0"]'?{focus:options=>{focused=options.preventScroll===true;}}:originalQuery.call(match,selector);
   globals.document.activeElement=mockAbility;
   const oldState=vm.runInContext('state',context);
-  const resizing=start(engine,[37,0]);resizing.stage='offence';
+  const resizing=start(engine,[3,0]);resizing.stage='offence';
   context.resizing=resizing;
   vm.runInContext('state=resizing;',context);
   const beforeResize=plain(resizing);
@@ -2082,7 +2083,8 @@ function checkMatchInterface() {
     list.dataset.boardLayout='desktop';abilityMedia.matches=false;abilityMedia.change();
     assert.match(list.outerHTML,/data-board-layout="mobile"/);
     assert.doesNotMatch(list.outerHTML,/data-board-column=/);
-    assert.ok(list.outerHTML.indexOf('Sass')<list.outerHTML.indexOf('Leach'));
+    const leftNames=[...list.outerHTML.matchAll(/class="ability-name">([^<]+)<\/strong>/g)].slice(0,4).map(([,name])=>name);
+    assert.deepEqual(leftNames,['Dagger Strike','Pickpocket','Shifty Strike','Insidious Strike']);
     assert.deepEqual(plain(vm.runInContext('state',context)),beforeResize);
     assert.equal(storage.get('dice-throne-card-pilot-v2'),savedBeforeResize);
   } finally {
@@ -2158,6 +2160,8 @@ function checkMatchInterface() {
   krampusMatch.players[0].upgrades.Scavenge = 20;
   context.testMatch = plain(krampusMatch);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  const krampusLeftNames=[...match.innerHTML.matchAll(/class="ability-name">([^<]+)<\/strong>/g)].slice(0,4).map(([,name])=>name);
+  assert.deepEqual(krampusLeftNames,['Swat','Bad Tidings','Scavenge II','Rotter']);
   const rejectDrawMarkup = /<button[^>]*data-action="open-deck"[^>]*data-location="rejects"[^>]*><img src="rejects-back\.webp" alt="">Draw pile: 5<\/button>/;
   assert.doesNotMatch(match.innerHTML.match(/<div class="inventory">[\s\S]*?<\/div>/)[0],/rejects-back/);
   assert.match(match.innerHTML,/<details[^>]*data-disclosure="rejects-0"[\s\S]*?<div class="reject-piles">/);
@@ -2457,7 +2461,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.140');
+  assert.equal(download.json.gameVersion, '0.53.141');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
