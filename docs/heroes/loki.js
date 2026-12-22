@@ -128,7 +128,20 @@ const loki=(()=>{
    if(type==='lokiChoose'||type==='lokiSkip'){
     const st=s.lokiTask,t=st.queue[0],choice=options(s)[action.choice];
     if(type==='lokiSkip'){if(!t.optional)return previous;st.queue.shift();}
-    else {if(!choice)return previous;if(t.kind==='bags'){give(s,choice.target,st.seat);s.log.unshift(`${heroNames(s)[st.seat]} chooses ${heroNames(s)[choice.target]} to gain Bag of Tricks.`);}else{const p=s.players[t.target];(p.boundAbilities??=[]).push({id:serial(s),key:choice.key});sync(p);s.log.unshift(`${heroNames(s)[st.seat]} makes ${choice.key} Spellbound on ${heroNames(s)[t.target]}.`);}t.left--;}
+    else {
+     if(!choice)return previous;
+     if(t.kind==='bags'){
+      give(s,choice.target,st.seat);
+      s.log.unshift(`${heroNames(s)[st.seat]} chooses ${heroNames(s)[choice.target]} to gain Bag of Tricks.`);
+     }else{
+      const p=s.players[t.target],before=mechanicBalance(p,'spellbound');
+      (p.boundAbilities??=[]).push({id:serial(s),key:choice.key});
+      sync(p);
+      mechanicGrant(p,'spellbound',before,st.seat);
+      s.log.unshift(`${heroNames(s)[st.seat]} makes ${choice.key} Spellbound on ${heroNames(s)[t.target]}.`);
+     }
+     t.left--;
+    }
     pump(s);
    }
    if(type==='rollTrickBag'){

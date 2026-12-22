@@ -63,7 +63,7 @@ const doctorStrange=(()=>{
    }
    st.queue.shift();
    if(t.kind==='gain')grantStatus(p,t.status,t.amount);
-   if(t.kind==='bands')grantStatus(s.players[1-st.seat],'crimsonBands');
+   if(t.kind==='bands')grantStatus(s.players[1-st.seat],'crimsonBands',1,st.seat);
    if(t.kind==='loseCP')setTrackedCP(s.players[1-st.seat], Math.max(0,s.players[1-st.seat].cp-1));
    if(t.kind==='cp')gainCP(p,t.amount);
    if(t.kind==='bonus')bonus(s,t.amount);
@@ -82,7 +82,7 @@ const doctorStrange=(()=>{
   }
   s.strangeTask=null;s.stage=st.resume;
  }
- function earlyBands(s){const h=s.pending;if(!h.strangeBandsApplied){h.strangeBandsPrior=!!s.players[1-s.active].crimsonBands;h.strangeBandsApplied=true;grantStatus(s.players[1-s.active],'crimsonBands');}}
+ function earlyBands(s){const h=s.pending;if(!h.strangeBandsApplied){h.strangeBandsPrior=!!s.players[1-s.active].crimsonBands;h.strangeBandsApplied=true;grantStatus(s.players[1-s.active],'crimsonBands',1,s.active);}}
  return {
   leafletPositives: {premonition: true, dejaVu: true},
   id,board,upgrades:[],cards,promoId:33,startingSpell:27,spells,isSpell,earlyBands,canPrepare,canDeja,bandsBlocks,begin,options,pump,

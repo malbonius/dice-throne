@@ -116,7 +116,7 @@ const iceman=(()=>{
   cardRollSize:card=>[25,26,29,33].includes(card)?1:0,
   resolveCardRoll({id:card,s,seat,p,dice,counts,drawCards,random}){
    if(card===25){gain(s,seat,Math.ceil(dice[0]/2),card);return true;}
-   if(card===26){if(counts.Ice)grantStatus(s.players[1-seat],'diceCube',2);if(counts.Slide)gainCP(p,3);if(counts.Frost)drawCards(p,2,random,card);return true;}
+   if(card===26){if(counts.Ice)grantStatus(s.players[1-seat],'diceCube',2,seat);if(counts.Slide)gainCP(p,3);if(counts.Frost)drawCards(p,2,random,card);return true;}
    if(card===29){const n=counts.Ice?3:counts.Slide?4:counts.Frost?5:0;if(n)begin(s,seat,[{kind:'store',left:n}],s.stage,{exclude:card});return true;}
    if(card===33){if(counts.Frost)grantStatus(p,'glide');else drawCards(p,1,random,card);return true;}
    return false;

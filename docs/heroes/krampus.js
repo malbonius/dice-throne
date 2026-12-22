@@ -62,7 +62,7 @@ const krampus=(()=>{
  function printed(s,random){const h=s.pending,r=h.krampus;if(r.printed)return;r.printed=true;const q=[];if(r.gifts)q.push({kind:'gift',amount:r.gifts});if(r.draw)q.push({kind:'draw',amount:r.draw});if(r.coal)q.push({kind:'coal',amount:r.coal,board:true});if(r.cp)q.push({kind:'cp',amount:r.cp});if(r.cards)q.push({kind:'cards',amount:r.cards});if(r.bad)q.push({kind:'bad'});if(r.rejection)q.push({kind:'rejection'});if(r.free)q.push({kind:'free'});begin(s,s.active,q,'krampusPrepared',random,true);}
  function effect(s,c,random){const up=s.pending.krampus.rotterUp,q=[];if(c.Switch)q.push({kind:'coal',amount:up?c.Switch:1,board:true});if(up&&c.Jingle)q.push({kind:'heal',amount:c.Jingle});if(c.Present)q.push({kind:'gift',amount:up?c.Present:1});if(c.Horns)q.push({kind:'draw',amount:up?c.Horns:1});begin(s,s.active,q,'krampusResolved',random,true);}
  function damage(s,n){const h=s.pending;if(h.grossDamage===undefined){h.damage+=n;h.krampusModifiers=(h.krampusModifiers??0)+n;}else{h.grossDamage+=n;updateDamage(h);}}
- function activate(s,seat,reject,free=false){const p=s.players[seat];(p.rejectUsed??={})[reject]=s.turn;const resume=s.stage;s.krampusActivation={seat,reject,free,resume,multiplier:1,bonus:0,locked:!!attackLocked(s)};s.stage='krampusActivation';if(reject===2)psylocke.withoutAbility(s,()=>grantStatus(s.players[1-seat],'coal',2));}
+ function activate(s,seat,reject,free=false){const p=s.players[seat];(p.rejectUsed??={})[reject]=s.turn;const resume=s.stage;s.krampusActivation={seat,reject,free,resume,multiplier:1,bonus:0,locked:!!attackLocked(s)};s.stage='krampusActivation';if(reject===2)psylocke.withoutAbility(s,()=>grantStatus(s.players[1-seat],'coal',2,seat));}
  function finish(s){const a=s.krampusActivation,p=s.players[a.seat],h=s.pending;s.stage=a.resume;
   if(a.reject===0)damage(s,3);
   if(a.reject===1){h.prevention=(h.prevention??0)+3;updateDamage(h);}
@@ -76,7 +76,7 @@ const krampus=(()=>{
   initialize(s,seat,random=Math.random){const p=s.players[seat];Object.assign(p,{gift:0,coal:0,rejectDeck:shuffle([0,1,2,3,4,5],random),rejectDiscard:[],rejects:[],rejectUsed:{}});rawDraw(s,seat,1,random);},
   complexity: 4,
   defenceDiceCount:p=>p.upgrades?.defence?4:3,
-  resolveDefence({state:s,seat,defender:p,counts:c}){if((c.Switch??0)>=2)grantStatus(s.players[1-seat],'coal');if(p.upgrades?.defence&&c.Jingle)setTrackedHealth(p, bounded(p.hp+1,60));if(c.Horns)s.pending.returnDamage+=p.rejects.length;if(c.Present)grantStatus(p,'gift');return 'damage';},
+  resolveDefence({state:s,seat,defender:p,counts:c}){if((c.Switch??0)>=2)grantStatus(s.players[1-seat],'coal',1,seat);if(p.upgrades?.defence&&c.Jingle)setTrackedHealth(p, bounded(p.hp+1,60));if(c.Horns)s.pending.returnDamage+=p.rejects.length;if(c.Present)grantStatus(p,'gift');return 'damage';},
   cardChoices(card,{s,seat,one}){const a=s.krampusActivation;if(card===27)return s.players[seat].gift?one:[];
    if([28,29,30,31].includes(card)){if(!a||a.seat!==seat)return [];if(card===28)return a.reject===4?one:[];if(card===29)return a.reject===2?one:[];if(card===30)return a.reject===0&&(s.players[1-seat].coal??0)>=2?one:[];return !a.free?one:[];}return one;
   },

@@ -187,7 +187,7 @@ const cursedPirate = (() => {
     },
     applyCard({id:card,s,seat,p,opponent,choice,bounded,grantPirateStatus,drawCards,random,startSideDamage}) {
       if (targetStatus[card]) {
-        grantPirateStatus(s,1-seat,targetStatus[card]);
+        grantPirateStatus(s,1-seat,targetStatus[card],false,seat);
         return true;
       }
       switch (card) {
@@ -230,17 +230,17 @@ const cursedPirate = (() => {
       if (card===28) {
         if (counts.Cutlass) startSideDamage(s,1-seat,2,'Swashbuckle!',false,{},seat);
         else if (counts.Booty) drawCards(p,2,random,card);
-        else grantPirateStatus(s,1-seat,'powderKeg');
+        else grantPirateStatus(s,1-seat,'powderKeg',false,seat);
       }
       if (card===30) {
         addAttackDamage(hit,counts.Cutlass??0);
         if ((counts.Cutlass??0)>=3) {
           if (s.stage==='targeting') grantAttackStatus(s,opponent,'powderKeg',1,seat);
-          else grantPirateStatus(s,1-seat,'powderKeg',true);
+          else grantPirateStatus(s,1-seat,'powderKeg',true,seat);
         }
       }
       if (card===promoId) {
-        if (counts.Skull) grantPirateStatus(s,1-seat,'parlay');
+        if (counts.Skull) grantPirateStatus(s,1-seat,'parlay',false,seat);
         else drawCards(p,1,random,card);
       }
     },

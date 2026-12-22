@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.145';
+const gameVersion = '0.53.146';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -5943,7 +5943,7 @@ function captureCompletedResult(){
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
     if(state.matchAchievementPeaks){
-     try{candidate.telemetryAchievementPeaks=DTBridge.validateAchievementPeaks({v:1,players:state.matchAchievementPeaks.players});}
+     try{candidate.telemetryAchievementPeaks=DTBridge.validateAchievementPeaks(matchAchievementPacket(state));}
      catch{/* retain base telemetry */}
     }
     // For Phase 4, preserve the entire payload. File transfer is used only

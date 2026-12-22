@@ -62,8 +62,8 @@ const rogue=(()=>{
   drive(s,seat,amount){if(heroId(s,seat)===id&&s.players[seat].hp>0&&s.pending?.attack&&!s.pending.stun&&!s.pending.ultimate&&!attackLocked(s)&&amount>0)psylocke.withoutAbility(s,()=>rawGain(s.players[seat],amount>=7?'ionicEnergy2':'ionicEnergy'));},
   cardChoices(card,{s,seat,one}){if(card===31)return cloudy(s,seat)?one:[];if(card===32){const c=sugah(s);return c?c.dice.flatMap((v,index)=>[1,2,3,4,5,6].filter(to=>to!==v).map(to=>({index,to,label:`${heroNames(s)[dieOwner(c,index)]}’s die ${index+1}: ${v} → ${to}`}))):[];}return one;},
   applyCard({id:card,s,seat,p,choice,roll,random}){
-   if(card===26){grantStatus(s.players[1-seat],'influence');drawCards(p,1,random,card);return true;}
-   if(card===27){grantStatus(s.players[1-seat],'influence');s.cardRoll={seat,roller:1-seat,id:card,dice:rollBatch(roll,s.players[1-seat].influence??0,undefined,{seat,id:card},{owner:1-seat,actor:seat,source:'Influence'})};return true;}
+   if(card===26){grantStatus(s.players[1-seat],'influence',1,seat);drawCards(p,1,random,card);return true;}
+   if(card===27){grantStatus(s.players[1-seat],'influence',1,seat);s.cardRoll={seat,roller:1-seat,id:card,dice:rollBatch(roll,s.players[1-seat].influence??0,undefined,{seat,id:card},{owner:1-seat,actor:seat,source:'Influence'})};return true;}
    if(card===28){p.ionicCap=cap(p)+1;return false;}
    if(card===29){grantStatus(p,'skyward');gain(s,seat,0,1);return true;}
    if(card===30){p.ionicLimitTurn=s.turn;gain(s,seat,0,1);return true;}

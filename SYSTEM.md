@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.145. This patch builds on 0.53.144.
+Current version is Playtest 0.53.146. This patch builds on 0.53.145.
+
+## Healing and token records
+
+Tracked games carry optional healing fields in the existing v1 results
+packet. The engine adds actual positive Health changes from healing,
+excluding Health transfers and resurrection. Per-turn healing adds each
+committed transition's gain to the turn in which it settles, and keeps the
+turn with the largest total. Saved games started before the patch keep
+their existing coverage. Card and ability grant telemetry includes more
+explicit source seats for opponent token records.
 
 ## Cancel pending activations
 

@@ -407,7 +407,13 @@ function matchDefencePacket(s){
 // Statistics are optional and travel with the cloned engine state. No observer,
 // logging side effect or global counter: discarded preview transitions cannot count.
 function setTrackedHealth(player,value,category,source){
- if(value>player.hp)mechanicMeasure(player,category??player.matchMechanicContext?.[0]??"Unclassified",source??player.matchMechanicContext?.[1]??"Unattributed healing","Health restored",value-player.hp);
+ if(value>player.hp){
+  const healing=value-player.hp;
+  const kind=category??player.matchMechanicContext?.[0]??"Unclassified";
+  const name=source??player.matchMechanicContext?.[1]??"Unattributed healing";
+  mechanicMeasure(player,kind,name,"Health restored",healing);
+  if(player.matchHealing&&kind!=='Health transfer'&&name!=='Resurrect')player.matchHealing.total+=healing;
+ }
  const stats=player.matchTelemetry;
  if(stats){const change=value-player.hp;if(change>0){stats.hpGained+=change;formMeasure(player,'Health gained',change);}else{stats.hpLost-=change;formMeasure(player,'Health lost',-change);}stats.lowestHp=Math.min(stats.lowestHp,value);}
  player.hp=value;
@@ -424,6 +430,7 @@ function startMatchTelemetry(state){
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
  for(const [i,p] of state.players.entries()){
   p.matchCardDetail=[];p.matchCPDetail=[];p.matchDamageOrigins={};
+  p.matchHealing={total:0,turn:0,turnTotal:0,peak:[0,0]};
   mechanicStart(p,i);p.matchRemovals=[];
   if(boardFormIndex(p)!==null){p.matchForms={rows:[],abilities:[],changes:[],turn:null,visited:[]};formMeasure(p,'Games started in form');}
   p.matchTelemetry={hpLost:0,hpGained:0,lowestHp:p.hp,prevented:0,primaryDealt:0,primaryReceived:0,returnReceived:0,sideReceived:0,upkeepReceived:0,drawn:0,played:0,sold:0,cardCP:0,cpGained:0,cpLost:0,cpSpent:0,effectCP:0,upgrades:0,activationAttempts:[0,0,0,0],defensiveFaces:[0,0,0,0,0,0],turnsTaken:Number(state.active===i),defenceAttempts:0,activated:0,failed:0,abilities:[],offensiveAttempts:0,offensiveRerolls:0,offensiveFaces:[0,0,0,0,0,0],declared:0,emptyRolls:0};
@@ -504,6 +511,15 @@ function observeMatchTelemetry(previous,next,action){
  mechanicObserve(previous,next,action);
  defenceObserve(previous,next,action);
  removalObserve(previous,next,action);
+ for(const [seat,player] of next.players.entries()){
+  const healing=player.matchHealing;
+  const gained=healing&&healing.total-previous.players[seat].matchHealing?.total;
+  if(!(gained>0))continue;
+  // End-of-turn effects settle before the active seat and turn advance.
+  if(healing.turn!==previous.turn){healing.turn=previous.turn;healing.turnTotal=0;}
+  healing.turnTotal+=gained;
+  if(healing.turnTotal>healing.peak[0])healing.peak=[healing.turnTotal,healing.turn];
+ }
  for(let i=0;i<2;i++)current.maxDeficit[i]=Math.max(current.maxDeficit[i],next.players[1-i].hp-next.players[i].hp);
  if(next.turn!==previous.turn)telemetryAdd(next.players[next.active],'turnsTaken');
  if(next.turn!==previous.turn||next.stage==='finished'&&previous.stage!=='finished'){
@@ -514,6 +530,16 @@ function observeMatchTelemetry(previous,next,action){
   else {current.timeline[current.timeline.length-1]=point;current.truncated=true;}
  }
  return next;
+}
+function matchAchievementPacket(state){
+ if(!state.matchAchievementPeaks)return undefined;
+ const hasHealing=state.players.every(p=>p.matchHealing);
+ const players=state.matchAchievementPeaks.players.map((peaks,seat)=>{
+  if(!hasHealing)return peaks;
+  const {total,peak}=state.players[seat].matchHealing;
+  return {...peaks,healing:total,turnHealing:peak};
+ });
+ return {v:1,players};
 }
 function matchTelemetryPacket(state){
  if(!state.telemetry||state.players.some(p=>!p.matchTelemetry))return undefined;

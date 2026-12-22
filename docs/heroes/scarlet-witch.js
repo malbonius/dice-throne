@@ -51,7 +51,7 @@ const scarletWitch=(()=>{
   const once=(key)=>{if(seen[key])return false;seen[key]=true;return true;};
   if(c.Warp&&(up||once('Warp')))h.damage+=2*(up?c.Warp:1);
   if(c.Chaos&&(up||once('Chaos')))grantStatus(p,'probabilityManipulation',up?c.Chaos:1);
-  if(c.Spell&&once('Spell')){h.realityWarp=true;h.scarletWarpPrior=!!s.players[1-s.active].realityWarp;h.scarletWarpApplied=true;grantStatus(s.players[1-s.active],'realityWarp');}
+  if(c.Spell&&once('Spell')){h.realityWarp=true;h.scarletWarpPrior=!!s.players[1-s.active].realityWarp;h.scarletWarpApplied=true;grantStatus(s.players[1-s.active],'realityWarp',1,s.active);}
   const crowns=effective.flatMap((value,index)=>value===6?[index]:[]);
   // "On" resolves once for base Jinx; Jinx II resolves every Crown.
   const again=crowns.length&&(up||once('Crown'))?(up?crowns:crowns.slice(0,1)):[];
@@ -114,7 +114,7 @@ const scarletWitch=(()=>{
   },
   cardRollSize(card){return card===28?5:[32,33].includes(card)?1:0;},
   resolveCardRoll({id:card,s,seat,p,dice,counts,drawCards,random}){
-   if(card===28){blackPanther.prevent(s,seat,counts.Warp??0,blackPanther.incoming(s,seat));if((counts.Crown??0)>=2)grantStatus(s.players[1-seat],'realityWarp');}
+   if(card===28){blackPanther.prevent(s,seat,counts.Warp??0,blackPanther.incoming(s,seat));if((counts.Crown??0)>=2)grantStatus(s.players[1-seat],'realityWarp',1,seat);}
    if(card===32&&dice[0])grantStatus(p,'crackle',dice[0]%2?2:1);
    if(card===33){if(counts.Crown){grantStatus(p,'conjure');grantStatus(p,'probabilityManipulation');grantStatus(p,'crackle');}else drawCards(p,1,random,card);}
    return true;

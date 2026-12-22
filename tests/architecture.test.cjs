@@ -2492,7 +2492,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.145');
+  assert.equal(download.json.gameVersion, '0.53.146');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -5661,8 +5661,8 @@ function checkMatchInterface() {
   const captured=outbox().pending.at(-1);
   assert.equal(captured.link.ticketId,'ticket-result');assert.equal(captured.outcome,'samurai');
   assert.deepEqual(captured.telemetryAchievementPeaks,{v:1,players:[
-    {turnDamage:[0,0],prevention:[2,17],returned:[0,0]},
-    {turnDamage:[9,17],prevention:[0,0],returned:[0,0]}
+    {turnDamage:[0,0],prevention:[2,17],returned:[0,0],healing:0,turnHealing:[0,0]},
+    {turnDamage:[9,17],prevention:[0,0],returned:[0,0],healing:0,turnHealing:[0,0]}
   ]});
   assert.deepEqual(plain(bridge.read(new URL(bridge.url(captured,'result')).hash,'result')).telemetryAchievementPeaks,captured.telemetryAchievementPeaks);
   assert.equal(captured.starterId,'samurai');assert.deepEqual(captured.health,[0,7]);assert.deepEqual(captured.cp,[2,4]);assert.equal(captured.turns,17);assert.equal(captured.testUsed,false);assert.equal(captured.telemetry.v,1);assert.equal(captured.telemetryDetail.v,1);assert.ok(bridge.decodeDetail(captured.telemetryDetail));assert.deepEqual(captured.telemetry.timeline.at(-1),[17,0,7]);assert.deepEqual(captured.telemetry.players.map(p=>p.hpLost),linked.health.map((hp,i)=>hp-[0,7][i]));

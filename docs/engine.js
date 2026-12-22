@@ -101,6 +101,7 @@ const grantStatusRaw = (p,key,amount=1,sourceSeat)=>{
 const removeStatusRaw = (p,key,tokenId)=>{if(alchemist.types.includes(key)){alchemist.remove(p,key,tokenId);return;}if(key==='spellbound'){loki.removeBound(p,tokenId);return;}if(key==='bagOfTricks'){loki.removeBag(p,tokenId);return;}if(key==='covertOps'||key==='cosmicRay')return;if(key==='timeBomb'){blackWidow.removeBomb(p,tokenId);return;}p[key]=statusCap(p,key)>1?Math.max(0,(p[key]||0)-1):false;if(key==='shadows')p.shadowsStarted=false;if(key==='chi')p.chiFresh=Math.max(0,(p.chiFresh??0)-1);};
 
 const grantStatus=(p,key,amount=1,sourceSeat)=>{const before=mechanicBalance(p,key);grantStatusRaw(p,key,amount,sourceSeat);mechanicGrant(p,key,before,sourceSeat);};
+const cardStatusGrant=seat=>(player,key,amount,sourceSeat=seat)=>grantStatus(player,key,amount,sourceSeat);
 const removeStatus=(p,key,tokenId,reason,actor,source)=>removalCapture(p,key,()=>{const before=mechanicBalance(p,key);removeStatusRaw(p,key,tokenId);mechanicRemoval(p,key,before);},reason,actor,source);
 
 function shuffle(cards,random) {
@@ -864,11 +865,12 @@ function completeCardRollRaw(s,roll,random,add){
   return;
  }
  const rules = heroRoster[hero];
+ const grantCardStatus=cardStatusGrant(seat);
  if (id === 3) gainCP(p,Math.ceil(dice[0] / 2));
- if (rules.resolveCardRoll?.({id,dice,p,opponent,counts,hit,s,seat,target,bounded,updateDamage,grantStatus,gainBloodPower,gainTactical,gainGrim,stealNecroHealth,grantAttackStatus,queueGrowth,startSideDamage,grantPirateStatus,drawCards,discardRandom,random,seatCard,add})) return;
+ if (rules.resolveCardRoll?.({id,dice,p,opponent,counts,hit,s,seat,target,bounded,updateDamage,grantStatus:grantCardStatus,gainBloodPower,gainTactical,gainGrim,stealNecroHealth,grantAttackStatus,queueGrowth,startSideDamage,grantPirateStatus,drawCards,discardRandom,random,seatCard,add})) return;
  if (id === (rules.promoId??33) &&hero!==cursedPirate.id&&hero!==artificer.id&&hero!==seraph.id&&hero!==vampireLord.id&&hero!==gunslinger.id&&hero!==samurai.id&&hero!==tactician.id&&hero!==huntress.id&&hero!==headlessHorseman.id&&hero!==necromancer.id&&hero!==paleLady.id&&hero!==raveness.id&&hero!==druid.id&&hero!==duelist.id&&hero!==forgemaster.id&&hero!==sunElf.id&&hero!==blackPanther.id&&hero!==blackWidow.id&&hero!==captainMarvel.id&&hero!==doctorStrange.id&&hero!==loki.id&&hero!==scarletWitch.id&&hero!==spiderMan.id&&hero!==thor.id&&hero!==cyclops.id&&hero!==gambit.id&&hero!==iceman.id&&hero!==jeanGrey.id&&hero!==psylocke.id&&hero!==rogue.id&&hero!==storm.id&&hero!==wolverine.id&&hero!==alchemist.id&&hero!==krampus.id&&hero!==mysticBrawler.id&&hero!==santa.id&&hero!==deadpool.id) {
   if (dice[0] !== 6) drawCards(p,1,random,id);
-  else rules.resolvePromo({p,opponent,s,seat,bounded,grantStatus,statusCap,queueGrowth});
+  else rules.resolvePromo({p,opponent,s,seat,bounded,grantStatus:grantCardStatus,statusCap,queueGrowth});
  }
  add(`${seatCard(s,seat,id).name} resolves with ${dice.join(', ')}.`);
 }
@@ -948,7 +950,7 @@ function applyCardRaw(s,seat,id,choice,roll,random,add,bypassSanta=false) {
   return;
  }
  const rules = heroRoster[hero];
- const card = {id,s,names,seat,p,opponent,c,choice,bounded,grantStatus,gainBloodPower,gainTactical,gainGrim,statusCap,updateDamage,discardRandom,drawCards,random,paladinBuffs,discardSpirits,spiritTypes,spiritTotal,queueGrowth,startSideDamage,grantPirateStatus,grantAttackStatus,add,seatCard,roll};
+ const card = {id,s,names,seat,p,opponent,c,choice,bounded,grantStatus:cardStatusGrant(seat),gainBloodPower,gainTactical,gainGrim,statusCap,updateDamage,discardRandom,drawCards,random,paladinBuffs,discardSpirits,spiritTypes,spiritTotal,queueGrowth,startSideDamage,grantPirateStatus,grantAttackStatus,add,seatCard,roll};
  if (rules.applyCard?.(card)) return;
  const rollSize = id === 3 || id === 33 && hero!==cursedPirate.id && hero!==artificer.id && hero!==seraph.id && hero!==vampireLord.id && hero!==gunslinger.id && hero!==samurai.id && hero!==tactician.id && hero!==huntress.id && hero!==headlessHorseman.id && hero!==necromancer.id&&hero!==paleLady.id&&hero!==raveness.id&&hero!==druid.id&&hero!==duelist.id&&hero!==forgemaster.id&&hero!==sunElf.id&&hero!==blackPanther.id&&hero!==blackWidow.id&&hero!==captainMarvel.id&&hero!==doctorStrange.id&&hero!==loki.id&&hero!==scarletWitch.id&&hero!==spiderMan.id&&hero!==thor.id&&hero!==cyclops.id&&hero!==gambit.id&&hero!==iceman.id&&hero!==jeanGrey.id&&hero!==psylocke.id&&hero!==rogue.id&&hero!==storm.id&&hero!==wolverine.id&&hero!==alchemist.id&&hero!==krampus.id&&hero!==mysticBrawler.id&&hero!==santa.id&&hero!==deadpool.id ? 1 : rules.cardRollSize?.(id,{s,seat}) ?? 0;
  if(rollSize){
@@ -2168,14 +2170,14 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       p.jawsPrior=defender.prey??0;
       if(!p.dryadBlocked?.includes('prey')){
         if(p.jawsPrior===2&&!attacker.parlay)p.preyOverflow=1;
-        else grantStatus(defender,'prey');
+        else grantStatus(defender,'prey',1,state.active);
       }
       state.stage='effect';
       return;
     }
     if(cursedPirate.resolvePlankTarget(state))return;
     resolveOffensiveSelfEffects(p);
-    if(p.evasive)grantStatus(state.players[p.grantSeat],'evasive',p.evasive);
+    if(p.evasive)grantStatus(state.players[p.grantSeat],'evasive',p.evasive,state.active);
     if(p.cleanseGain)grantStatus(state.players[p.seraphTarget],'cleanse',p.cleanseGain);
     if(p.flightGain)grantStatus(state.players[p.seraphTarget],'flight',p.flightGain);
     gainMastery(p);
@@ -2389,7 +2391,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     if(p.wellsTarget){state.stage='attackWells';return;}
     if(p.spiritCost&&spiritTotal(attacker)){state.stage='spiritPayment';return;}
     if(p.overgrowth){state.stage='overgrowthWells';return;}
-    if(p.smoke)grantStatus(state.players[p.ninjaSeat??state.active],'smoke');
+    if(p.smoke)grantStatus(state.players[p.ninjaSeat??state.active],'smoke',1,state.active);
     p.smoke=false;
     resolveOffensiveSelfEffects(p);
     if(p.monkRewards){
@@ -2604,7 +2606,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
   }
   function addOverflowPrey(p){
     if(p.preyOverflow){
-      grantStatus(defender,'prey',p.preyOverflow);
+      grantStatus(defender,'prey',p.preyOverflow,state.active);
       delete p.preyOverflow;
     }
   }
@@ -2942,7 +2944,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
     case 'chooseWells':
       if(state.stage!=='defenceWells')psylocke.useAbility(state);
       if(![0,1].includes(action.target))return previous;
-      grantStatus(state.players[action.target],'wellspring');
+      grantStatus(state.players[action.target],'wellspring',1,state.stage==='defenceWells'?1-state.active:state.active);
       if(state.stage==='defenceWells')state.stage='damage';
       else {
         state.pending.wellsTarget=false;
@@ -3579,7 +3581,7 @@ function transitionCore(previous, action, roll, random, bypassResponse) {
       }
       if(p.retributionTarget){
         if(![0,1].includes(action.target))return previous;
-        grantStatus(state.players[action.target],'retribution');
+        grantStatus(state.players[action.target],'retribution',1,state.active);
       } else if(p.grantEvasive){
         if(![0,1].includes(action.target))return previous;
         p.grantSeat=action.target;

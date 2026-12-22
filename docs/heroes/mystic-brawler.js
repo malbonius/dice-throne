@@ -74,7 +74,7 @@ const mysticBrawler=(()=>{
   },
   cardRollSize:card=>({25:1,28:5,34:1})[card]??0,
   resolveCardRoll({id:card,s,seat,p,counts:c,random}){
-   if(card===25){if(c.Fist)grantStatus(s.players[1-seat],'concussion');if(c.Spirit)drawCards(p,2,random,card);if(c.Peak)begin(s,seat,[{kind:'strengths',left:2}],s.stage,random);return true;}
+   if(card===25){if(c.Fist)grantStatus(s.players[1-seat],'concussion',1,seat);if(c.Spirit)drawCards(p,2,random,card);if(c.Peak)begin(s,seat,[{kind:'strengths',left:2}],s.stage,random);return true;}
    if(card===28){damage(s,2*Math.floor((c.Fist??0)/2));return true;}
    if(card===34){if(c.Peak)begin(s,seat,[{kind:'strengths',left:3}],s.stage,random);else drawCards(p,1,random,card);return true;}return false;
   },

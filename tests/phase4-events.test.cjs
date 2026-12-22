@@ -72,3 +72,54 @@ test('achievement peaks record settled pools and attributed damage once across t
  run("detailDamage(s,1,'side','Legacy damage',0,3,3,3)");
  assert.equal(c.s.matchAchievementPeaks,undefined);
 });
+
+test('healing records add actual restored Health within a turn and survive reload',()=>{
+ c.s=make([7,0]);
+ c.s.stage='main1';
+ c.s.players[0].hp=55;
+ const heal=()=>run(`(()=>{
+  const cast=transition(s,{type:'wellspring',seat:0},()=>6,()=>.37,true);
+  return transition(cast,{type:'finishCardRoll'},()=>6,()=>.37,true);
+ })()`);
+ c.s.players[0].wellspring=true;
+ const first=heal();
+ assert.equal(first.players[0].hp,58);
+ assert.equal(c.s.players[0].matchHealing.total,0);
+ c.s=plain(first);
+ c.s.players[0].wellspring=true;
+ const second=heal();
+ assert.equal(second.players[0].hp,60);
+ assert.deepEqual(plain(second.players[0].matchHealing.peak),[5,1]);
+ c.s=plain(second);
+ const later=run(`(()=>{
+  s.turn=3;
+  s.players[0].hp=50;
+  s.players[0].wellspring=true;
+  return transition(transition(s,{type:'wellspring',seat:0},()=>6,()=>.37,true),
+   {type:'finishCardRoll'},()=>6,()=>.37,true);
+ })()`);
+ c.s=plain(later);
+ c.s.players[1].hp=0;
+ const packet=run(`(()=>{
+  const next=structuredClone(s);
+  setTrackedHealth(next.players[0],55,'Health transfer','Health steal');
+  setTrackedHealth(next.players[1],5,'Hero mechanic','Resurrect');
+  return DTBridge.validateAchievementPeaks(matchAchievementPacket(observeMatchTelemetry(s,next,{type:'settle'})));
+ })()`);
+ assert.deepEqual(plain(packet.players.map(p=>[p.healing,p.turnHealing])),[[8,[5,1]],[0,[0,0]]]);
+
+ for(const p of c.s.players)delete p.matchHealing;
+ assert.ok(run('matchAchievementPacket(s).players.every(p=>p.turnHealing===undefined&&p.healing===undefined)'));
+});
+
+test('card effects credit the card owner for an actual opponent grant at the stack limit',()=>{
+ c.s=make();
+ const grants=run(`(()=>{
+  s.stage='main1';
+  const add=()=>{};
+  applyCardRaw(s,0,29,{},()=>6,()=>.37,add);
+  applyCardRaw(s,0,29,{},()=>6,()=>.37,add);
+  return s.players[1].matchMechanicInflict;
+ })()`);
+ assert.deepEqual(plain(grants),[[0,'Concussion',1,1]]);
+});

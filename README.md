@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.145
+# Dice Throne Offline — Playtest 0.53.146
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,14 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.145 (Cancel pending activations)
+## Latest update — 0.53.146 (Healing and token records)
 
-Apply over 0.53.144.
+Apply over 0.53.145.
 
-- Cancel an optional card, effect or token that opens a dedicated screen before
-  its first roll or confirmed choice. Cancelling restores the original window,
-  card, costs and counters.
-- Hidden cards and random outcomes only appear after confirmation.
+- New tracked games export actual Health healed and the largest healing total
+  in one turn, with the turn number. Health transfers and resurrection are excluded.
+- More cards and abilities credit the player who granted a token to the opponent.
+- Tournament Manager 1.0.41 uses these results in Achievements.
 
 ## Previous releases
 
@@ -24,6 +24,7 @@ Apply over 0.53.144.
 
 | Version | Summary |
 |---|---|
+| 0.53.145 | Made dedicated activation screens cancellable until the first confirmed choice or roll. |
 | 0.53.144 | Moved Subversion! to the hand viewer and added peak damage tracking. |
 | 0.53.143 | Moved Cyclops’s Leadership count to the permanent token area and added current CP to the hand header. |
 | 0.53.142 | Added a Book of Vishanti shortcut with its prepared Spell count and put Nyra’s icon on her all-damage button. |
