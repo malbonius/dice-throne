@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.151';
+const gameVersion = '0.53.152';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;

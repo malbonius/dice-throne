@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.151. This patch builds on 0.53.150.
+Current version is Playtest 0.53.152. The cumulative patch applies over
+0.53.149, 0.53.150 or 0.53.151.
+
+## Offline update repair
+
+The 0.53.150 and 0.53.151 offline workers retained the 0.53.149 manifest
+hashes. An existing cache could therefore supply the 0.53.149 game to a
+newer worker. A fresh setup rejected the updated network files. The
+0.53.152 worker uses regenerated hashes for the cumulative release. The
+offline worker tests run the manifest generator in check mode so stale
+runtime hashes fail the normal test suite.
 
 ## Overgrowth Spirit picker
 

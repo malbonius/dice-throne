@@ -3,7 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
+const {execFileSync} = require('node:child_process');
 const {createHash, webcrypto} = require('node:crypto');
+test('the release manifest verifies every deployed file and matches the game version',()=>{
+  execFileSync(process.execPath,[path.join(__dirname,'../tools/build-offline-manifest.cjs'),'--check']);
+});
 const scope = 'https://example.test/dice-throne/';
 const prefix = 'dice-throne:'+scope+':';
 const shared = prefix+'verified-assets-v1';
