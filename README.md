@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.147
+# Dice Throne Offline — Playtest 0.53.148
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,15 +9,16 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.147 (Ability pickers and Potions)
+## Latest update — 0.53.148 (Board panels and ability requirements)
 
-Apply over 0.53.146.
+Apply over 0.53.147.
 
-- Desktop ability pickers use the Offensive Roll Phase board layout for The Lab,
-  Unearth, Spellbound and Storm's Lightning.
-- Attaching a Potion shows one choice per ability, with remaining capacity and
-  icons for attached Potions. Passivation occupies the lower-right panel.
-- Spending or removing Potions groups matching types attached to the same ability.
+- Desktop Offensive Roll Phase boards show passive abilities in purple and
+  defensive abilities in green at their printed positions.
+- The Lab, Spellbound, Unearth and Lightning pickers show roll requirements.
+  Passivation is labelled Defensive ability. The Lab hides zero-capacity
+  abilities in the mobile and tablet layout.
+- The Spellbound picker keeps existing bindings visible as disabled choices.
 
 ## Previous releases
 
@@ -25,6 +26,7 @@ Apply over 0.53.146.
 
 | Version | Summary |
 |---|---|
+| 0.53.147 | Used the board layout for desktop ability pickers and grouped potion choices by ability. |
 | 0.53.146 | Recorded actual healing, best healing in one turn and more opponent token grants for Tournament Manager achievements. |
 | 0.53.145 | Made dedicated activation screens cancellable until the first confirmed choice or roll. |
 | 0.53.144 | Moved Subversion! to the hand viewer and added peak damage tracking. |

@@ -2037,6 +2037,36 @@ function checkMatchInterface() {
   assert.deepEqual(boardLayout(3).sides[1],[['top-left',['Shadow Dance']],['bottom-left',['Carducopia']]]);
   assert.deepEqual(boardLayout(30).sides[1],[['top-left',['Ensnare','Ensnare (large straight)']],['top-right',['Venom Punch']]]);
 
+  const boardReferences=(hero,player={})=>{
+    context.layoutPlayer={hero,upgrades:{},...player};
+    return plain(vm.runInContext(`(()=>{
+      const view={players:[layoutPlayer]};
+      const references=abilityReferencePanels(view,0);
+      const {sides,other}=offenceBoardGroups(view,0,references);
+      return {sides:sides.map(side=>side.map(({position,abilities:[a]})=>[position,a.kind,a.label])),unmapped:other.length};
+    })()`,context));
+  };
+  for (let hero=0;hero<45;hero++) {
+    const {sides,unmapped}=boardReferences(hero);
+    assert.equal(unmapped,0);
+    assert.equal(sides.flat().filter(([,kind])=>kind==='defence').length,[3,30].includes(hero)?2:1);
+  }
+  assert.deepEqual(boardReferences(3).sides[1],[
+    ['top-right','defence','Shadow Defense'],['bottom-right','defence','Counter Strike']
+  ]);
+  assert.deepEqual(boardReferences(30).sides[1],[
+    ['bottom-left','defence','Counterpunch'],['bottom-right','defence','Spider-Sense']
+  ]);
+  assert.deepEqual(boardReferences(22).sides[0],[
+    ['bottom-left','passive','The Mines'],['bottom-right','passive','The Forge']
+  ]);
+  assert.deepEqual(boardReferences(40,{upgrades:{'The Lab':23}}).sides,[
+    [['bottom-left','passive','The Lab II']],[['bottom-right','defence','Passivation']]
+  ]);
+  assert.deepEqual(boardReferences(18,{werewolf:true}).sides,[
+    [['bottom-left','passive','Twilight']],[['bottom-right','defence','Backslash']]
+  ]);
+
   // Both breakpoints must agree: tablet rails stack above the decision
   // panel, and only the wide layout creates physical board columns.
   const layoutCSS=fs.readFileSync(path.join(docs,'match-ui.css'),'utf8');
@@ -2059,6 +2089,7 @@ function checkMatchInterface() {
   ]);
   // The same ordered controls remain in the DOM when the columns collapse.
   assert.match(layoutCSS,/\.ability-board-column \{ display: contents; \}/);
+  assert.match(layoutCSS,/@media \(width < 1280px\) \{\s*\.abilities \[data-desktop-only\] \{ display: none; \}/);
   const oldLayoutState=vm.runInContext('state',context);
   context.rogueLayout=start(engine,[37,0]);
   const rogueMarkup=vm.runInContext('state=rogueLayout; offenceAbilities(0);',context);
@@ -2461,7 +2492,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.147');
+  assert.equal(download.json.gameVersion, '0.53.148');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -2585,6 +2616,7 @@ function checkMatchInterface() {
   }
   assert.match(vm.runInContext('offenceAbilities(0)',context), /class="ability" disabled><span class="unearthed-heading"><strong class="ability-name">Black Shroud II<\/strong><small>Unearthed/);
   assert.match(vm.runInContext('offenceAbilities(0)',context), /class="ability" disabled><span class="unearthed-heading"><strong class="ability-name">Dark Hood<\/strong><small>Unearthed/);
+  assert.match(arenaMarkup(), /data-status="Shear"[^>]*><strong class="ability-name">Shear<\/strong>[^]*?3–5 Scythes[^]*?\+2 Corpses/);
   match.click('unearth',undefined,'data-status="Shear"');
   assert.equal(savedMatch().players[0].covered,'Shear');
   const updatedAbilities = vm.runInContext('offenceAbilities(0,["Reanimate","Black Shroud"])',context);
@@ -4555,13 +4587,18 @@ function checkMatchInterface() {
   const attachmentButtons = () => [...arenaMarkup().matchAll(/<button[^>]*data-action="alchemistChoice"[^]*?<\/button>/g)].map(([html])=>html);
   const attachmentFor = name => attachmentButtons().find(html=>html.includes(`>${name}</strong>`));
   assert.equal(attachmentButtons().length,7);
+  const desktopOnlyAttachments=[...arenaMarkup().matchAll(/data-board-panel="[^"]+" data-desktop-only>([^]*?)<\/div>/g)];
+  assert.deepEqual(desktopOnlyAttachments.map(([,html])=>html.match(/class="ability-name">([^<]+)/)[1]),['Hermetics','Diffusion']);
   assert.match(attachmentFor('Passivation'), /cleansitude\.webp[^]*1\/2 remaining/);
+  assert.match(attachmentFor('Passivation'), /data-ability-kind="defence"[^]*Defensive ability/);
   assert.match(attachmentFor('Transmute II'), /disabled/);
   assert.match(arenaMarkup(), /data-board-side="right"[^]*?data-board-panel="bottom-right"[^]*?Passivation/);
   match.click('back-to-potions');
   assert.deepEqual(savedMatch(), beforeAttachment);
   match.click('select-potion', undefined, 'data-status="punchify"');
   assert.match(attachmentFor('Transmute II'), /2\/2 remaining/);
+  assert.match(attachmentFor('Transmute II'), /3 × Solution \+ 2 × Composition/);
+  assert.match(attachmentFor('Diffusion'), /Small straight[^]*Large straight/);
   assert.match(attachmentFor('Catalyst'), /cleansitude\.webp[^]*1\/2 remaining/);
   assert.match(attachmentFor('Passivation'), /disabled/);
   assert.doesNotMatch(attachmentButtons().join(''), /slot \d/);
@@ -4621,7 +4658,7 @@ function checkMatchInterface() {
   assert.match(arenaMarkup(),/Chain Reaction II · 1 available/);
 
   const binding=showUiScenario([28,37],'lokiChoices',{
-    lokiTask:{seat:0,resume:'main1',queue:[{kind:'bind',left:1,target:1}]}
+    lokiTask:{seat:0,resume:'main1',queue:[{kind:'bind',left:2,target:1}]}
   });
   binding.players[1].upgrades.Brawl=19;
   redrawUiScenario();
@@ -4631,6 +4668,11 @@ function checkMatchInterface() {
   const bindChoice=vm.runInContext("loki.options(state).findIndex(choice=>choice.key==='Brawl')",context);
   match.click('lokiChoose',undefined,`data-choice="${bindChoice}"`);
   assert.equal(savedMatch().players[1].boundAbilities[0].key,'Brawl');
+  assert.match(arenaMarkup(),/data-action="lokiChoose"[^>]*data-choice="-1" disabled>[^]*?Brawl II[^]*?aria-label="Spellbound"[^]*?ability-requirement/);
+  assert.match(arenaMarkup(),/Absorption<\/strong>[^]*?Small straight[^]*?Large straight/);
+  const secondBind=vm.runInContext("loki.options(state).findIndex(choice=>choice.key==='Absorption')",context);
+  match.click('lokiChoose',undefined,`data-choice="${secondBind}"`);
+  assert.deepEqual(savedMatch().players[1].boundAbilities.map(binding=>binding.key),['Brawl','Absorption']);
 
   showUiScenario([0,38],'stormChoices',{
     stormTask:{seat:1,resume:'damage',queue:[{kind:'place',left:2,used:[],exclude:'Maelstrom'}]},
@@ -4638,6 +4680,7 @@ function checkMatchInterface() {
   });
   redrawUiScenario();
   assert.match(arenaMarkup(),/data-board-side="right"[^]*?data-board-panel="top-left"[^]*?Gust/);
+  assert.match(arenaMarkup(),/Gust<\/strong>[^]*?Small straight[^]*?Large straight/);
   assert.match(arenaMarkup(),/class="ability-board-ultimate"[^]*?Tempest!/);
   assert.doesNotMatch(arenaMarkup(),/data-status="Maelstrom"/);
   match.click('stormPlace',undefined,'data-status="Gust"');

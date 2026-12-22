@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.147';
+const gameVersion = '0.53.148';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -1542,11 +1542,18 @@ function abilityRequirement(ability) {
     const ranges = Array.from({length: 7 - length}, (_, index) => `${index + 1}–${index + length}`);
     return `${label} (${ranges.length > 1 ? ranges.slice(0, -1).join(', ') + ' or ' + ranges.at(-1) : ranges[0]})`;
   }
-  return Object.entries(ability.symbols).map(([symbol, count]) => `${count} × ${symbol}`).join(' + ');
+  return Object.entries(ability.symbols??{}).map(([symbol, count]) => `${count} × ${symbol}`).join(' + ');
 }
 
-function defenceKinds(seat) {
-  return heroRoster[heroId(state,seat)].defenceKinds ?? ['defence'];
+function abilityRollRequirement(ability) {
+  // Some abilities have several qualifying symbol counts printed above the effect.
+  const separator=ability.text?.indexOf(' · ') ?? -1;
+  const prefix=separator<0?'':ability.text.slice(0,separator);
+  return /^\d+(?:\+|\s*(?:[–/]\s*|or\s+)\d)/.test(prefix)?prefix:abilityRequirement(ability);
+}
+
+function defenceKinds(seat,view=state) {
+  return heroRoster[heroId(view,seat)].defenceKinds ?? ['defence'];
 }
 
 // Bounds as percentages of each full board scan, in roster order.
@@ -2079,74 +2086,82 @@ function potionAttachmentChoices(seat, choices) {
       const remaining=capacities[slot]-occupied.size;
       return abilityTargetButton('alchemistChoice',ability,choice?`data-choice="${choice.choiceIndex}"`:'disabled',
         `${remaining}/${capacities[slot]} remaining`,potionAbilityIcons(seat,slot));
-    })}
+    },Object.keys(capacities).filter(slot=>capacities[slot]===0))}
     ${button('back-to-potions','Choose a different Potion','class="potion-back"')}
   </div>`;
 }
 
-// The slots follow offencePanelPositions for each board side.
-// Null marks a printed passive or defensive panel. The renderer reads both
-// sides down each column while preserving abilitiesFor and saved indices.
+// The slots follow offencePanelPositions for each board side. The renderer
+// reads down each column while preserving abilitiesFor and saved indices.
+const passivePanel = name=>({name,kind:'passive'});
 const offenceBoardLayouts = [
   [['Smack','Sturdy Blow','Fortitude','Overpower'],['Mighty Blow','Reckless','Crit Bash']], // Barbarian
   [['Longbow','Demising Shot','Covered Shot','Exploding Arrow'],['Entangling Shot','Blinding Shot','Eclipse']], // Moon Elf
   [['Fireball','Burning Soul','Pyroblast','Combustion'],['Hot Streak','Ignite','Meteorite']], // Pyromancer
-  [['Dagger Strike','Shifty Strike','Pickpocket','Insidious Strike'],['Shadow Dance','Carducopia']], // Shadow Thief
+  [['Dagger Strike','Shifty Strike','Pickpocket','Insidious Strike'],['Shadow Dance','Carducopia','shadowDefence']], // Shadow Thief
   [['Fist Strike','Meditate','Combo Strike','Tempest Rush'],['Fist of Harmony','Fist of Tranquility','Lotus Strike']], // Monk
-  [[null,'Retaliate','Righteous Combat','Mighty Prayer'],['Holy Attack','Holy Light','Righteous Prayer']], // Paladin
+  [[passivePanel('Tithe'),'Retaliate','Righteous Combat','Mighty Prayer'],['Holy Attack','Holy Light','Righteous Prayer']], // Paladin
   [['Slash','Walk the Line','Death Blossom','Smoke Screen'],['Poison Blade','Shadow Fang','Shadewalk']], // Ninja
-  [['Splinter','Tend',null,'Overgrowth'],['Vengeful Vines','Call of the Wild','Nature’s Grasp']], // Treant
-  [['Cutlass Strike','X Marks the Spot',null,'Walk the Plank'],['Light the Fuse','Shiver Me Timbers','Black Spot']], // Cursed Pirate
-  [['Spanner Strike','Schematics',null,'Eureka'],['Jolt','Zapppp!','Overclock']], // Artificer
+  [['Splinter','Tend',passivePanel('Fertilize'),'Overgrowth'],['Vengeful Vines','Call of the Wild','Nature’s Grasp']], // Treant
+  [['Cutlass Strike','X Marks the Spot',passivePanel('Cursed'),'Walk the Plank'],['Light the Fuse','Shiver Me Timbers','Black Spot']], // Cursed Pirate
+  [['Spanner Strike','Schematics',passivePanel('Scrap Collector'),'Eureka'],['Jolt','Zapppp!','Overclock']], // Artificer
   [['Holy Blade','Glorious','Purify','Holy Smite'],['Triumphant','Archangel’s Will','Highest Power']], // Seraph
   [['Gouge','Glamour','Sanguimancy','Rend'],['Possess','Blood Magic','Blood Thirst']], // Vampire Lord
-  [['Revolver','Bounty Hunter',null,'Take Cover'],['Showdown','Fan the Hammer','Deadeye']], // Gunslinger
-  [['Katana Slice','Wakizashi',null,'Solemnity'],['Budō','Masamune','Hagakure']], // Samurai
+  [['Revolver','Bounty Hunter',passivePanel('Quick Draw'),'Take Cover'],['Showdown','Fan the Hammer','Deadeye']], // Gunslinger
+  [['Katana Slice','Wakizashi',passivePanel('Bushido'),'Solemnity'],['Budō','Masamune','Hagakure']], // Samurai
   [['Saber Strike','Carpet Bomb','Profiteer','Strategic Approach'],['Flank','Exploit','Maneuver']], // Tactician
   [['Animalistic','Savage','Resuscitate','Feral Instincts'],['Onslaught','Predatory Advance','Feral']], // Huntress
-  [['Cleave','Reap',null,'Ride Down'],['Sow Despair','Spectral Assault','Horrify']], // Headless Horseman
+  [['Cleave','Reap',passivePanel('Headless Mayhem'),'Ride Down'],['Sow Despair','Spectral Assault','Horrify']], // Headless Horseman
   [['Shear','Reanimate','Harvest','Corpse Explosion'],['Blight','Deadman’s Party','Black Shroud']], // Necromancer
-  [['Scratch','The Cure',null,'The Hunt'],['Conflicted','Full Moon','Ensnare']], // Pale Lady
+  [['Scratch','The Cure',passivePanel('Twilight'),'The Hunt'],['Conflicted','Full Moon','Ensnare']], // Pale Lady
   [['Peck','Fowl Friend','Murder of Crows','Raven Sight'],['Craven','Beguile','Chamber']], // Raveness
   [['Ferocity','Wild Realignment','Nature’s Cure','Maul'],['Forest’s Call','Forest’s Answer','Protect the Forest']], // Druid
-  [['Blade Flurry','Feint Attack',null,'Balestra'],['Strike','En Garde','Bladestorm']], // Duelist
-  [['Pick Axe','Furnace',null,null],['Armored Up','A Good Haul','Smelting Time']], // Forgemaster
+  [['Blade Flurry','Feint Attack',passivePanel('Reposition'),'Balestra'],['Strike','En Garde','Bladestorm']], // Duelist
+  [['Pick Axe','Furnace',passivePanel('The Mines'),passivePanel('The Forge')],['Armored Up','A Good Haul','Smelting Time']], // Forgemaster
   [['Light Staff','Ray Absorption','Scorching Staff','Radiant Energy'],['Ray of Light','Sunbeam','Solar Burst']], // Sun Elf
-  [['Vibranium Claws','Stealth Strike',null,'Heart-Shaped Herb'],['Meteoric Punch','Triple Threat','Ancestral Power']], // Black Panther
-  [['Baton Strike','Infiltrate',null,'Widow’s Gauntlets'],['Hacked','Vengeance','Grapple']], // Black Widow
+  [['Vibranium Claws','Stealth Strike',passivePanel('Energy Absorption'),'Heart-Shaped Herb'],['Meteoric Punch','Triple Threat','Ancestral Power']], // Black Panther
+  [['Baton Strike','Infiltrate',passivePanel('Red Room Training'),'Widow’s Gauntlets'],['Hacked','Vengeance','Grapple']], // Black Widow
   [['Photon Punch','Inner Light','Barrel Roll','Aurora Wave'],['Photonic','Light Torpedo','Supernova']], // Captain Marvel
-  [['Augury','Universal Awareness',null,'Astral Incursion'],['Mystic Bolts','Binding','Wand of Watoomb']], // Doctor Strange
+  [['Augury','Universal Awareness',passivePanel('Book of Vishanti'),'Astral Incursion'],['Mystic Bolts','Binding','Wand of Watoomb']], // Doctor Strange
   [['Mockery','Antics','Confuddle','Vilify'],['Vex','Kneel to Me','Double Take']], // Loki
   [['Hex Bolt','Darkhold','Jinx','Mind Blast'],['Spellcraft','Bewitch','Pure Chaos']], // Scarlet Witch
-  [['Punch','C-C-C-Combo','Wall Crawler','Spider-Reflexes'],['Ensnare',null,'Venom Punch']], // Spider-Man
+  [['Punch','C-C-C-Combo','Wall Crawler','Spider-Reflexes'],['Ensnare','counterpunch','Venom Punch']], // Spider-Man
   [['Hammered','Mighty Summon','Odinforce','Chain Lightning'],['Lightning Rod','Thunder Bolt','Bottled Lightning']], // Thor
   [['Hand to Hand','Target Acquired','Teamwork','Never Back Down'],['Regroup','Assault','Strafe']], // Cyclops
-  [['Bo Staff','Poker Face',null,'Bojutsu'],['Card Shark','Sleight of Hand','Ragin’ Cajun']], // Gambit
+  [['Bo Staff','Poker Face',passivePanel('High Stakes'),'Bojutsu'],['Card Shark','Sleight of Hand','Ragin’ Cajun']], // Gambit
   [['Frostbite','Ice to Meet You','Everybody Chill','Cold Treat'],['Thawsome','Hoarfrost','Hail the King']], // Iceman
-  [['Mind Attack','Psychic Multiplier',null,'Occlusion'],['Astral Combat','Telekinetic Blast','Firebird']], // Jean Grey
-  [['Lunge','Devise',null,'Parry'],['Stealth','Paralysis','Blade Dance']], // Psylocke
-  [['Brawl','Sass',null,'Leach'],['Absorption','Skybound','Influential']], // Rogue
+  [['Mind Attack','Psychic Multiplier',passivePanel('Call of the Phoenix'),'Occlusion'],['Astral Combat','Telekinetic Blast','Firebird']], // Jean Grey
+  [['Lunge','Devise',passivePanel('Manifest'),'Parry'],['Stealth','Paralysis','Blade Dance']], // Psylocke
+  [['Brawl','Sass',passivePanel('Ionic Drive'),'Leach'],['Absorption','Skybound','Influential']], // Rogue
   [['Lightning Field','Light It Up','Thunderstorm','Opposites Attract'],['Gust','Maelstrom','Blizzard']], // Storm
   [['Adamantium Claws','Regenerate','Healing Factor','Hunter'],['Barrage','Severe Threat','Power Level Nine']], // Wolverine
-  [['Transmute','Hermetics',null,'Potion Overload'],['Diffusion','Chain Reaction','Catalyst','defence']], // Alchemist
+  [['Transmute','Hermetics',passivePanel('The Lab'),'Potion Overload'],['Diffusion','Chain Reaction','Catalyst']], // Alchemist
   [['Swat','Scavenge','Bad Tidings','Rotter'],['Misbehaving','Rejection','Spoils']], // Krampus
   [['Clobber','Strong Arm','Healing Wind','Tidal Blow'],['Spirit Strike','Tectonic Punch','Ancestral Strength']], // Mystic Brawler
   [['Trim Your Tree','Festivities','Fireside Chat','Naughty or Nice'],['Rosey Cheeks','Reindeer Games','Holly Jolly']], // Santa
   [['Finger Guns','Donut Hole','Knife Fight','Besmirched'],['Taco Truck','Fiesta','Merc With a Mouth']] // Deadpool
 ];
-const cursedOffenceLayout=[['Soul Cutlass','Dread Mark',null,'Abyssal Walk'],['Thar She Blows','The Shivering','Black Soul']];
-const werewolfOffenceLayout=[['Shred','Rip and Tear',null,'The Hunter'],['Sunder','Full Moon Blitz','Jaws of the Wolf']];
+const cursedOffenceLayout=[['Soul Cutlass','Dread Mark',passivePanel('Cursed'),'Abyssal Walk'],['Thar She Blows','The Shivering','Black Soul']];
+const werewolfOffenceLayout=[['Shred','Rip and Tear',passivePanel('Twilight'),'The Hunter'],['Sunder','Full Moon Blitz','Jaws of the Wolf']];
 const offencePanelPositions=[
   ['top-left','top-right','bottom-left','bottom-right'],
   ['top-left','bottom-left','top-right','bottom-right']
 ];
 
-function offenceBoardGroups(view,seat,abilities) {
+function offenceBoardLayout(view,seat) {
   const player=view.players[seat], hero=heroId(view,seat);
   const layout=hero===cursedPirate.id&&player.cursed?cursedOffenceLayout
     :hero===paleLady.id&&player.werewolf?werewolfOffenceLayout:offenceBoardLayouts[hero];
+  const [left,right]=layout??[[],[]];
+  const lowerRight=defenceKinds(seat,view).at(-1);
+  return [left,[right[0],right[1],right[2],lowerRight]];
+}
+
+function offenceBoardGroups(view,seat,abilities) {
+  const player=view.players[seat];
   const locations=new Map();
-  const sides=(layout??[[],[]]).map((slots,side)=>slots.map((slot,index)=>{
+  const sides=offenceBoardLayout(view,seat).map((slots,side)=>slots.map((entry,index)=>{
+    const slot=typeof entry==='string'?entry:entry?.name;
     if(!slot)return null;
     const panel={slot,position:offencePanelPositions[side][index],abilities:[]};
     locations.set(slot,panel);
@@ -2175,31 +2190,69 @@ function offenceBoardColumns(panels) {
     .sort((a,b)=>Number(a.position.startsWith('bottom'))-Number(b.position.startsWith('bottom'))));
 }
 
-function abilityBoard(seat,abilities,renderAbility) {
+function abilityBoard(seat,abilities,renderAbility,centre='') {
   const {sides,ultimate,other}=offenceBoardGroups(state,seat,abilities);
-  const renderPanel=panel=>`<div class="ability-board-panel" data-board-panel="${panel.position}">${panel.abilities.map(renderAbility).join('')}</div>`;
+  const renderPanel=panel=>`<div class="ability-board-panel" data-board-panel="${panel.position}"${panel.abilities.every(a=>a.desktopOnly)?' data-desktop-only':''}>${panel.abilities.map(renderAbility).join('')}</div>`;
   const sideMarkup=sides.map((panels,side)=>panels.length ? `<div class="ability-board-side" data-board-side="${side?'right':'left'}" role="group" aria-label="${side?'Right':'Left'} side of the hero board">
     ${offenceBoardColumns(panels).map(column=>`<div class="ability-board-column">${column.map(renderPanel).join('')}</div>`).join('')}
   </div>` : '').join('');
   return `<div class="abilities">${sideMarkup}
     ${other.length?`<div class="ability-board-other" role="group" aria-label="Additional abilities">${other.map(renderAbility).join('')}</div>`:''}
+    ${centre?`<div class="ability-board-centre" data-desktop-only>${centre}</div>`:''}
     ${ultimate.length?`<div class="ability-board-ultimate" role="group" aria-label="Ultimate">${ultimate.map(renderAbility).join('')}</div>`:''}
   </div>`;
 }
 
-function abilityTargetPicker(seat,slots,renderTarget) {
+function abilityTargetPicker(seat,slots,renderTarget,desktopOnly=[]) {
   const abilities=abilitiesFor(state,seat,{includeCovered:true});
-  const targets=slots.map((slot,index)=>({
-    ...(abilities.find(ability=>ability.name===slot)??{name:slot,label:slot==='defence'?defenceName(state,seat):slot}),
-    slot,index
-  }));
+  const targets=slots.map((slot,index)=>{
+    const matches=abilities.filter(ability=>ability.name===slot || ability.variant && ability.upgradeSlot===slot);
+    const defence=slot==='defence';
+    const base=matches[0]??{name:slot,label:defence?defenceName(state,seat):slot};
+    return {...base,slot,index,desktopOnly:desktopOnly.includes(slot),defence,requirements:matches.map(abilityRollRequirement)};
+  });
   return abilityBoard(seat,targets,ability=>renderTarget(ability,ability.index,ability.slot));
 }
 
 function abilityTargetButton(action,ability,attrs,detail='',icons='') {
   const name=abilityName(ability.label??ability.name,'strong');
   return button(action,`${icons?`<span class="ability-target-heading">${name}${icons}</span>`:name}
-    ${detail?`<small class="ability-effect">${detail}</small>`:''}`,`class="ability" ${attrs}`);
+    ${(ability.defence?['Defensive ability']:ability.requirements).map(requirement=>
+      requirement?`<small class="ability-requirement">${requirement}</small>`:'').join('')}
+    ${detail?`<small class="ability-effect">${detail}</small>`:''}`,`class="ability"${ability.defence?' data-ability-kind="defence"':''} ${attrs}`);
+}
+
+function spellboundIndicator(seat) {
+  return `<span class="spellbound-indicator" role="img" aria-label="Spellbound" title="Spellbound · this ability cannot be activated">${tokenSymbol('Spellbound',tokenImage(state,seat,'spellbound'))}</span>`;
+}
+
+function spellboundPicker(seat,choices) {
+  const bound=abilitiesFor(state,seat,{includeCovered:true}).filter(ability=>
+    ability.type!=='ultimate'&&loki.blocked(state,seat,ability)).map(loki.key);
+  const slots=[...new Set([...choices.map(choice=>choice.key),...bound])];
+  return abilityTargetPicker(seat,slots,(ability,_,slot)=>{
+    const index=choices.findIndex(choice=>choice.key===slot);
+    return index<0?abilityTargetButton('lokiChoose',ability,'data-choice="-1" disabled','',spellboundIndicator(seat))
+      :abilityTargetButton('lokiChoose',ability,`data-choice="${index}"`);
+  });
+}
+
+function abilityReferencePanels(view,seat) {
+  const {upgrades}=view.players[seat];
+  const defences=defenceKinds(seat,view);
+  return offenceBoardLayout(view,seat).flat().flatMap(panel=>{
+    if (panel?.kind==='passive') {
+      const upgrade=upgrades?.[panel.name];
+      return [{...panel,label:upgrade?seatCard(view,seat,upgrade).name:panel.name,desktopOnly:true}];
+    }
+    return defences.includes(panel)?[{name:panel,label:defenceName(view,seat,panel),kind:'defence',desktopOnly:true}]:[];
+  });
+}
+
+function boardReferencePanel({label,kind}) {
+  return `<div class="ability ability-board-reference" data-ability-kind="${kind}">
+    ${abilityName(label,'strong')}<small>${kind==='defence'?'Defensive ability':'Passive ability'}</small>
+  </div>`;
 }
 
 function offenceAbilities(seat, available = []) {
@@ -2209,11 +2262,8 @@ function offenceAbilities(seat, available = []) {
   const abilities = covered ? abilitiesFor(state,seat,{includeCovered:true}) : selectable;
   const indices = new Map(selectable.map((ability,i)=>[ability.name,i]));
   const renderAbility = a=>{
-    // Legacy ability copy puts the printed roll requirement before the first middle dot.
     const separator=a.text.indexOf(' · ');
-    const prefix=separator<0?'':a.text.slice(0,separator);
-    const usesMultipleCounts=/^\d+(?:\+|\s*(?:[–/]\s*|or\s+)\d)/.test(prefix);
-    const requirement=usesMultipleCounts?prefix:abilityRequirement(a);
+    const requirement=abilityRollRequirement(a);
     const text=separator<0?a.text:a.text.slice(separator+3);
     const effect=text.charAt(0).toUpperCase()+text.slice(1);
     const i = indices.get(a.name);
@@ -2221,7 +2271,7 @@ function offenceAbilities(seat, available = []) {
     const spellbound = loki.blocked(state,seat,a);
     const ready = !unearthed && !spellbound && available.includes(a.name);
     const name = abilityName(a.label??a.name,'strong');
-    const binding = spellbound ? `<span class="spellbound-indicator" role="img" aria-label="Spellbound" title="Spellbound · this ability cannot be activated">${tokenSymbol('Spellbound',tokenImage(state,seat,'spellbound'))}</span>` : '';
+    const binding = spellbound ? spellboundIndicator(seat) : '';
     const chargeSlot = a.upgradeSlot??a.name;
     const potions = showPotions ? potionAbilityIcons(seat,chargeSlot) : '';
     const title = unearthed ? `<span class="unearthed-heading">${name}<small>Unearthed</small></span>`
@@ -2234,7 +2284,12 @@ function offenceAbilities(seat, available = []) {
     return button(action,`${binding?`<span class="spellbound-heading">${title}${binding}</span>`:title}<small class="ability-requirement">${requirement}</small><small class="ability-effect">${effect}</small>`,
       `class="ability" ${attrs}`);
   };
-  return abilityBoard(seat,abilities,renderAbility);
+  const hero=heroId(state,seat);
+  const form=alternateHeroForm(state,seat)?.name;
+  const formPassive=hero===druid.id?`When ${form??'Druid Form'} is active`
+    :hero===jeanGrey.id?`When ${form??'Jean Grey'} is active`:'';
+  return abilityBoard(seat,[...abilities,...abilityReferencePanels(state,seat)],ability=>ability.desktopOnly
+    ?boardReferencePanel(ability):renderAbility(ability),formPassive?boardReferencePanel({label:formPassive,kind:'passive'}):'');
 }
 
 function rollResultTray(request) {
@@ -3377,7 +3432,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
     detail=`${names[state.lokiTask.seat]} chooses · ${t.left} remaining.${t.kind==='bind'?' An Ultimate cannot be covered.':' You may choose the same player more than once; stack limit 2.'}`;
     const choices=loki.options(state);
     content=t.kind==='bind'
-      ? abilityTargetPicker(t.target,choices.map(choice=>choice.key),(ability,i)=>abilityTargetButton('lokiChoose',ability,`data-choice="${i}"`))
+      ? spellboundPicker(t.target,choices)
       : playerPair(choices.map((choice,i)=>button('lokiChoose',choice.label,`data-choice="${i}"`)));
     if(t.optional)content+=button('lokiSkip','Finish distributing','class="primary"');
   } else if(state.lokiIllusion){

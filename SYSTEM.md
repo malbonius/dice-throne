@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.147. This patch builds on 0.53.146.
+Current version is Playtest 0.53.148. This patch builds on 0.53.147.
+
+## Board panels and ability requirements
+
+The desktop Offensive Roll Phase renders passive and defensive reference panels
+in the printed board positions, including companion defences and form passives.
+Attachment, binding, cover and Lightning choices show the roll requirements of
+the current ability, including both straights when they share one choice.
+Passivation is labelled Defensive ability. The narrow attachment layout hides
+abilities with zero capacity. Existing Spellbound bindings remain visible in
+the picker, with a Spellbound icon and a disabled control.
 
 ## Ability pickers and Potions
 

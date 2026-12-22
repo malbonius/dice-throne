@@ -894,6 +894,10 @@ button.draw-count:hover {
 
 .ability-board-column { display: contents; }
 
+@media (width < 1280px) {
+  .abilities [data-desktop-only] { display: none; }
+}
+
 .ability-board-side[data-board-side="right"],
 .ability-board-other,
 .ability-board-ultimate {
@@ -948,14 +952,29 @@ button.draw-count:hover {
     align-content: start;
     gap: 6px;
   }
+  .ability-board-centre,
   .ability-board-other,
   .ability-board-ultimate {
     grid-column: 1 / -1;
   }
+  .ability-board-centre > .ability,
   .ability-board-ultimate > .ability {
     max-width: 440px;
     justify-self: center;
   }
+  .ability-board-centre {
+    display: grid;
+  }
+  .ability-board-centre > .ability {
+    width: 100%;
+  }
+  .ability-board-reference {
+    background: #192125;
+    border: 1px solid;
+    border-radius: 9px;
+  }
+  .abilities .ability[data-ability-kind="passive"] { border-color: #b48cda; }
+  .abilities .ability[data-ability-kind="defence"] { border-color: #69af88; }
 }
 
 .ability {
