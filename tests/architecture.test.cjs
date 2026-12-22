@@ -2327,10 +2327,20 @@ function checkMatchInterface() {
   widowReveal.players[1].hand = [19, 32];
   context.testMatch = widowReveal;
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
+  const beforeRevealActivation=savedMatch();
   match.click('open-hand', 0);
   hand.click('select-card', 19);
   hand.click('playCard', 19);
   assert.equal(element('hand-dialog').open, false);
+  assert.match(match.innerHTML, /aria-label="Confirm activation"/);
+  assert.doesNotMatch(match.innerHTML, /Thor reveals their hand/);
+  assert.deepEqual(savedMatch(),beforeRevealActivation);
+  match.click('cancel-activation');
+  assert.equal(element('hand-dialog').open,true);
+  assert.deepEqual(savedMatch(),beforeRevealActivation);
+  hand.click('playCard',19);
+  match.click('confirm-activation');
+  assert.doesNotMatch(match.innerHTML, /data-action="cancel-activation"/);
   assert.match(match.innerHTML, /Thor reveals their hand/);
   const revealedRows = Array.from(match.innerHTML.matchAll(/<div class="card-option"><span>([^<]+)<\/span><button[^>]*data-action="inspect-card" class="card-preview" data-index="(\d+)" data-seat="1"[^>]*>View<\/button><\/div>/g));
   assert.deepEqual(revealedRows.map(([, name, id]) => [name, id]), [['Hammered II', '19'], ['Indomitable Will!', '32']]);
@@ -2383,6 +2393,11 @@ function checkMatchInterface() {
   context.testMatch = hammer;
   vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
   assert.match(match.innerHTML, /data-effect-row="mjolnir"[^>]*>\s*<summary>[^]*?Mjölnir · discard a card to throw[^]*?<\/summary>[^]*?data-action="thorPassive"[^]*?Discard Hammered II[^]*?data-action="inspect-card"/);
+  const beforeHammerThrow=savedMatch();
+  match.click('thorPassive',0);
+  assert.match(match.innerHTML,/data-action="cancel-activation"/);
+  match.click('cancel-activation');
+  assert.deepEqual(savedMatch(),beforeHammerThrow);
   match.click('thorPassive',0);
   assert.ok(savedMatch().players[1].discard.includes(19));
   assert.doesNotMatch(match.innerHTML, /data-effect-row="mjolnir"/);
@@ -2420,8 +2435,10 @@ function checkMatchInterface() {
     } else {
       assert.match(match.innerHTML, /data-effect-row="battle-plan"[^>]*>\s*<summary><span class="token-choice"><img[^>]+src="battle-plan.webp"[^>]*><span>Battle Plan<\/span><\/span><\/summary>[^]*?Spend 1 token · Examine Thor’s hand/);
       match.click('spendBattlePlan',undefined,'data-choice="0"');
-      assert.equal(savedMatch().players[0].battlePlan,0);
+      assert.equal(savedMatch().players[0].battlePlan,1);
     }
+    match.click('confirm-activation');
+    if(!card)assert.equal(savedMatch().players[0].battlePlan,0);
     assert.equal(element('hand-dialog').open,false);
     const decision = match.innerHTML.split('<div class="decision-actions">')[1].split('<details class="action-log"')[0];
     assert.match(decision, /class="card-option"><span>Hammered II<\/span><button[^>]*data-index="19" data-seat="1"[^>]*>View<\/button>/);
@@ -2475,7 +2492,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.144');
+  assert.equal(download.json.gameVersion, '0.53.145');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -2896,6 +2913,25 @@ function checkMatchInterface() {
   };
   const redrawUiScenario = () => vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
 
+  const pendingCard=showUiScenario([0,1],'main1');
+  pendingCard.players[0].hand=[3];
+  redrawUiScenario();
+  const beforeCardRoll=savedMatch();
+  match.click('open-hand',0);
+  hand.click('select-card',3);
+  hand.click('playCard',3);
+  assert.match(arenaMarkup(),/data-action="roll-request"/);
+  assert.match(arenaMarkup(),/data-action="cancel-activation"/);
+  context=mount();
+  match.click('cancel-activation');
+  assert.deepEqual(savedMatch(),beforeCardRoll);
+  assert.equal(element('hand-dialog').open,true);
+  hand.click('playCard',3);
+  match.click('roll-request');
+  assert.deepEqual(savedMatch().players[0].hand,[]);
+  assert.deepEqual(savedMatch().players[0].discard,[3]);
+  assert.doesNotMatch(arenaMarkup(),/data-action="cancel-activation"/);
+
   const leadershipMatch = showUiScenario([32,0],'main');
   leadershipMatch.players[0].hand = [33,31];
   redrawUiScenario();
@@ -2924,6 +2960,7 @@ function checkMatchInterface() {
     vm.runInContext(`Math.random=()=>.9; testToggle.checked=${testMode};`,context);
     redrawUiScenario();
     match.click('collectSynth');
+    assert.doesNotMatch(arenaMarkup(),/data-action="cancel-activation"/);
     const assertScrapReference=()=>{
       assert.match(arenaMarkup(),new RegExp(`data-seat="${seat}" data-card="23" alt="Printed Scrap Collector II effects"`));
       assert.equal(match.abilityScans.find(scan=>scan.dataset.card==='23')?.src,'hero-9-card-23.webp');
@@ -2965,6 +3002,7 @@ function checkMatchInterface() {
     redrawUiScenario();
     const choice=engine.supportChoices(offered,0).findIndex(option=>option.kind==='reroll'&&option.target===1);
     assert.match(arenaMarkup(),/Offer Barbarian a reroll/);
+    const beforeOffer=savedMatch();
     match.click('spendSupport',undefined,`data-choice="${choice}"`);
     assert.deepEqual(savedMatch().defenceDice,[1,2,3]);
     assert.equal(savedMatch().players[0].support,0);
@@ -2974,6 +3012,12 @@ function checkMatchInterface() {
     assert.match(arenaMarkup(),/data-action="resolveSupportReroll"[^>]*disabled/);
     assert.match(arenaMarkup(),/data-action="declineSupportReroll"/);
     assert.doesNotMatch(arenaMarkup(),/data-action="resolveDefence"|data-action="spendSupport"/);
+    if(!accept){
+      assert.match(arenaMarkup(),/data-action="cancel-activation"/);
+      match.click('cancel-activation');
+      assert.deepEqual(savedMatch(),beforeOffer);
+      match.click('spendSupport',undefined,`data-choice="${choice}"`);
+    }
     if(accept){
       match.click('pick-match-die',1);
       vm.runInContext(`Math.random=()=>.9; testToggle.checked=${testMode};`,context);
@@ -2990,6 +3034,7 @@ function checkMatchInterface() {
       assert.deepEqual(savedMatch().defenceDice,[1,2,3]);
     }
     assert.equal(savedMatch().supportReroll,undefined);
+    assert.doesNotMatch(arenaMarkup(),/data-action="cancel-activation"/);
     assert.equal(savedMatch().stage,'defenceResponse');
     assert.equal(savedMatch().players[0].support,0);
     assert.match(arenaMarkup(),/data-action="resolveDefence"/);

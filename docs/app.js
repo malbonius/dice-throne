@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.144';
+const gameVersion = '0.53.145';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -62,6 +62,8 @@ const canWriteGame = () => globalThis.DTGameSession?.active === true;
 let startSeat=null;
 let resultId=null, testUsed=false, capturedResult=null, outboxError=false;
 let rollRequest;
+let activationUndo;
+let activationConfirmation;
 let lastTokenResult;
 let selectedDefence;
 let showEarlierActions = false;
@@ -71,12 +73,16 @@ try {
   const raw = localStorage.getItem(storageKey);
   const saved = JSON.parse(raw);
   if (saved?.version === 2 && saved.cards && Array.isArray(saved.players) && saved.players.length === 2 && saved.players.every((player,seat)=>player && Number.isInteger(player.hero??seat) && HEROES[player.hero??seat]) && Array.isArray(saved.log)) {
-    const {uiRollRequest, uiDefenceChoice, uiBridgeTicket, uiStartSeat, uiResultId, uiTestUsed, uiCapturedResult, ...matchState} = saved;
+    const {uiRollRequest, uiActivationUndo, uiDefenceChoice, uiBridgeTicket, uiStartSeat, uiResultId, uiTestUsed, uiCapturedResult, ...matchState} = saved;
     bridgeTicket=uiBridgeTicket??null; startSeat=uiStartSeat??null;resultId=uiResultId??null;testUsed=uiTestUsed??false;capturedResult=uiCapturedResult??null;
     state = matchState;
     if(state.stage==='targeting'&&state.pending?.grossDamage===undefined)commitAttackShame(state);
     selectedDefence = uiDefenceChoice;
     if (uiRollRequest?.action || uiRollRequest?.setup) rollRequest = uiRollRequest;
+    if (uiActivationUndo?.previous?.version===2 && uiActivationUndo.previous.turn===state.turn &&
+        Array.isArray(uiActivationUndo.previous.players) && !rollRequest?.reveal) {
+      activationUndo={...uiActivationUndo,current:state};
+    }
   } else if (Array.isArray(saved?.uiRollRequest?.setup?.heroes) && saved.uiRollRequest.setup.heroes.length===2 && saved.uiRollRequest.setup.heroes.every(id=>Number.isInteger(id)&&HEROES[id])) {rollRequest = saved.uiRollRequest;bridgeTicket=saved.uiBridgeTicket??null;startSeat=saved.uiStartSeat??null;resultId=saved.uiResultId??null;testUsed=saved.uiTestUsed??false;capturedResult=saved.uiCapturedResult??null;}
   else if (raw !== null && raw !== undefined) saveReadError=true;
 } catch {saveReadError=true;}
@@ -1411,6 +1417,7 @@ function handleDiceEditor(type, index, alternate) {
     const option = alternate===undefined ? ready[0]
       : [...ready,...editor.options.filter(option=>!option.dice.length)].find(option=>option.choiceIndex===Number(alternate));
     if (!option) return;
+    activationUndo=undefined;
     const action = editor.effect
       ? {...option.action,effectSeat:editor.effect.seat}
       : {type:'playCard',id:editor.id,seat:editor.seat,choice:option.choiceIndex,testPile:editor.testCard?.pile};
@@ -2200,7 +2207,8 @@ function rollRequestPanel(request) {
       defenceReference() + (abilityRollActions.has(request.rollType) || rerollActions.has(request.rollType)
         ? effectAbilityReference(heading) : '')}
     ${testRoll ? testRollControls(testRoll) : dice + button(readyToAdvance ? 'advance-roll' : 'roll-request',label,'class="primary"')}
-    ${!testRoll && request.rollType!=='spendRage' && Number.isInteger(card?.id) ? backToCardHand(card.seat) : ''}
+    ${!testRoll && (canCancelActivation() ? activationCancelButton() :
+      request.rollType!=='spendRage' && Number.isInteger(card?.id) ? backToCardHand(card.seat) : '')}
     ${setup ? '' : actionLog() + matchTools(cardActor(state))}
   </section>`;
 }
@@ -2431,20 +2439,25 @@ function revealRoll(request, random = Math.random, roller = roll) {
   return state;
 }
 
-function applyMatchAction(action, description, inline = false) {
+function applyMatchAction(action, description, inline = false, progress = {}) {
   const rollAction = action.type === 'passResponse' ? state.response?.action : action;
   const rollType = rollAction?.type;
   if (testToggle.checked) {
     const preset = testDraft?.key === rollType ? testDraft : undefined;
     testDraft = undefined;
-    return planTestRoll({action, description, rollType, inline, preset, faces: [], randomPrefix: []});
+    const request={action, description, rollType, inline, preset, faces: [], randomPrefix: []};
+    const next=planTestRoll(request);
+    progress.rolled=request.faces.length>0;
+    progress.random=request.randomPrefix.length>0;
+    return next;
   }
   if (manualRollActions.has(rollType) || effectRollOnCurrentScreen(state,rollType)) {
+    progress.rolled=true;
     if (action.type === 'passResponse') description = state.pending?.name ?? 'Roll dice';
     return revealRoll({action, description, rollType});
   }
   const randomPrefix = [];
-  return beforeDice(action, (count, owners, source) => {
+  const next=beforeDice(action, (count, owners, source) => {
     const token = source?.token ? source : tokenRollForAction(state,action);
     const ace = source?.ace ? source : undefined;
     const card = source?.token || ace ? undefined : source;
@@ -2457,6 +2470,118 @@ function applyMatchAction(action, description, inline = false) {
     randomPrefix.push(value);
     return value;
   });
+  progress.random=randomPrefix.length>0;
+  return next;
+}
+
+// Voluntary actions can open a dedicated decision without changing the engine
+// stage. These are the match-screen prompts layered over a stage.
+const activationOverlays=[
+  'response','supportReroll','mainAction','mainChoice','pirateChoice','retry',
+  'deadpoolRps','deadpoolLucky','santaRemoval','santaGift','krampusActivation','krampusOverflow',
+  'wolverineIntimidate','wolverineGain','rogueGain','psyReveal','thorOverflow','conjureTask',
+  'premonitionTask','widowReveal','widowTask','cosmicRayOverflow','grimOverflow','tacticalOverflow',
+  'tacticalRemoval','honorOverflow','bloodOverflow','growth','forgeTask','alchemistSpend'
+];
+const optionalStageActivations=new Set([
+  'spendGuardBreak','spendSneak','spendGlide','spendCombo','activateNevermore','krampusFree',
+  'evade','evadeReturn','evadeSide','evadeUpkeep'
+]);
+
+function optionalActivation(action) {
+  return action?.optionalActivation || action?.type==='playCard' || voluntaryEffects.has(action?.type) ||
+    (optionalStageActivations.has(action?.type)&&action.status!=='skip');
+}
+
+function activationCardSource(action) {
+  if(action?.type!=='playCard')return undefined;
+  const {seat,id,testPile}=action;
+  return {seat,id,source:testPile?{id,pile:testPile}:undefined};
+}
+
+function newActivationScreen(previous,next) {
+  if(next.turn!==previous.turn||next.stage==='finished')return false;
+  return next.stage!==previous.stage || activationOverlays.some(key=>next[key]!=null && next[key]!==false &&
+    (previous[key]==null || previous[key]===false ||
+     next[key].kind!==previous[key].kind || next[key].queue?.[0]?.kind!==previous[key].queue?.[0]?.kind));
+}
+
+function activationRevealsInformation(previous,next) {
+  return ['psyReveal','widowReveal','premonitionTask'].some(key=>next[key]&&!previous[key]) ||
+    (next.widowTask?.kind!==previous.widowTask?.kind && ['order','search','covertSearch'].includes(next.widowTask?.kind)) ||
+    (next.pirateChoice?.kind==='inspect'&&previous.pirateChoice?.kind!=='inspect') ||
+    (next.forgeTask&&!previous.forgeTask) ||
+    (next.cyclopsTask?.queue[0]?.kind!==previous.cyclopsTask?.queue[0]?.kind&&['hand','scout'].includes(next.cyclopsTask?.queue[0]?.kind)) ||
+    (next.gambitTask?.queue[0]?.kind==='hand'&&previous.gambitTask?.queue[0]?.kind!=='hand') ||
+    (next.strangeTask?.peek?.length&&!previous.strangeTask?.peek?.length) ||
+    next.players.some((player,seat)=>{
+      const before=previous.players[seat];
+      return (Array.isArray(player.hand)&&player.hand.some(card=>!before.hand.includes(card))) ||
+        player.rejects?.some(id=>!before.rejects?.includes(id));
+    });
+}
+
+const currentActivationUndo=()=>activationUndo?.current===state?activationUndo:null;
+const currentActivationConfirmation=()=>activationConfirmation?.previous===state?activationConfirmation:null;
+function canCancelActivation() {
+  if(rollRequest?.setup||rollRequest?.reveal||testRoll?.faces.length)return false;
+  return !!(currentActivationConfirmation() || currentActivationUndo() ||
+    rollRequest && (rollRequest.activationSource||optionalActivation(rollRequest.action)));
+}
+
+function activationCancelButton() {
+  return `<div class="controls activation-cancel">${button('cancel-activation','Cancel')}</div>`;
+}
+
+function activationConfirmationPanel(confirmation) {
+  const card=rollCardSource(confirmation.action);
+  return `<section class="arena" aria-label="Confirm activation">
+    <h2 tabindex="-1" id="action-title">${confirmation.title}</h2>
+    ${cardRollReference(card,confirmation.title)}
+    <div class="controls">${button('confirm-activation','Reveal and continue','class="primary"')}${button('cancel-activation','Cancel')}</div>
+  </section>`;
+}
+
+function applyActivationAction(action,title,source) {
+  const previous=state, previousUndo=currentActivationUndo(), progress={};
+  const continuing=previousUndo&&action.type==='finishMainCard';
+  const next=applyMatchAction(action,title,false,progress);
+  if(next===previous&&!rollRequest&&!testRoll)return next;
+  activationUndo=undefined;
+  if(rollRequest&&!rollRequest.reveal){
+    if(optionalActivation(action))rollRequest.activationSource=source;
+    else if(continuing)activationUndo=previousUndo;
+  } else if(!testRoll&&next!==previous&&(optionalActivation(action)||continuing)&&!progress.rolled&&newActivationScreen(previous,next)){
+    if(progress.random||activationRevealsInformation(previous,next)){
+      if(continuing)activationUndo=previousUndo;
+      activationConfirmation={previous,next,source,title,action};
+      return previous;
+    }
+    activationUndo={...(continuing?previousUndo:{previous,source,defenceChoice:selectedDefence}),current:next};
+  }
+  return next;
+}
+
+function cancelActivation(source) {
+  const undo=currentActivationUndo();
+  source=undo?.source??currentActivationConfirmation()?.source??rollRequest?.activationSource??source;
+  if(undo){
+    state=undo.previous;
+    selectedDefence=undo.defenceChoice;
+  }
+  activationUndo=activationConfirmation=undefined;
+  rollRequest=testRoll=null;
+  testDraft=undefined;
+  lastTokenResult=undefined;
+  selectedPotion=undefined;
+  dicePicks.clear();
+  if(source?.card){returnToCardHand(source.card);return;}
+  selectedCard=null;
+  render();
+  const panel=source?.panel && match.querySelector(`[data-effect-panel="${source.panel}"]`);
+  const focus=panel?.querySelector('[data-effect-row][open] > summary')??panel?.querySelector('summary');
+  if(focus)focus.focus({preventScroll:true});
+  else focusRollAction();
 }
 
 function resolveRollRequest() {
@@ -2474,6 +2599,7 @@ function resolveRollRequest() {
   } else if (request.setup) {
     rollRequest = {...request, initiative: [roll(), roll()]};
   } else {
+    activationUndo=undefined;
     let index = 0;
     const random = () => request.randomPrefix[index++] ?? Math.random();
     state = revealRoll(request, random);
@@ -2628,7 +2754,7 @@ function testRollControls(request) {
     <p>Tap a die to set its face. Empty slots roll randomly.</p>
     ${testDiceTray(request)}
     <div class="controls">${button('test-dice-confirm',label,'class="primary"')}
-    ${button('test-dice-cancel','Cancel')}</div></div>`;
+    ${request.faces.length?'':button('test-dice-cancel','Cancel')}</div></div>`;
 }
 
 function handleTestRoll(type, index) {
@@ -2648,6 +2774,7 @@ function handleTestRoll(type, index) {
     const slot = selection.open;
     if (selection.live) {
       if (!dieFaces.includes(index) || iceman.locked(state,state.active,slot)) return;
+      activationUndo=undefined;
       state.dice[slot] = index;
       testAbilityMessage = undefined;
     } else selection.picks[slot] = type === 'test-die-clear' ? undefined : index;
@@ -2660,15 +2787,12 @@ function handleTestRoll(type, index) {
     const request = testRoll;
     const selected = Array.from({length: request.count}, (_, i) => request.picks[i] ?? roll());
     testRoll = null;
+    activationUndo=undefined;
     state = planTestRoll({...request, faces: [...request.faces, ...selected]});
   } else if (type === 'test-dice-cancel') {
-    const action = testRoll?.action;
-    testRoll = null;
-    if (action?.type==='playCard') {
-      const {seat,id,testPile} = action;
-      returnToCardHand({seat,id,source:testPile?{id,pile:testPile}:undefined});
-      return;
-    }
+    if(testRoll?.faces.length)return;
+    cancelActivation({card:activationCardSource(testRoll?.action)});
+    return;
   } else return;
   render();
   focusRollAction();
@@ -2869,7 +2993,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
   };
   const addEffect = (action, label, attrs = '', owner = seat) => {
     const title = phaseEffectTitles[action];
-    addStageEffect(owner, action, title, button(action,label,attrs,owner));
+    addStageEffect(owner, action, title, button(action,label,`${attrs} data-optional-activation="true"`,owner));
   };
   const addAmounts = (owner, action, title, token, amounts, label, outcome, keepHeading) => {
     if (amounts.length) stageEffects[owner].push(quantityEffectRow({id:action,action,title,token,amounts,label,outcome,keepHeading,
@@ -4211,7 +4335,8 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       aceRollReference(testRoll?.ace ?? gambitAceForRoll(state),heading) ||
       highStakes || defenceReference()+effectAbilityReference(heading)}
     ${p?.paralyzePrevented?.length?`<p>Paralyze prevented: ${p.paralyzePrevented.map(statusLabel).join(', ')}.</p>`:''}
-    <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) : content}</div>
+    <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) :
+      content+(canCancelActivation()?activationCancelButton():'')}</div>
     ${actionLog()}
     ${matchTools(responding)}
     </section>`;
@@ -4665,9 +4790,11 @@ const matchToolsObserver = typeof ResizeObserver==='function' ? new ResizeObserv
 }) : null;
 
 function matchSnapshot() {
+  const undo=currentActivationUndo();
   return {
     ...state,
     uiRollRequest: rollRequest ?? undefined,
+    uiActivationUndo: undo && {previous:undo.previous,source:undo.source,defenceChoice:undo.defenceChoice} || undefined,
     uiDefenceChoice: selectedDefence,
     uiBridgeTicket: bridgeTicket,
     uiStartSeat: startSeat,
@@ -4752,8 +4879,9 @@ function render() {
       (blindRequest ? state.active : state.response || skywardPriority ? responding : preparedBlind ? state.active : seat);
     match.innerHTML = hero(0, decisionSeat, responding) + hero(1, decisionSeat, responding) +
       (rollRequest && !blindRequest ? rollRequestPanel(rollRequest) :
-        diceEdit ? diceEditorPanel(diceEdit) : cardChoiceDraft ? cardChoicePanel(cardChoiceDraft)
-          : arena(seat, responding, decisionSeat, blindRequest));
+        currentActivationConfirmation() ? activationConfirmationPanel(activationConfirmation) :
+          diceEdit ? diceEditorPanel(diceEdit) : cardChoiceDraft ? cardChoicePanel(cardChoiceDraft)
+            : arena(seat, responding, decisionSeat, blindRequest));
   }
   if (matchToolsObserver) {
     matchToolsObserver.disconnect();
@@ -4803,11 +4931,11 @@ function pileCardChoices(seat, pile, id) {
 
 function canPlayTestCard() {
   return testToggle.checked && state?.cards && state.stage !== 'finished' &&
-    !testRoll && !rollRequest && !diceEdit;
+    !testRoll && !rollRequest && !diceEdit && !currentActivationConfirmation();
 }
 
 function canEditTestVitals() {
-  return testToggle.checked && state && state.stage !== 'finished' && !testRoll && !rollRequest && !diceEdit;
+  return testToggle.checked && state && state.stage !== 'finished' && !testRoll && !rollRequest && !diceEdit && !currentActivationConfirmation();
 }
 
 function openTestVitals(seat) {
@@ -4835,6 +4963,7 @@ testVitalsForm.addEventListener('submit', event => {
   if (!Number.isInteger(hp) || hp < 1 || hp > 60 || !Number.isInteger(cp) || cp < 0 || cp > 15) return;
   const player = state.players[testVitalsSeat];
   if (player.hp !== hp || player.cp !== cp) {
+    activationUndo=activationConfirmation=undefined;
     player.hp = hp;
     player.cp = cp;
     state.log.unshift(`Test mode sets ${names[testVitalsSeat]} to ${hp} Health and ${cp} CP.`);
@@ -5001,6 +5130,17 @@ function handleAction(event) {
     return;
   }
   if (testRoll) return;
+  if (type==='cancel-activation' && canCancelActivation()) {
+    cancelActivation({card:activationCardSource(rollRequest?.action)});
+    return;
+  }
+  if (type==='confirm-activation' && currentActivationConfirmation()) {
+    state=activationConfirmation.next;
+    activationUndo=activationConfirmation=undefined;
+    render();
+    focusRollAction();
+    return;
+  }
   if (type==='deadpool-hope-slot'||type==='deadpool-hope-face') {
     if (state?.deadpoolLucky?.step!=='hope') return;
     const draft = luckyHopeDraft ??= {};
@@ -5031,7 +5171,7 @@ function handleAction(event) {
   }
   if (cardChoiceDraft && !['confirm-card-choice','inspect-card','open-forge','inspect-forging','open-spell-book'].includes(type)) return;
   if (type === 'test-edit-faces') {
-    if (!testToggle.checked || state.stage !== 'offence' || !state.dice.length) return;
+    if (!testToggle.checked || state.stage !== 'offence' || !state.dice.length || currentActivationConfirmation()) return;
     editTestFaces = !editTestFaces;
     testDraft = undefined;
     render();
@@ -5039,7 +5179,10 @@ function handleAction(event) {
     return;
   }
   if (type === 'test-ability') {
-    if (testToggle.checked && !rollRequest && !diceEdit) selectTestAbility(index);
+    if (testToggle.checked && !rollRequest && !diceEdit && !currentActivationConfirmation()) {
+      activationUndo=undefined;
+      selectTestAbility(index);
+    }
     return;
   }
   if (type === 'test-vitals') {
@@ -5164,7 +5307,7 @@ function handleAction(event) {
     handleDiceEditor(type,index,target.dataset.choice);
     return;
   }
-  if (rollRequest) return;
+  if (rollRequest||currentActivationConfirmation()) return;
   if (type==='forge-armour-double-both') {
     if (state.stage!=='forgeMasterwork') return;
     const picks = {helm:2,shield:2};
@@ -5238,6 +5381,7 @@ function handleAction(event) {
   }
   dicePicks.clear();
   if(target.dataset.effectSeat!==undefined)action.effectSeat=Number(target.dataset.effectSeat);
+  if(target.dataset.optionalActivation==='true')action.optionalActivation=true;
   if(type==='alchemistDone'&&target.dataset.potionIds!==undefined)
     action.potionIds=target.dataset.potionIds?target.dataset.potionIds.split(',').map(Number):[];
   if(type==='playCard') {
@@ -5281,9 +5425,10 @@ function handleAction(event) {
   }
   const rollTitle = action.type === 'playCard' ? seatCard(state, action.seat, action.id).name : target.textContent?.trim();
   const safeTitle = rollTitle?.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  state = applyMatchAction(action, safeTitle || 'Roll dice');
+  const source={card:directRejectCard?undefined:activationCardSource(action),panel:effectPanelKey};
+  state = applyActivationAction(action, safeTitle || 'Roll dice',source);
   if(state!==oldState)selectedPotion=undefined;
-  if (rollRequest || testRoll) {
+  if (rollRequest || testRoll || currentActivationConfirmation()) {
     if (handDialog.open) handDialog.close();
     selectedCard = null;
     render();
@@ -5292,9 +5437,10 @@ function handleAction(event) {
   }
   if(oldStage!==state.stage || oldSeat!==cardActor(state) || action.type==='playCard' || type==='sell')selectedCard=null;
   const revealOpened = !oldState.widowReveal && !!state.widowReveal || !oldState.psyReveal && !!state.psyReveal;
-  if(handDialog.open && (oldStage!==state.stage || oldSeat!==cardActor(state) || (!oldState.retry&&state.retry) || (!oldState.cardRoll&&state.cardRoll) || (!oldState.mainAction&&state.mainAction) || revealOpened))handDialog.close();
+  const activationOpened=state!==oldState&&currentActivationUndo();
+  if(handDialog.open && (oldStage!==state.stage || oldSeat!==cardActor(state) || (!oldState.retry&&state.retry) || (!oldState.cardRoll&&state.cardRoll) || (!oldState.mainAction&&state.mainAction) || revealOpened || activationOpened))handDialog.close();
   render();
-  const decisionChanged = oldStage!==state.stage || oldState.response?.seat!==state.response?.seat || revealOpened ||
+  const decisionChanged = oldStage!==state.stage || oldState.response?.seat!==state.response?.seat || revealOpened || activationOpened ||
     oldState.mainChoice!==state.mainChoice || type==='alchemistChoice'&&state!==oldState;
   const effectRoll=state!==oldState&&effectRollOnCurrentScreen(oldState,type);
   const sameBlindScreen=blindRollOnScreen(oldState)&&blindRollOnScreen(state)&&!state.cardRoll&&!state.retry;
@@ -5752,6 +5898,7 @@ function beginInitiative(ticket=null) {
   saveReadError=false;
   if (handDialog.open) handDialog.close();
   diceEdit=undefined;
+  activationUndo=activationConfirmation=undefined;
   testRoll=null;
   testDraft=undefined;
   editTestFaces=false;

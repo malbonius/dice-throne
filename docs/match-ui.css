@@ -829,6 +829,10 @@ button.draw-count:hover {
   margin: 2px 4px 4px 0;
 }
 
+.activation-cancel {
+  margin-block-start: 8px;
+}
+
 .reject-activation-card {
   display: block;
   width: 100%;

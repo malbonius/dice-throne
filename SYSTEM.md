@@ -1,6 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.144. This patch builds on 0.53.143.
+Current version is Playtest 0.53.145. This patch builds on 0.53.144.
+
+## Cancel pending activations
+
+Unrolled voluntary roll requests can be discarded before the engine applies
+the action. A voluntary activation which opens an unrolled choice keeps the
+previous match state until the first confirmed decision. That snapshot is
+saved alongside the pending choice so cancelling also works after a reload.
+If the activation would immediately reveal hidden cards or randomness in a
+dedicated screen, it requires confirmation before displaying the result.
+Mandatory effects and committed rolls continue through their usual resolution.
 
 ## Subversion and achievement tracking
 
