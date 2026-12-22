@@ -132,3 +132,27 @@ includes the leaflet fit and Overgrowth Spirit picker updates.
 Use **Test mode** to set Health, CP and dice, play cards from the draw or discard pile, or set up an offensive ability. The game checks legal choices and autosaves the match as usual.
 
 Run `node --test tests/*.test.cjs` from the repository root. See [SYSTEM.md](SYSTEM.md) for detailed release notes, rules and implementation history.
+
+## Release checklist
+
+1. Update the version in `docs/app.js`, `docs/index.html` and
+   `docs/service-worker.js`. After the final runtime edit, run
+   `node tools/build-offline-manifest.cjs` to regenerate the manifest.
+2. Build the patch from the repository root with the command below. Supply a
+   separate, complete copy of the release the patch will be applied to, and
+   list the files to include. Add any other changed files to the example
+   file list. For a cumulative patch, run the check against every supported
+   baseline, using a distinct output path for each verification run.
+
+   ```sh
+   python tools/build-release-patch.py ../previous-release ../release-patch.zip README.md SYSTEM.md docs/app.js docs/index.html docs/service-worker.js tests/architecture.test.cjs
+   ```
+
+   The builder checks the manifest, applies the ZIP to a temporary copy of
+   the baseline, compares its published files with the release checkout and
+   runs the assembled release's tests. It writes the output ZIP after all
+   checks pass.
+3. Before publishing, verify a fresh browser install and an update from the
+   previous release on a local server. On the upgrade path, reopen after the
+   update is prepared. In both paths, confirm that the page and **Ready for
+   offline play** show the new version, then reload offline.
