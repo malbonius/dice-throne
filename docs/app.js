@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.149';
+const gameVersion = '0.53.150';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -5865,8 +5865,8 @@ function setZoom(value) {
   zoom=bounded(value-1,3)+1;
   const {width,height}=viewerScroll.getBoundingClientRect();
   let fit=viewerMode==='card'?Math.min(460,width):viewerMode==='board'?viewerScroll.clientWidth:width;
-  const fitHeight=viewerMode==='card'||desktopViewer.matches&&
-    (viewerMode==='leaflet'||viewerMode==='aid'&&viewerImage.naturalWidth<viewerImage.naturalHeight);
+  const fitHeight=viewerMode==='card'||viewerMode==='leaflet'||
+    viewerMode==='aid'&&desktopViewer.matches&&viewerImage.naturalWidth<viewerImage.naturalHeight;
   if(fitHeight&&viewerImage.complete&&viewerImage.naturalHeight){
     fit=Math.min(fit,height*viewerImage.naturalWidth/viewerImage.naturalHeight);
   }
