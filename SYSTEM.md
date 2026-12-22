@@ -1,6 +1,18 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.146. This patch builds on 0.53.145.
+Current version is Playtest 0.53.147. This patch builds on 0.53.146.
+
+## Ability pickers and Potions
+
+The Offensive Roll Phase and ability-target pickers share the same responsive
+board layout. Spellbound uses the targeted hero's board. Alchemist attachment
+choices include Passivation at the bottom right and show each ability's remaining
+capacity and attached Potion icons. Where several slots are open, the picker
+prefers one that was already open at the start of the Roll Phase for immediate
+spend eligibility. Potion spends and removals are grouped by type and ability.
+Mutation! and Potion Explosion! use one quantity per group, bounded by the
+shared removal limit. The group controls resolve to the original slot and token
+IDs for the engine.
 
 ## Healing and token records
 

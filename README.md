@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.146
+# Dice Throne Offline — Playtest 0.53.147
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.146 (Healing and token records)
+## Latest update — 0.53.147 (Ability pickers and Potions)
 
-Apply over 0.53.145.
+Apply over 0.53.146.
 
-- New tracked games export actual Health healed and the largest healing total
-  in one turn, with the turn number. Health transfers and resurrection are excluded.
-- More cards and abilities credit the player who granted a token to the opponent.
-- Tournament Manager 1.0.41 uses these results in Achievements.
+- Desktop ability pickers use the Offensive Roll Phase board layout for The Lab,
+  Unearth, Spellbound and Storm's Lightning.
+- Attaching a Potion shows one choice per ability, with remaining capacity and
+  icons for attached Potions. Passivation occupies the lower-right panel.
+- Spending or removing Potions groups matching types attached to the same ability.
 
 ## Previous releases
 
@@ -24,6 +25,7 @@ Apply over 0.53.145.
 
 | Version | Summary |
 |---|---|
+| 0.53.146 | Recorded actual healing, best healing in one turn and more opponent token grants for Tournament Manager achievements. |
 | 0.53.145 | Made dedicated activation screens cancellable until the first confirmed choice or roll. |
 | 0.53.144 | Moved Subversion! to the hand viewer and added peak damage tracking. |
 | 0.53.143 | Moved Cyclops’s Leadership count to the permanent token area and added current CP to the hand header. |
