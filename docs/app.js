@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.142';
+const gameVersion = '0.53.143';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -95,6 +95,7 @@ let selectedPotion;
 let stageQuantityDraft;
 const handDialog=document.getElementById('hand-dialog');
 const handTitle=document.getElementById('hand-title');
+const handCP=document.getElementById('hand-cp');
 const handContent=document.getElementById('hand-content');
 const deckDialog = document.getElementById('deck-dialog');
 const deckTitle = document.getElementById('deck-title');
@@ -642,7 +643,8 @@ function heroTokenStrip(seat, statuses) {
     freezer ? mobileFreezer(seat,freezer) : '',
     forgeOre ? forgeSummary(seat) : '',
     hero===krampus.id ? rejectSummary(seat) : '',
-    hero===doctorStrange.id ? spellBookSummary(seat) : ''
+    hero===doctorStrange.id ? spellBookSummary(seat) : '',
+    hero===cyclops.id ? `<span class="hero-resource-summary" role="status"><span>Leadership cards</span><strong>${cyclops.count(state,seat)} played this turn</strong></span>` : ''
   ];
   if (!statuses.length && !permanent.some(Boolean)) return '';
   const attached = [];
@@ -757,7 +759,6 @@ function heroStateRows(seat, scope) {
     state.stage==='locked' && state.pending.stun && seat!==state.active && note('stun','Stun'),
     player.covered && `Unearth covers ${player.covered}`,
     spellboundAbilities(seat),
-    hero===cyclops.id && `<span role="status">Leadership cards played this turn: <strong>${cyclops.count(state,seat)}</strong></span>`,
     state.realityDie?.seat===seat && note('realityWarp','Reality Warp · Scarlet Witch die 5','active'),
     hero===psylocke.id && note('manifestDie',`Manifest die · ${player.manifestDie||1}${!player.manifestDie?' · not rolled':''}${player.manifestUsedTurn===state.turn?' · used this turn':''}`),
     player.lightningCharges && stormChargeSlots(seat,scope??'hero')
@@ -4860,6 +4861,9 @@ testToggle.addEventListener('change', () => {
 
 function renderHand() {
   const seat=handSeat;
+  const player=state.players[seat];
+  const cp=`${player.cp} CP`;
+  if(handCP.textContent!==cp)handCP.textContent=cp;
   if (testCard) {
     const {id, pile} = testCard;
     const choices = pileCardChoices(seat, pile, id);
@@ -4868,7 +4872,7 @@ function renderHand() {
       ${choices.length ? button('playCard','Play card',`class="primary" data-index="${id}"`) : '<p>Unavailable in this window.</p>'}`;
     return;
   }
-  handTitle.textContent=`${names[seat]}’s hand · ${state.players[seat].hand.length}`;
+  handTitle.textContent=`${names[seat]}’s hand · ${player.hand.length}`;
   handContent.innerHTML=handPanel();
 }
 

@@ -1,6 +1,13 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.142. This patch builds on 0.53.141.
+Current version is Playtest 0.53.143. This patch builds on 0.53.142.
+
+## Leadership count and hand CP
+
+Cyclops’s permanent token area displays the existing turn-scoped Leadership
+count. It includes zero and updates as cards are played and turns change.
+The hand dialog header displays CP for the seat whose hand is open and
+stays visible while the cards scroll.
 
 ## Book of Vishanti and Nyra
 

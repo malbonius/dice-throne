@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.142
+# Dice Throne Offline — Playtest 0.53.143
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,14 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.142 (Book of Vishanti and Nyra)
+## Latest update — 0.53.143 (Leadership count and hand CP)
 
-Apply over 0.53.141.
+Apply over 0.53.142.
 
-- Doctor Strange’s Book of Vishanti shows a prepared Spell count in the
-  permanent token area. Select it to open the prepared Spells in Hero details.
-- Huntress’s damage assignment screen shows Nyra’s icon on the button that
-  assigns all incoming damage to Nyra.
+- Cyclops’s permanent token area shows how many Leadership cards he has
+  played this turn.
+- The hand viewer shows the hand owner’s current CP beside the Close hand
+  button. The header stays visible while the card list scrolls.
 
 ## Previous releases
 
@@ -24,6 +24,7 @@ Apply over 0.53.141.
 
 | Version | Summary |
 |---|---|
+| 0.53.142 | Added a Book of Vishanti shortcut with its prepared Spell count and put Nyra’s icon on her all-damage button. |
 | 0.53.141 | Read both sides of the mobile and tablet ability list down each column, keeping Shadow Thief’s straights together. |
 | 0.53.140 | Stacked Available Effects in narrow layouts and kept the Blind die tray visible through the roll and responses. |
 | 0.53.139 | Grouped Forgemaster’s armour choices by piece, with live totals and a Double both shortcut. |

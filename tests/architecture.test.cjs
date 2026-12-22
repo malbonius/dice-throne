@@ -829,6 +829,7 @@ function checkMatchInterface() {
   assert.match(element('match').innerHTML, /Moon Elf’s hand, 2 cards, 1 playable/);
   element('match').click('open-hand', 0);
   assert.ok(element('hand-dialog').open);
+  assert.equal(element('hand-cp').textContent, '2 CP');
   assert.match(hand.innerHTML, /data-action="inspect-card" class="card-preview"[^>]*>View<\/button>/);
   hand.click('select-card', 9);
   hand.click('playCard', 9);
@@ -836,12 +837,14 @@ function checkMatchInterface() {
   assert.equal(observerFor(element('match').toolbar),toolbarSize);
   const saved = () => JSON.parse(storage.get('dice-throne-card-pilot-v2')).players[0];
   assert.equal(saved().cp, 4);
+  assert.equal(element('hand-cp').textContent, '4 CP');
   assert.deepEqual(saved().discard, [9]);
 
   hand.click('select-card', 18);
   assert.match(hand.innerHTML, /Unavailable in this window/);
   hand.click('sell', 18);
   assert.equal(saved().cp, 5);
+  assert.equal(element('hand-cp').textContent, '5 CP');
   assert.deepEqual(saved().hand, []);
   assert.deepEqual(saved().discard, [9, 18]);
   element('hand-dialog').close();
@@ -957,10 +960,12 @@ function checkMatchInterface() {
   element('deck-dialog').close();
   match.click('open-hand', 1);
   assert.match(element('hand-title').textContent, /Moon Elf’s hand/);
+  assert.equal(element('hand-cp').textContent, '2 CP');
   hand.click('select-card', 9);
   assert.doesNotMatch(hand.innerHTML, /Sell for 1 CP/);
   hand.click('playCard', 9);
   assert.equal(savedMatch().players[1].cp, 4);
+  assert.equal(element('hand-cp').textContent, '4 CP');
   assert.deepEqual(savedMatch().players[1].hand, [18]);
   assert.equal(saved().cp, 5);
   element('hand-dialog').close();
@@ -2461,7 +2466,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.142');
+  assert.equal(download.json.gameVersion, '0.53.143');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -2881,6 +2886,25 @@ function checkMatchInterface() {
     return view;
   };
   const redrawUiScenario = () => vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
+
+  const leadershipMatch = showUiScenario([32,0],'main');
+  leadershipMatch.players[0].hand = [33,31];
+  redrawUiScenario();
+  const shownLeadership = () => match.innerHTML.match(/<div class="hero-permanent-tokens"><span class="hero-resource-summary" role="status"><span>Leadership cards<\/span><strong>(\d+) played this turn<\/strong>/)?.[1];
+  assert.equal(shownLeadership(), '0');
+  match.click('open-hand',0);
+  hand.click('select-card',33);
+  hand.click('playCard',33);
+  assert.equal(shownLeadership(), '1');
+  if (!element('hand-dialog').open) match.click('open-hand',0);
+  hand.click('select-card',31);
+  hand.click('playCard',31);
+  assert.equal(shownLeadership(), '2');
+  element('hand-dialog').close();
+  match.click('endMain');
+  match.click('next');
+  assert.equal(savedMatch().turn, leadershipMatch.turn+1);
+  assert.equal(shownLeadership(), '0');
 
   for (const [seat,testMode] of [[0,false],[1,true]]) {
     const collector=start(engine,seat?[0,9]:[9,0],seat);

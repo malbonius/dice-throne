@@ -329,6 +329,11 @@ button.hero-sheet-trigger,
   line-height: 1.15;
 }
 
+.hero-resource-summary[role="status"] {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
 .hero-resource-count {
   display: flex;
   align-items: center;
