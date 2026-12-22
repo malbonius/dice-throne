@@ -39,9 +39,8 @@ function cardArtwork(match,seat,cardId) {
 }
 
 const match = document.getElementById('match');
-const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.146';
+const gameVersion = '0.53.147';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -453,12 +452,29 @@ function heroChoiceGroups(choices, renderChoice, ownerOf = choice=>choice.target
   return panels ? `<div class="hero-choice-groups">${panels}</div>` : '';
 }
 
-function statusChoiceButton(action, choice, index) {
-  const owner = names[choice.target];
-  const prefix = `${owner} · `;
-  const label = choice.label.startsWith(prefix) ? choice.label.slice(prefix.length) : choice.label;
-  return button(action,tokenChoiceLabel(state,{...choice,label},choice.target),
-    `data-choice="${index}" aria-label="${owner} · ${label}"`);
+function potionStatusChoices(choices) {
+  if (!choices.some(choice=>alchemist.types.includes(choice.status??choice.key))) return choices;
+  const grouped=[...choices];
+  for (const seat of state.players.keys()) {
+    const own=choices.map(choice=>choice.target===seat && alchemist.types.includes(choice.status??choice.key) ? choice : null);
+    for (const {potion,ids,options} of potionChoiceGroups(seat,own)) {
+      const [{choice,index},...duplicates]=options;
+      grouped[index]={...choice,label:choice.label.replace(alchemist.tokenLabel(potion),potionLocationLabel(seat,potion,ids.length))};
+      for (const duplicate of duplicates) grouped[duplicate.index]=null;
+    }
+  }
+  return grouped;
+}
+
+function statusChoicesByHero(action, choices) {
+  return heroChoiceGroups(potionStatusChoices(choices),(choice,index)=>{
+    if (!choice) return '';
+    const owner = names[choice.target];
+    const prefix = `${owner} · `;
+    const label = choice.label.startsWith(prefix) ? choice.label.slice(prefix.length) : choice.label;
+    return button(action,tokenChoiceLabel(state,{...choice,label},choice.target),
+      `data-choice="${index}" aria-label="${owner} · ${label}"`);
+  });
 }
 
 function removeAllStatusChoices(choices, action) {
@@ -966,7 +982,7 @@ function cardChoiceButtons(seat,choices,action) {
     return footworkChoices(seat,choices,action);
   }
   if (choices.length && choices.every(choice=>Number.isInteger(choice.target)&&choice.status)) {
-    return heroChoiceGroups(choices,(choice,index)=>statusChoiceButton(action,choice,index));
+    return statusChoicesByHero(action,choices);
   }
   const renderChoice = (choice,index)=>{
     const select = button(action,tokenChoiceLabel(state,choice,seat),`data-choice="${index}"`);
@@ -1045,11 +1061,14 @@ function potionRemovalPicker(task,choices,reward) {
   const preview = reward==='mutation'
     ? `Gain ${gainCP({...state.players[task.seat]},amount)} CP`
     : `Deal ${amount} isolated damage to ${names[1-task.seat]}`;
-  const rows = choices.map(choice=>{
-    const checked=picked.includes(choice.tokenId);
+  const rows = potionChoiceGroups(task.seat,choices).map(({potion,ids})=>{
+    const current=ids.filter(id=>picked.includes(id)).length;
+    const max=Math.min(ids.length,limit-picked.length+current);
+    const amounts=Array.from({length:ids.length+1},(_,n)=>
+      `<option value="${n}" ${n===current?'selected':''} ${n>max?'disabled':''}>${n}</option>`).join('');
     return `<label class="potion-removal-choice">
-      <input type="checkbox" data-discard-potion="${choice.tokenId}" ${checked?'checked':picked.length>=limit?'disabled':''}>
-      ${tokenChoiceLabel(state,choice,task.seat)}
+      ${tokenChoiceLabel(state,{key:potion.key,label:potionLocationLabel(task.seat,potion,ids.length)},task.seat)}
+      <select data-discard-potion="${ids[0]}">${amounts}</select>
     </label>`;
   }).join('');
   const tokens=[...new Set(choices.filter(c=>picked.includes(c.tokenId)).map(c=>c.key))];
@@ -1117,6 +1136,9 @@ function cardSpendPicker(seat,id,choices,action,draft) {
   if (!choices.length) return '';
   const player=state.players[seat];
   switch (seatCard(state,seat,id).name) {
+    case 'Dynamic Nature!':
+      return abilityTargetPicker(seat,choices.map(choice=>choice.key),(ability,index)=>
+        abilityTargetButton(action,ability,`data-choice="${index}"`,'Remove Lightning',lightningIndicator(true)));
     case 'Harvest!':
       return spiritSpendPicker(seat,choices.map(choice=>choice.spirits),draft??stageQuantities(),action,
         n=>`Gain ${gainCP({...player},n)} CP${n>=2?' and choose who gains Wellspring':''}`);
@@ -1956,6 +1978,49 @@ function potionGroups(attached) {
     .filter(({potions})=>potions.length);
 }
 
+function potionLocationLabel(seat,{key,slot},count=1) {
+  return `${statusLabel(key)}${count>1?` ×${count}`:''} · ${potionSlotName(seat,slot)}`;
+}
+
+// Keep the original legal choice indices while grouping interchangeable tokens.
+function potionChoiceGroups(seat,choices) {
+  const tokens=new Map(alchemist.tokens(state,seat).map(token=>[token.id,token]));
+  const groups=new Map();
+  for (const [index,choice] of choices.entries()) {
+    const potion=tokens.get(choice?.tokenId);
+    if (!potion) continue;
+    const key=`${potion.slot}:${potion.key}`;
+    if (!groups.has(key)) groups.set(key,{potion,ids:new Set(),options:[]});
+    const group=groups.get(key);
+    group.ids.add(potion.id);
+    group.options.push({choice,index,potion});
+  }
+  return Array.from(groups.values(),group=>({...group,ids:[...group.ids]}));
+}
+
+function potionSpendRows(seat) {
+  const groups=potionChoiceGroups(seat,alchemist.spendChoices(state,seat));
+  const tokens=alchemist.tokens(state,seat);
+  return alchemist.types.flatMap(key=>{
+    const controls=groups.filter(({potion})=>potion.key===key).map(({potion,ids,options})=>{
+      const effects=new Map();
+      for (const {choice,index,potion:source} of options) {
+        const removal=choice.status && tokens.find(token=>token.id===choice.removeId && token.key===choice.status);
+        const effect=JSON.stringify([choice.effect,choice.target,choice.status,removal?.slot??choice.removeId]);
+        if (effects.has(effect)) continue;
+        const prefix=`Spend ${alchemist.tokenLabel(source)} · `;
+        let label=choice.label.slice(prefix.length);
+        if (removal) label=label.replace(alchemist.tokenLabel(removal),potionLocationLabel(seat,removal));
+        effects.set(effect,button('spendPotion',`Spend 1 · ${label}`,`data-choice="${index}"`,seat));
+      }
+      const buttons=[...effects.values()];
+      return `<fieldset class="effect-amount"><legend>${potionSlotName(seat,potion.slot)} · ${ids.length} available</legend>
+        <div class="effect-choices">${key==='toxification'?playerPair(buttons):buttons.join('')}</div></fieldset>`;
+    });
+    return controls.length?[effectChoiceRow(key,statusLabel(key),controls,'decision',key,true)]:[];
+  });
+}
+
 function potionAbilityIcons(seat,slot) {
   const groups = potionGroups(alchemist.tokens(state,seat).filter(potion=>potion.slot===slot));
   return groups.length ? `<span class="ability-potions">${groups.map(({key,potions})=>{
@@ -1990,8 +2055,8 @@ const potionLeafletText = {
 };
 
 function potionAttachmentChoices(seat, choices) {
-  const slots=choices.map((choice,index)=>({...choice,choiceIndex:index})).filter(choice=>choice.key===selectedPotion);
-  if (!slots.length) {
+  const eligible=choices.map((choice,index)=>({...choice,choiceIndex:index})).filter(choice=>choice.key===selectedPotion);
+  if (!eligible.length) {
     return `<div class="potion-picker" role="group" aria-label="Potion types">${alchemist.types.map(key=>{
       const available=choices.some(choice=>choice.key===key);
       return button('select-potion',`${tokenChoiceLabel(state,{key,label:`<strong>${statusLabel(key)}</strong>`},seat)}
@@ -2000,19 +2065,21 @@ function potionAttachmentChoices(seat, choices) {
         `class="potion-type" data-status="${key}" ${available?'':'disabled'}`);
     }).join('')}</div>`;
   }
-  const abilities=abilitiesFor(state,seat);
-  const defensiveRequirement=`Defensive roll · ${alchemist.defenceDiceCount(state.players[seat])} dice · 1 attachment per Crucible (6)`;
-  return `<div class="potion-picker" role="group" aria-label="Open Potion slots">
+  const capacities=alchemist.slots(state.players[seat]);
+  const occupiedAtStart=state.alchemistStart?.seat===seat ? state.alchemistStart.occupied : [];
+  const previouslyOccupied=({slot,index})=>occupiedAtStart.some(old=>old.slot===slot&&old.index===index);
+  return `<div class="potion-picker" role="group" aria-label="Potion attachment">
     <strong>${tokenChoiceLabel(state,{key:selectedPotion,label:statusLabel(selectedPotion)},seat)}</strong>
-    ${slots.map(({slot,index,choiceIndex})=>{
-      const ability=abilities.find(ability=>(ability.upgradeSlot??ability.name)===slot)
-        ?? boardFor(state,seat).abilities.find(ability=>ability.name===slot);
-      const requirement=slot==='defence'?defensiveRequirement:abilityRequirement(ability);
-      const name=slot==='defence'?defenceName(state,seat):ability.label??ability.name;
-      return button('alchemistChoice',`<strong>${abilityName(name)} · slot ${index+1}</strong>
-        <small class="ability-requirement">${requirement}</small>`,
-        `class="ability potion-slot" data-choice="${choiceIndex}"`);
-    }).join('')}
+    ${abilityTargetPicker(seat,Object.keys(capacities),(ability,_,slot)=>{
+      const positions=eligible.filter(choice=>choice.slot===slot);
+      // Filling a slot that was open at the start of the Roll Phase preserves immediate spend eligibility.
+      const choice=positions.find(position=>!previouslyOccupied(position))??positions[0];
+      const attached=alchemist.tokens(state,seat).filter(potion=>potion.slot===slot);
+      const occupied=new Set(attached.filter(potion=>potion.index>=0&&potion.index<capacities[slot]).map(potion=>potion.index));
+      const remaining=capacities[slot]-occupied.size;
+      return abilityTargetButton('alchemistChoice',ability,choice?`data-choice="${choice.choiceIndex}"`:'disabled',
+        `${remaining}/${capacities[slot]} remaining`,potionAbilityIcons(seat,slot));
+    })}
     ${button('back-to-potions','Choose a different Potion','class="potion-back"')}
   </div>`;
 }
@@ -2061,7 +2128,7 @@ const offenceBoardLayouts = [
   [['Brawl','Sass',null,'Leach'],['Absorption','Skybound','Influential']], // Rogue
   [['Lightning Field','Light It Up','Thunderstorm','Opposites Attract'],['Gust','Maelstrom','Blizzard']], // Storm
   [['Adamantium Claws','Regenerate','Healing Factor','Hunter'],['Barrage','Severe Threat','Power Level Nine']], // Wolverine
-  [['Transmute','Hermetics',null,'Potion Overload'],['Diffusion','Chain Reaction','Catalyst']], // Alchemist
+  [['Transmute','Hermetics',null,'Potion Overload'],['Diffusion','Chain Reaction','Catalyst','defence']], // Alchemist
   [['Swat','Scavenge','Bad Tidings','Rotter'],['Misbehaving','Rejection','Spoils']], // Krampus
   [['Clobber','Strong Arm','Healing Wind','Tidal Blow'],['Spirit Strike','Tectonic Punch','Ancestral Strength']], // Mystic Brawler
   [['Trim Your Tree','Festivities','Fireside Chat','Naughty or Nice'],['Rosey Cheeks','Reindeer Games','Holly Jolly']], // Santa
@@ -2108,7 +2175,34 @@ function offenceBoardColumns(panels) {
     .sort((a,b)=>Number(a.position.startsWith('bottom'))-Number(b.position.startsWith('bottom'))));
 }
 
-function offenceAbilities(seat, available = [], desktop = desktopAbilities.matches) {
+function abilityBoard(seat,abilities,renderAbility) {
+  const {sides,ultimate,other}=offenceBoardGroups(state,seat,abilities);
+  const renderPanel=panel=>`<div class="ability-board-panel" data-board-panel="${panel.position}">${panel.abilities.map(renderAbility).join('')}</div>`;
+  const sideMarkup=sides.map((panels,side)=>panels.length ? `<div class="ability-board-side" data-board-side="${side?'right':'left'}" role="group" aria-label="${side?'Right':'Left'} side of the hero board">
+    ${offenceBoardColumns(panels).map(column=>`<div class="ability-board-column">${column.map(renderPanel).join('')}</div>`).join('')}
+  </div>` : '').join('');
+  return `<div class="abilities">${sideMarkup}
+    ${other.length?`<div class="ability-board-other" role="group" aria-label="Additional abilities">${other.map(renderAbility).join('')}</div>`:''}
+    ${ultimate.length?`<div class="ability-board-ultimate" role="group" aria-label="Ultimate">${ultimate.map(renderAbility).join('')}</div>`:''}
+  </div>`;
+}
+
+function abilityTargetPicker(seat,slots,renderTarget) {
+  const abilities=abilitiesFor(state,seat,{includeCovered:true});
+  const targets=slots.map((slot,index)=>({
+    ...(abilities.find(ability=>ability.name===slot)??{name:slot,label:slot==='defence'?defenceName(state,seat):slot}),
+    slot,index
+  }));
+  return abilityBoard(seat,targets,ability=>renderTarget(ability,ability.index,ability.slot));
+}
+
+function abilityTargetButton(action,ability,attrs,detail='',icons='') {
+  const name=abilityName(ability.label??ability.name,'strong');
+  return button(action,`${icons?`<span class="ability-target-heading">${name}${icons}</span>`:name}
+    ${detail?`<small class="ability-effect">${detail}</small>`:''}`,`class="ability" ${attrs}`);
+}
+
+function offenceAbilities(seat, available = []) {
   const {covered,lightningCharges:charges} = state.players[seat];
   const showPotions = heroId(state,seat)===alchemist.id;
   const selectable = abilitiesFor(state,seat);
@@ -2140,31 +2234,8 @@ function offenceAbilities(seat, available = [], desktop = desktopAbilities.match
     return button(action,`${binding?`<span class="spellbound-heading">${title}${binding}</span>`:title}<small class="ability-requirement">${requirement}</small><small class="ability-effect">${effect}</small>`,
       `class="ability" ${attrs}`);
   };
-  const {sides,ultimate,other}=offenceBoardGroups(state,seat,abilities);
-  const renderPanel=panel=>`<div class="ability-board-panel" data-board-panel="${panel.position}">${panel.abilities.map(renderAbility).join('')}</div>`;
-  const sideMarkup=sides.map((panels,side)=>panels.length ? `<div class="ability-board-side" data-board-side="${side?'right':'left'}" role="group" aria-label="${side?'Right':'Left'} side of the hero board">${desktop?
-    offenceBoardColumns(panels).map((column,i)=>`<div class="ability-board-column" data-board-column="${i?'right':'left'}">${column.map(renderPanel).join('')}</div>`).join('')
-    :offenceBoardColumns(panels).flat().map(renderPanel).join('')}</div>` : '').join('');
-  return `<div class="abilities" data-board-layout="${desktop?'desktop':'mobile'}" data-ability-seat="${seat}">${sideMarkup}
-    ${other.length?`<div class="ability-board-other" role="group" aria-label="Additional abilities">${other.map(renderAbility).join('')}</div>`:''}
-    ${ultimate.length?`<div class="ability-board-ultimate" role="group" aria-label="Ultimate">${ultimate.map(renderAbility).join('')}</div>`:''}
-  </div>`;
+  return abilityBoard(seat,abilities,renderAbility);
 }
-
-// Swap only the visible ability list when the layout changes. Other state,
-// dialogs, dice, scroll position and autosave remain untouched.
-function refreshOffenceLayout() {
-  const current=match.querySelector('.abilities[data-ability-seat]');
-  if(!state||!current)return;
-  const desktop=desktopAbilities.matches;
-  if(current.dataset.boardLayout===(desktop?'desktop':'mobile'))return;
-  const seat=Number(current.dataset.abilitySeat);
-  const focused=document.activeElement;
-  const focusAbility=focused&&current.contains(focused)?focused.dataset.ability:undefined;
-  current.outerHTML=offenceAbilities(seat,legal(state).declare,desktop);
-  if(focusAbility!==undefined)match.querySelector(`.abilities [data-ability="${focusAbility}"]`)?.focus({preventScroll:true});
-}
-desktopAbilities.addEventListener?.('change',refreshOffenceLayout);
 
 function rollResultTray(request) {
   return request.reveal.map(batch => {
@@ -3078,8 +3149,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
     const removal=state.santaRemoval;
     phase='Status effect response';heading=removal.choosing?`${names[removal.source]} resolves the removal`:`${names[removal.seat]} may spend tokens first`;
     detail='If the chosen token has gone, select another available token.';
-    content=removal.choosing?heroChoiceGroups(santa.removalChoices(state),(choice,i)=>
-      statusChoiceButton('resolveSantaRemoval',choice,i))
+    content=removal.choosing?statusChoicesByHero('resolveSantaRemoval',santa.removalChoices(state))
       :button('santaRemovalReady','Finish token response','class="primary"');
   } else if(state.santaGift){
     const hiding = state.santaGift.stage==='hide';
@@ -3139,19 +3209,20 @@ function arena(seat, responding, decisionSeat, blindRequest) {
     phase='Alchemist';
     if (h.kind==='attach') {
       const choosingSlot=choices.some(choice=>choice.key===selectedPotion);
-      heading=choosingSlot?`Choose a slot · ${h.left} remaining`:`Choose a Potion · ${h.left} remaining`;
+      heading=choosingSlot?`Choose an ability · ${h.left} remaining`:`Choose a Potion · ${h.left} remaining`;
       content=potionAttachmentChoices(task.seat,choices);
     } else {
       heading=h.kind==='remove'?`Remove Potions · up to ${h.left}`:h.kind==='target'?'Tonic! · choose a player':'Transmogrify! · choose a status';
       if(h.kind==='remove')detail='Removing a Potion leaves its effect unused.';
-      if(h.kind==='status')content=heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('alchemistChoice',choice,i));
+      if(h.kind==='status')content=statusChoicesByHero('alchemistChoice',choices);
       else if(h.kind==='target')content=playerPair(choices.map((choice,i)=>button('alchemistChoice',choice.label,`data-choice="${i}"`)));
       else if(reward){
         heading=reward==='mutation'?'Mutation!':'Potion Explosion!';
         content=potionRemovalPicker(task,choices,reward);
       }
-      else content=`<div class="controls">${choices.map((choice,i)=>button('alchemistChoice',
-        tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`)).join('')}
+      else content=`<div class="controls">${potionChoiceGroups(task.seat,choices).map(({potion,ids,options})=>
+        button('alchemistChoice',tokenChoiceLabel(state,{key:potion.key,label:`Remove 1 · ${potionLocationLabel(task.seat,potion,ids.length)}`},task.seat),
+          `data-choice="${options[0].index}"`)).join('')}
         ${allowed.alchemistDone?button('alchemistDone','Finish removing Potions'):''}</div>`;
     }
   } else if(!state.response&&state.alchemistRoll&&!state.cardRoll&&!state.retry){
@@ -3175,7 +3246,11 @@ function arena(seat, responding, decisionSeat, blindRequest) {
   } else if(!state.response&&state.wolverineGain){
     const t=state.wolverineGain;phase='Gain Rage';heading=`${names[t.seat]} · ${t.amount} incoming Rage`;detail='You may spend Rage first if an effect is available. Excess is lost.';content=cappedGainButton('collectRage',t.seat,'rage',t.amount);
   } else if(!state.response&&state.stormTask&&state.stage==='stormChoices'){
-    const t=state.stormTask,h=t.queue[0];phase='Lightning';heading=`${names[t.seat]} places Lightning`;detail=`${h.left} remaining. A second Lightning on an ability removes both and immediately deals 2 isolated damage.`;content=storm.places(state).map(key=>button('stormPlace',`${abilityName(key)}${state.players[t.seat].lightningCharges?.[key]?' · overload for 2 damage':' · Charge'}`,`data-status="${key}"`)).join('')+(allowed.stormPlaceDone?button('stormPlaceDone','Finish placing Lightning','class="primary"'):'');
+    const t=state.stormTask,h=t.queue[0];phase='Lightning';heading=`${names[t.seat]} places Lightning`;detail=`${h.left} remaining. A second Lightning on an ability removes both and immediately deals 2 isolated damage.`;
+    content=abilityTargetPicker(t.seat,storm.places(state),(ability,_,slot)=>{
+      const charged=state.players[t.seat].lightningCharges?.[slot];
+      return abilityTargetButton('stormPlace',ability,`data-status="${slot}"`,charged?'Overload for 2 damage':'Charge',lightningIndicator(charged));
+    })+(allowed.stormPlaceDone?button('stormPlaceDone','Finish placing Lightning','class="primary"'):'');
   } else if(!state.response&&state.rogueGain){
     const t=state.rogueGain;phase='Ionic Energy';heading=`${names[t.seat]} collects Ionic Energy`;detail=`${t.ones} Ionic (1) and ${t.twos} Ionic (2) are waiting. The two values share one stack limit. Spend existing tokens first if eligible, then choose what fits; excess is lost.`;content=rogue.collectChoices(state).map((c,i)=>button('rogueCollect',c.label,`data-choice="${i}"`)).join('');
   } else if(state.rogueRoll&&!state.cardRoll&&!state.retry&&
@@ -3300,8 +3375,11 @@ function arena(seat, responding, decisionSeat, blindRequest) {
   } else if(state.lokiTask){
     const t=state.lokiTask.queue[0];phase='Loki';heading=t.kind==='bind'?`Choose an ability to make Spellbound`:'Distribute Bags of Tricks';
     detail=`${names[state.lokiTask.seat]} chooses · ${t.left} remaining.${t.kind==='bind'?' An Ultimate cannot be covered.':' You may choose the same player more than once; stack limit 2.'}`;
-    const choices=loki.options(state).map((choice,i)=>button('lokiChoose',t.kind==='bind'?abilityName(choice.label):choice.label,`data-choice="${i}"`));
-    content=(t.kind==='bags'?playerPair(choices):choices.join(''))+(t.optional?button('lokiSkip','Finish distributing','class="primary"'):'');
+    const choices=loki.options(state);
+    content=t.kind==='bind'
+      ? abilityTargetPicker(t.target,choices.map(choice=>choice.key),(ability,i)=>abilityTargetButton('lokiChoose',ability,`data-choice="${i}"`))
+      : playerPair(choices.map((choice,i)=>button('lokiChoose',choice.label,`data-choice="${i}"`)));
+    if(t.optional)content+=button('lokiSkip','Finish distributing','class="primary"');
   } else if(state.lokiIllusion){
     const t=state.lokiIllusion;phase='Illusion';
     if(t.kind==='arrange'){
@@ -3357,7 +3435,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       const select=button('strangeChoose',tokenChoiceLabel(state,choice,task.seat),`data-choice="${i}"`);
       return choice.card===undefined?select:previewableOption(state,task.seat,choice.card,select);
     };
-    content=t.kind==='remove' ? heroChoiceGroups(choices,(choice,i)=>statusChoiceButton('strangeChoose',choice,i))
+    content=t.kind==='remove' ? statusChoicesByHero('strangeChoose',choices)
       : ['heal','dejaTarget'].includes(t.kind) ? playerPair(choices.map(renderChoice)) : choices.map(renderChoice).join('');
     if(t.optional)content+=button('strangeSkip','Continue without this effect','class="primary"');
   } else if(!state.response&&state.cosmicRayRoll&&!state.cardRoll&&!state.retry){
@@ -3840,8 +3918,8 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       }
       if(allowed.unearth){
         heading='Unearth';detail='Choose a different ability to cover and gain its Corpses.';
-        content=unearthChoices(hero).map(name=>button('unearth',`${abilityName(name)} · +${necromancer.unearth[name]+Number(!!hero.upgrades[name])} Corpses`,
-          `data-status="${name}"`)).join('');
+        content=abilityTargetPicker(seat,unearthChoices(hero),(ability,_,slot)=>abilityTargetButton('unearth',ability,
+          `data-status="${slot}"`,`+${necromancer.unearth[slot]+Number(!!hero.upgrades[slot])} Corpses`));
         break;
       }
       if(allowed.horseUpkeep){
@@ -4166,19 +4244,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       phase='Alchemist';heading=pendingAbility;detail='Resolve the printed attachments and other effects before spending Potions.';content=button('finishAlchemistAbility','Resolve ability effects','class="primary"');break;
     case 'alchemistPotions':
       phase=state.alchemistSpend.defensive?'Defensive Potions':'End of Offensive Roll Phase';heading='Spend attached Potions';detail='Spend eligible Potions, or keep them for later. Potions removed for The Lab or a card do not activate their effects.';
-      {
-        const potions = new Map();
-        for(const [index,choice] of alchemist.spendChoices(state,responding).entries()){
-          const spends = potions.get(choice.key) ?? [];
-          spends.push(button('spendPotion',tokenChoiceLabel(state,{key:choice.key,label:choice.label},responding),
-            `data-choice="${index}"`,responding));
-          potions.set(choice.key,spends);
-        }
-        for (const [key,spends] of potions) {
-          const paired = key==='toxification' && spends.length===2;
-          stageEffects[responding].push(effectChoiceRow(key,statusLabel(key),paired?[playerPair(spends)]:spends,'decision',key,true));
-        }
-      }
+      stageEffects[responding].push(...potionSpendRows(responding));
       content=button('finishAlchemistPotions','Finish spending Potions','class="primary"');break;
     case 'wolverineAbility':
       phase='Wolverine';heading=pendingAbility;detail='Resolve healing, card draws and Rage before the Attack continues.';content=button('finishWolverineAbility','Continue ability','class="primary"');break;
@@ -4543,11 +4609,15 @@ function matchEffects(state, responding, renderButton) {
       group('rejects','Activate a Reject',krampus.options(state,responding).map((choice,i)=>
         rejectOption(choice.reject,renderButton('activateReject',choice.label,`data-choice="${i}"`))),'other',undefined,true);
     }
-    const lab=alchemist.labChoices(state,responding);
-    if(lab.length){
-      const potions=new Map(alchemist.tokens(state,responding).map(token=>[token.id,token]));
-      for(const choice of lab)choice.confirm=`Remove ${alchemist.tokenLabel(potions.get(choice.tokenId))} and reroll`;
-    }
+    const lab=potionChoiceGroups(responding,alchemist.labChoices(state,responding)).flatMap(({potion,ids,options})=>{
+      const confirm=`Remove 1 · ${potionLocationLabel(responding,potion,ids.length)} and reroll`;
+      const seen=new Set();
+      return options.flatMap(({choice,index})=>{
+        if(seen.has(choice.index)||!allowed({type:'alchemistLab',choice:index}))return [];
+        seen.add(choice.index);
+        return [{...choice,choice:index,confirm}];
+      });
+    });
     diceAction('alchemistLab','The Lab · remove a Potion and reroll',lab);
     fixedCosts('rage','Rage · draw or add damage','rage',wolverine.rageChoices(state,responding).map((choice,i)=>{
       const control=renderButton('spendRage',choice.label,`data-choice="${i}"`);
@@ -4725,7 +4795,8 @@ function matchEffects(state, responding, renderButton) {
   if(canReload(state,responding))direct('spendReload','Spend Reload','','damage');
   if(canMesmerize(state,responding))direct('mesmerize','Spend Mesmerize','','dice');
   const bloodPower = bloodPowerChoices(state,responding);
-  const bloodActions = bloodPower.map(({cost,label},index)=>renderButton('bloodPower',`${cost} Blood Power · ${label}`,`data-choice="${index}"`));
+  const bloodActions = potionStatusChoices(bloodPower).map((choice,index)=>choice?
+    renderButton('bloodPower',`${choice.cost} Blood Power · ${choice.label}`,`data-choice="${index}"`):'');
   const removal = bloodActions.map((control,i)=>bloodPower[i].cost===2?control:'');
   const bloodChoices = bloodPower.flatMap(({cost},i)=>cost===2?[]:[[cost,bloodActions[i]]]);
   bloodChoices.push([2,effectTargets('Spend 2 · remove a status',bloodPower,removal)]);
@@ -5508,17 +5579,20 @@ match.addEventListener('change', event => {
     match.querySelector(`select[data-spirit-amount="${kind}"]`)?.focus({preventScroll:true});
     return;
   }
-  const potion = event.target.closest('input[data-discard-potion]');
+  const potion = event.target.closest('select[data-discard-potion]');
   if (potion) {
     const id=Number(potion.dataset.discardPotion);
-    if (state.stage!=='alchemistChoices'||!alchemist.removalReward(state)||
-        !alchemist.taskChoices(state).some(choice=>choice.tokenId===id)) return;
+    if (state.stage!=='alchemistChoices'||!alchemist.removalReward(state)) return;
+    const task=state.alchemistTask;
+    const group=potionChoiceGroups(task.seat,alchemist.taskChoices(state)).find(({ids})=>ids[0]===id);
+    const amount=Number(potion.value);
+    if (!group || !Number.isInteger(amount) || amount<0 || amount>group.ids.length) return;
     const draft=stageQuantities(), picked=draft.potions??[];
-    const next=potion.checked?[...new Set([...picked,id])]:picked.filter(token=>token!==id);
-    if (next.length>state.alchemistTask.queue[0].left) return;
+    const next=[...picked.filter(id=>!group.ids.includes(id)),...group.ids.slice(0,amount)];
+    if (next.length>task.queue[0].left) return;
     draft.potions=next;
     render();
-    match.querySelector(`input[data-discard-potion="${id}"]`)?.focus({preventScroll:true});
+    match.querySelector(`select[data-discard-potion="${id}"]`)?.focus({preventScroll:true});
     return;
   }
   const quantity = event.target.closest('input[type="radio"]');

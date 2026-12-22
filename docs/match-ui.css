@@ -892,6 +892,8 @@ button.draw-count:hover {
   align-content: start;
 }
 
+.ability-board-column { display: contents; }
+
 .ability-board-side[data-board-side="right"],
 .ability-board-other,
 .ability-board-ultimate {
@@ -923,12 +925,12 @@ button.draw-count:hover {
   .hero-identity { --portrait-width: clamp(40px, 4vw, 52px); }
   .hero h2 { font-size: clamp(1.06rem, 1.5vw, 1.4rem); }
 
-  .abilities[data-board-layout="desktop"] {
+  .abilities {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 12px;
   }
-  .abilities[data-board-layout="desktop"] .ability-board-side[data-board-side="left"] { grid-column: 1; grid-row: 1; }
-  .abilities[data-board-layout="desktop"] .ability-board-side[data-board-side="right"] {
+  .ability-board-side[data-board-side="left"] { grid-column: 1; grid-row: 1; }
+  .ability-board-side[data-board-side="right"] {
     grid-column: 2;
     grid-row: 1;
     border-top: 0;
@@ -936,7 +938,7 @@ button.draw-count:hover {
     padding-top: 0;
     padding-inline-start: 10px;
   }
-  .abilities[data-board-layout="desktop"] .ability-board-side {
+  .ability-board-side {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
@@ -981,6 +983,7 @@ button.draw-count:hover {
 
 .storm-charge-heading,
 .potion-ability-heading,
+.ability-target-heading,
 .spellbound-heading,
 .unearthed-heading {
   display: flex;
@@ -1210,10 +1213,18 @@ button.card-preview:hover:not(:disabled) {
 }
 
 .potion-picker > strong,
+.potion-picker > .abilities,
 .potion-picker > .potion-back {
   grid-column: 1 / -1;
+}
+
+.potion-picker > strong,
+.potion-picker > .potion-back {
   justify-self: start;
 }
+
+.potion-picker > .abilities { margin-top: 0; }
+.abilities + button { margin-top: 8px; }
 
 .potion-type {
   padding: 9px 10px;
@@ -1416,6 +1427,7 @@ button.card-preview:hover:not(:disabled) {
 .potion-removal-choice {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   min-height: 44px;
   padding: 3px 8px;
@@ -1423,9 +1435,7 @@ button.card-preview:hover:not(:disabled) {
   border-radius: 6px;
 }
 
-.potion-removal-choice input { accent-color: var(--gold); }
-.potion-removal-choice:has(:checked) { border-color: var(--gold); }
-.potion-removal-choice:has(:disabled) { opacity: .6; }
+.potion-removal-choice select { min-width: 3.5rem; min-height: 36px; font: inherit; }
 
 .action-log {
   margin-top: 15px;
