@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.150
+# Dice Throne Offline — Playtest 0.53.151
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,12 +9,12 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.150 (Leaflet fit)
+## Latest update — 0.53.151 (Overgrowth Spirit picker)
 
-Apply over 0.53.149.
+Apply over 0.53.150.
 
-- Both sides of every hero leaflet fit the viewer’s available height and width
-  when opened or when using **Fit**, including on touchscreens.
+- Treant chooses how many of each Spirit to discard for Overgrowth directly
+  on the decision screen. The confirmation button shows the added damage.
 
 ## Previous releases
 
@@ -22,6 +22,7 @@ Apply over 0.53.149.
 
 | Version | Summary |
 |---|---|
+| 0.53.150 | Fitted both sides of every hero leaflet within the viewer height and width, including on touchscreens. |
 | 0.53.149 | Added passive and defensive effect text to desktop board panels and showed Passivation’s effect in the desktop Lab. |
 | 0.53.148 | Added desktop passive and defensive panels, dice requirements for ability pickers, and disabled Spellbound targets. |
 | 0.53.147 | Used the board layout for desktop ability pickers and grouped potion choices by ability. |

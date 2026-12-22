@@ -2506,7 +2506,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.150');
+  assert.equal(download.json.gameVersion, '0.53.151');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -3994,9 +3994,9 @@ function checkMatchInterface() {
   assert.equal(savedMatch().pending.prevention,0);
   assert.deepEqual(savedMatch().players[1].discard,[30]);
 
-  const chooseSpirit = (kind,amount) => match.activate('change',{
-    target:{closest:selector=>selector==='select[data-spirit-amount]'
-      ?{dataset:{spiritAmount:kind},value:String(amount)}:null}
+  const chooseSpirit = (kind,amount,type='select-one') => match.activate('change',{
+    target:{closest:selector=>selector==='[data-spirit-amount]'
+      ?{dataset:{spiritAmount:kind},value:String(amount),type}:null}
   });
   const spendCard = (heroes,id,stage='main1',seat=0,player={},extra={}) => {
     const view=showUiScenario(heroes,stage,extra);
@@ -5032,12 +5032,17 @@ function checkMatchInterface() {
   });
   Object.assign(overgrowth.players[0],{seedling:2,sapling:1,dryad:1});
   redrawUiScenario();
-  assert.match(arenaMarkup(),/data-effect-row="spirits"/);
   assert.match(arenaMarkup(),/Discard up to 2 Spirits to add 4 damage per Spirit/);
+  assert.doesNotMatch(arenaMarkup(),/data-effect-row="spirits"|<select data-spirit-amount/);
+  assert.match(arenaMarkup(),/class="decision-actions"[^]*<fieldset class="effect-amount"><legend>[^]*?<input type="radio" name="data-spirit-amount-seedling"[^>]*value="0" checked/);
+  assert.match(arenaMarkup(),/data-action="paySpirits"[^>]*data-choice="0"[^>]*>Keep Spirits/);
   const selectedSpiritButton=()=>arenaMarkup().match(/<button[^>]*data-action="paySpirits"[^>]*data-choice="[1-9]\d*"[^>]*>[^]*?<\/button>/)?.[0]??'';
-  chooseSpirit('seedling',1);
+  chooseSpirit('seedling',1,'radio');
   assert.match(selectedSpiritButton(),/Discard 1 Seedling · Add 4 damage/);
-  chooseSpirit('sapling',1);
+  chooseSpirit('sapling',1,'radio');
+  assert.match(selectedSpiritButton(),/Discard 1 Seedling \+ 1 Sapling · Add 8 damage/);
+  assert.match(arenaMarkup(),/data-spirit-amount="dryad" value="1" disabled/);
+  chooseSpirit('dryad',1,'radio');
   assert.match(selectedSpiritButton(),/Discard 1 Seedling \+ 1 Sapling · Add 8 damage/);
   assert.equal(savedMatch().players[0].seedling,2);
   const spendSpirits=arenaMarkup().match(/data-action="paySpirits"[^>]*data-choice="([1-9]\d*)"/)[1];
@@ -5045,6 +5050,18 @@ function checkMatchInterface() {
   assert.equal(savedMatch().players[0].seedling,1);
   assert.equal(savedMatch().players[0].sapling,0);
   assert.equal(savedMatch().pending.abilityDamage,10);
+  assert.equal(savedMatch().stage,'overgrowthWells');
+
+  const keepSpirits=showUiScenario([7,0],'spiritPayment',{
+    pending:{...pendingSpend,name:'Overgrowth',damage:4,abilityDamage:4,spiritCost:2,overgrowth:true}
+  });
+  Object.assign(keepSpirits.players[0],{dryad:1,wellspring:1});
+  redrawUiScenario();
+  assert.doesNotMatch(arenaMarkup(),/data-spirit-amount="seedling"|data-spirit-amount="sapling"|data-spirit-amount="dryad" value="2"/);
+  match.click('paySpirits',undefined,'data-choice="0"');
+  assert.equal(savedMatch().players[0].dryad,1);
+  assert.equal(savedMatch().pending.abilityDamage,4);
+  assert.equal(savedMatch().stage,'overgrowthWells');
 
   const splinter=showUiScenario([7,0],'spiritPayment',{
     pending:{...pendingSpend,name:'Splinter',damage:5,abilityDamage:5,spiritCost:1}

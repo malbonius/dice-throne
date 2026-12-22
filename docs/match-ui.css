@@ -1441,6 +1441,8 @@ button.card-preview:hover:not(:disabled) {
 }
 
 .effect-amount-picks :focus-visible + span { outline: 2px solid var(--ink); }
+.effect-amount-picks input:disabled { cursor: default; }
+.effect-amount-picks input:disabled + span { opacity: .5; }
 .effect-amount button { width: 100%; min-height: 44px; text-align: start; }
 .effect-amount [data-effect-commit][hidden] { display: none; }
 
@@ -2110,7 +2112,5 @@ button.card-preview:hover:not(:disabled) {
   text-align: center;
 }
 
-.forge-armour-modes input:disabled { cursor: default; }
-.forge-armour-modes input:disabled + span { opacity: .5; }
 .forge-armour-picker > button { min-height: 44px; }
 .forge-armour-picker > [aria-pressed="true"] { border-color: var(--gold); }

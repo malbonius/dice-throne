@@ -1,6 +1,13 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.150. This patch builds on 0.53.149.
+Current version is Playtest 0.53.151. This patch builds on 0.53.150.
+
+## Overgrowth Spirit picker
+
+The Overgrowth and Overgrowth II Spirit payment decision shows numbered options
+for each available Spirit type. The options use the same allocation rules as
+the engine, and the confirmation button previews the additional damage.
+Selecting zero for every type keeps the Spirits and advances to Wellspring.
 
 ## Leaflet fit
 

@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.150';
+const gameVersion = '0.53.151';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -1004,15 +1004,22 @@ function allocationOptions(choices,kinds,count,picks={},changingKind) {
   return choices.filter(choice=>kinds.every(kind=>kind===changingKind || count(choice,kind)===(picks[kind]??0)));
 }
 
-function allocationRows({choices,kinds,count,picks={},seat,name,token,field,limitId}) {
+function allocationRows({choices,kinds,count,picks={},seat,name,token,field,limitId,radios=false}) {
   return kinds.map(kind=>{
     const max = Math.max(...choices.map(option=>count(option,kind)));
     if (!max) return '';
     const allowed = allocationOptions(choices,kinds,count,picks,kind).map(option=>count(option,kind));
     const current = picks[kind]??0;
-    const options = Array.from({length:max+1},(_,amount)=>
+    const amounts = Array.from({length:max+1},(_,amount)=>amount);
+    const label = tokenChoiceLabel(state,{key:token(kind),label:name(kind)},seat);
+    if (radios) {
+      const options = amounts.map(amount=>`<label><input type="radio" name="${field}-${kind}" ${field}="${kind}" value="${amount}"${amount===current?' checked':''}${allowed.includes(amount)?'':' disabled'}>
+        <span>${amount}</span></label>`).join('');
+      return `<fieldset class="effect-amount"><legend>${label}</legend><div class="effect-amount-picks">${options}</div></fieldset>`;
+    }
+    const options = amounts.map(amount=>
       `<option value="${amount}" ${amount===current?'selected':''} ${allowed.includes(amount)?'':'disabled'}>${amount}</option>`).join('');
-    return `<label class="bone-armor-choice">${tokenChoiceLabel(state,{key:token(kind),label:name(kind)},seat)}
+    return `<label class="bone-armor-choice">${label}
       <select ${field}="${kind}" aria-describedby="${limitId}">${options}</select></label>`;
   }).join('');
 }
@@ -1099,19 +1106,21 @@ const spiritCount = (choice,kind) => choice[kind];
 function spiritSpendPicker(seat,choices,draft,action,outcome,outcomeToken) {
   const choice = allocationOptions(choices,spiritTypes,spiritCount,draft.spirits)[0];
   const total = spiritTotal(choice);
-  const rows = allocationRows({choices,kinds:spiritTypes,count:spiritCount,picks:draft.spirits,seat,
-    name:statusLabel,token:kind=>kind,field:'data-spirit-amount',limitId:'spirit-spend-limit'});
-  const tokens = spiritTypes.filter(kind=>choice[kind]);
   const attackPayment = action==='paySpirits';
+  const overgrowth = attackPayment && state.pending.overgrowth;
+  const rows = allocationRows({choices,kinds:spiritTypes,count:spiritCount,picks:draft.spirits,seat,
+    name:statusLabel,token:kind=>kind,field:'data-spirit-amount',limitId:'spirit-spend-limit',radios:overgrowth});
+  const tokens = spiritTypes.filter(kind=>choice[kind]);
   if (total && outcomeToken) tokens.push(outcomeToken);
   const actionLabel = attackPayment
-    ? total ? `Discard ${discardLabel(choice)} · ${outcome(total)}` : 'Select Spirits to discard'
+    ? total ? `Discard ${discardLabel(choice)} · ${outcome(total)}` : overgrowth ? 'Keep Spirits' : 'Select Spirits to discard'
     : total ? `Remove ${discardLabel(choice)}` : 'Keep Spirits and play Harvest!';
+  const confirm = button(action,tokenChoiceLabel(state,{tokens,label:actionLabel},seat),
+    `class="primary" data-choice="${choices.indexOf(choice)}" ${attackPayment&&!overgrowth&&!total?'disabled':''}`);
   return `<div class="card-recipient-list">
-    <p id="spirit-spend-limit">${rows?`Choose up to ${Math.max(...choices.map(spiritTotal))} Spirits.`:'You have no Spirits to remove.'}</p>
+    ${overgrowth?'':`<p id="spirit-spend-limit">${rows?`Choose up to ${Math.max(...choices.map(spiritTotal))} Spirits.`:'You have no Spirits to remove.'}</p>`}
     ${rows}${attackPayment?'':`<p role="status">${outcome(total)}</p>`}
-    ${button(action,tokenChoiceLabel(state,{tokens,label:actionLabel},seat),
-      `class="primary" data-choice="${choices.indexOf(choice)}" ${action==='paySpirits'&&!total?'disabled':''}`)}
+    ${confirm}
   </div>`;
 }
 
@@ -4231,7 +4240,8 @@ function arena(seat, responding, decisionSeat, blindRequest) {
         if (choices.length>1) {
           const outcome=n=>p.overgrowth?`Add ${n*4} damage`:n?'Inflict Barbed Vine':'Keep Spirits';
           const picker=spiritSpendPicker(seat,choices,stageQuantities(),'paySpirits',outcome,p.overgrowth?undefined:'barbed');
-          stageEffects[seat].push(effectChoiceRow('spirits','Spirits',[picker],'decision',undefined,true));
+          if (p.overgrowth) content=picker;
+          else stageEffects[seat].push(effectChoiceRow('spirits','Spirits',[picker],'decision',undefined,true));
         }
       }
       break;
@@ -5754,7 +5764,7 @@ match.addEventListener('change', event => {
     match.querySelector(`select[data-bone-armor="${kind}"]`)?.focus();
     return;
   }
-  const spirit = event.target.closest('select[data-spirit-amount]');
+  const spirit = event.target.closest('[data-spirit-amount]');
   if (spirit) {
     const kind=spirit.dataset.spiritAmount, amount=Number(spirit.value);
     if (!spiritTypes.includes(kind)) return;
@@ -5771,7 +5781,8 @@ match.addEventListener('change', event => {
     if (!choices || !allocationOptions(choices,spiritTypes,spiritCount,draft.spirits,kind).some(choice=>choice[kind]===amount)) return;
     (draft.spirits??={})[kind]=amount;
     render();
-    match.querySelector(`select[data-spirit-amount="${kind}"]`)?.focus({preventScroll:true});
+    const control = spirit.type==='radio' ? `input[data-spirit-amount="${kind}"]:checked` : `select[data-spirit-amount="${kind}"]`;
+    match.querySelector(control)?.focus({preventScroll:true});
     return;
   }
   const potion = event.target.closest('select[data-discard-potion]');
