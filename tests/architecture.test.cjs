@@ -678,7 +678,6 @@ function checkMatchInterface() {
   const storage = new Map([['dice-throne-card-pilot-v2', JSON.stringify(fixture)]]);
   const liveDeckIcon = {dataset:{deckCardBack:'0'},src:'card-back.webp'};
   const desktop = {matches: false};
-  const abilityMedia = {matches:false,addEventListener(type,fn){if(type==='change')this.change=fn;}};
   let createdCount=0;
   let downloadBlob;
   const downloads = [];
@@ -798,7 +797,7 @@ function checkMatchInterface() {
         dice: Array.from({length: 45}, () => Array(6).fill('die.webp'))
       },
       addEventListener() {},
-      matchMedia(query) { return query.includes('pointer: fine') ? desktop : query.includes('1280px') ? abilityMedia : {matches: false}; }
+      matchMedia(query) { return query.includes('pointer: fine') ? desktop : {matches: false}; }
     },
     localStorage: {
       getItem(key) { return storage.get(key); },
@@ -1958,8 +1957,8 @@ function checkMatchInterface() {
     const previous = state;
     const panelOrder=['top-left','bottom-left','top-right','bottom-right'];
     let total = 0;
-    let displayed = 0, desktopDisplayed = 0;
-    const unmapped=[], indexMismatches=[], desktopMismatches=[], omissions=[];
+    let displayed = 0;
+    const unmapped=[], indexMismatches=[], omissions=[];
     try {
       for (const [hero, roster] of heroRoster.entries()) {
         const upgrades = roster.upgrades.map((entry, index) => [entry, index + 19]);
@@ -1985,23 +1984,17 @@ function checkMatchInterface() {
             const indices=[...markup.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
             if(indices.length!==ordered.length||indices.some((index,i)=>abilities[index]!==ordered[i]))
               indexMismatches.push([hero,form,equipped,indices,ordered.map(a=>a.name)]);
-            const wide=offenceAbilities(0,abilities.map(a=>a.name),true);
-            desktopDisplayed += (wide.match(/class="ability-requirement">[^<]+/g) ?? []).length;
-            const wideIndices=[...wide.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
-            if(wideIndices.length!==ordered.length||new Set(wideIndices).size!==ordered.length||wideIndices.some((index,i)=>abilities[index]!==ordered[i]))
-              desktopMismatches.push([hero,form,equipped,wideIndices,ordered.map(a=>a.name)]);
+
           }
         }
       }
     } finally {
       state = previous;
     }
-    return {total,displayed,desktopDisplayed,unmapped,indexMismatches,desktopMismatches,omissions};
+    return {total,displayed,unmapped,indexMismatches,omissions};
   })()`, context);
   assert.ok(abilityCoverage.total > 45);
   assert.equal(abilityCoverage.displayed, abilityCoverage.total);
-  assert.equal(abilityCoverage.desktopDisplayed, abilityCoverage.total);
-  assert.deepEqual(plain(abilityCoverage.desktopMismatches),[]);
   assert.deepEqual(plain(abilityCoverage.unmapped),[]);
   assert.deepEqual(plain(abilityCoverage.indexMismatches),[]);
   assert.deepEqual(plain(abilityCoverage.omissions),[]);
@@ -2064,38 +2057,14 @@ function checkMatchInterface() {
     [[['top-left',['Brawl']]],[['top-right',['Sass']],['bottom-right',['Leach']]]],
     [[['top-left',['Absorption','Absorption (large straight)']],['bottom-left',['Skybound']]],[['top-right',['Influential']]]]
   ]);
-  // Resize a live list without a game-state write or re-render of the arena.
-  const savedBeforeResize=storage.get('dice-throne-card-pilot-v2');
-  const originalQuery=match.querySelector;
-  const originalActive=globals.document.activeElement;
-  const mockAbility={dataset:{ability:'0'}},list={dataset:{abilitySeat:'0',boardLayout:'mobile'},outerHTML:'',contains:target=>target===mockAbility};
-  let focused=false;
-  match.querySelector=selector=>selector==='.abilities[data-ability-seat]'?list:selector==='.abilities [data-ability="0"]'?{focus:options=>{focused=options.preventScroll===true;}}:originalQuery.call(match,selector);
-  globals.document.activeElement=mockAbility;
-  const oldState=vm.runInContext('state',context);
-  const resizing=start(engine,[3,0]);resizing.stage='offence';
-  context.resizing=resizing;
-  vm.runInContext('state=resizing;',context);
-  const beforeResize=plain(resizing);
-  try {
-    abilityMedia.matches=true;abilityMedia.change();
-    assert.match(list.outerHTML,/data-board-layout="desktop"/);
-    assert.equal((list.outerHTML.match(/data-board-column=/g)??[]).length,4);
-    assert.ok(focused);
-    assert.deepEqual(plain(vm.runInContext('state',context)),beforeResize);
-    assert.equal(storage.get('dice-throne-card-pilot-v2'),savedBeforeResize);
-    // Re-enter tablet view; mobile DOM order and one button per action return.
-    list.dataset.boardLayout='desktop';abilityMedia.matches=false;abilityMedia.change();
-    assert.match(list.outerHTML,/data-board-layout="mobile"/);
-    assert.doesNotMatch(list.outerHTML,/data-board-column=/);
-    const leftNames=[...list.outerHTML.matchAll(/class="ability-name">([^<]+)<\/strong>/g)].slice(0,4).map(([,name])=>name);
-    assert.deepEqual(leftNames,['Dagger Strike','Pickpocket','Shifty Strike','Insidious Strike']);
-    assert.deepEqual(plain(vm.runInContext('state',context)),beforeResize);
-    assert.equal(storage.get('dice-throne-card-pilot-v2'),savedBeforeResize);
-  } finally {
-    context.oldResizeState=oldState;vm.runInContext('state=oldResizeState;',context);
-    abilityMedia.matches=false;match.querySelector=originalQuery;globals.document.activeElement=originalActive;
-  }
+  // The same ordered controls remain in the DOM when the columns collapse.
+  assert.match(layoutCSS,/\.ability-board-column \{ display: contents; \}/);
+  const oldLayoutState=vm.runInContext('state',context);
+  context.rogueLayout=start(engine,[37,0]);
+  const rogueMarkup=vm.runInContext('state=rogueLayout; offenceAbilities(0);',context);
+  assert.equal((rogueMarkup.match(/class="ability-board-column"/g)??[]).length,4);
+  context.oldLayoutState=oldLayoutState;
+  vm.runInContext('state=oldLayoutState;',context);
 
   assert.equal(vm.runInContext("abilityRequirement({straight: 6})", context), "Six-number straight (1–6)");
 
@@ -2492,7 +2461,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.146');
+  assert.equal(download.json.gameVersion, '0.53.147');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -4548,7 +4517,8 @@ function checkMatchInterface() {
   alchemistMatch.players[1].hand = [];
   alchemistMatch.players[0].upgrades.Transmute = 19;
   Object.assign(alchemistMatch.players[0], {
-    potions: [{id:1, key:'cleansitude', slot:'Catalyst', index:0}], potionNext:1, cleansitude:1
+    potions: [{id:1, key:'cleansitude', slot:'Catalyst', index:0},
+      {id:2, key:'cleansitude', slot:'defence', index:0}], potionNext:2, cleansitude:2
   });
   context.testMatch = plain(alchemistMatch);
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
@@ -4582,23 +4552,24 @@ function checkMatchInterface() {
   assert.equal((match.innerHTML.match(/data-action="select-potion"/g) ?? []).length, 4);
   const beforeAttachment = savedMatch();
   match.click('select-potion', undefined, 'data-status="bolsterate"');
-  const openSlots = () => match.innerHTML.match(/<div class="potion-picker" role="group" aria-label="Open Potion slots">[\s\S]*?<\/div>/)[0];
-  assert.match(openSlots(), /Passivation<\/span> · slot 1/);
-  assert.match(openSlots(), /5 dice · 1 attachment per Crucible \(6\)/);
-  assert.doesNotMatch(openSlots(), /Transmute|Catalyst/);
+  const attachmentButtons = () => [...arenaMarkup().matchAll(/<button[^>]*data-action="alchemistChoice"[^]*?<\/button>/g)].map(([html])=>html);
+  const attachmentFor = name => attachmentButtons().find(html=>html.includes(`>${name}</strong>`));
+  assert.equal(attachmentButtons().length,7);
+  assert.match(attachmentFor('Passivation'), /cleansitude\.webp[^]*1\/2 remaining/);
+  assert.match(attachmentFor('Transmute II'), /disabled/);
+  assert.match(arenaMarkup(), /data-board-side="right"[^]*?data-board-panel="bottom-right"[^]*?Passivation/);
   match.click('back-to-potions');
   assert.deepEqual(savedMatch(), beforeAttachment);
   match.click('select-potion', undefined, 'data-status="punchify"');
-  assert.match(openSlots(), /Transmute II<\/span> · slot 2/);
-  assert.match(openSlots(), /3 × Solution \+ 2 × Composition/);
-  assert.match(openSlots(), /Catalyst<\/span> · slot 2/);
-  assert.doesNotMatch(openSlots(), /Passivation|Catalyst<\/span> · slot 1/);
-  const slot = vm.runInContext("alchemist.taskChoices(state).findIndex(c=>c.slot==='Transmute'&&c.index===1&&c.key==='punchify')", context);
-  assert.ok(slot >= 0);
+  assert.match(attachmentFor('Transmute II'), /2\/2 remaining/);
+  assert.match(attachmentFor('Catalyst'), /cleansitude\.webp[^]*1\/2 remaining/);
+  assert.match(attachmentFor('Passivation'), /disabled/);
+  assert.doesNotMatch(attachmentButtons().join(''), /slot \d/);
+  const slot = Number(attachmentFor('Transmute II').match(/data-choice="(\d+)"/)[1]);
   match.click('alchemistChoice', undefined, `data-choice="${slot}"`);
   assert.equal(savedMatch().stage, 'upkeep');
-  assert.deepEqual(savedMatch().players[0].potions[1], {id:2, key:'punchify', slot:'Transmute', index:1});
-  assert.match(match.innerHTML, /src="punchify.webp"[^>]*><span>Slot 2 · Punchify/);
+  assert.deepEqual(savedMatch().players[0].potions[2], {id:3, key:'punchify', slot:'Transmute', index:0});
+  assert.match(match.innerHTML, /src="punchify.webp"[^>]*><span>Slot 1 · Punchify/);
 
   const upgradedLab = start(engine, [40,0]);
   upgradedLab.players[0].upgrades['The Lab'] = 23;
@@ -4632,6 +4603,46 @@ function checkMatchInterface() {
   assert.equal(savedMatch().players[0].potions.length,0);
   assert.deepEqual(savedMatch().dice,[6,2,3,4,5]);
 
+  const groupedSpend=showUiScenario([40,0],'alchemistPotions',{
+    pending:{...pendingSpend,name:'Chain Reaction'},
+    alchemistSpend:{seat:0,defensive:false,slot:'Chain Reaction',extra:1}
+  });
+  groupedSpend.players[0].upgrades['Chain Reaction']=22;
+  vm.runInContext(`alchemist.attach(testMatch,0,{key:'punchify',slot:'Chain Reaction',index:0});
+    alchemist.attach(testMatch,0,{key:'punchify',slot:'Chain Reaction',index:1});
+    alchemist.attach(testMatch,0,{key:'punchify',slot:'Potion Overload',index:0});`,context);
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/Chain Reaction II · 2 available/);
+  assert.match(arenaMarkup(),/Potion Overload · 1 available/);
+  assert.equal((arenaMarkup().match(/data-action="spendPotion"/g)??[]).length,2);
+  match.click('spendPotion',undefined,'data-choice="0"');
+  assert.equal(savedMatch().alchemistSpend.extra,1);
+  assert.equal(savedMatch().players[0].potions.length,2);
+  assert.match(arenaMarkup(),/Chain Reaction II · 1 available/);
+
+  const binding=showUiScenario([28,37],'lokiChoices',{
+    lokiTask:{seat:0,resume:'main1',queue:[{kind:'bind',left:1,target:1}]}
+  });
+  binding.players[1].upgrades.Brawl=19;
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/data-board-side="left"[^]*?data-board-panel="top-left"[^]*?Brawl II/);
+  assert.match(arenaMarkup(),/data-board-side="right"[^]*?Absorption/);
+  assert.doesNotMatch(arenaMarkup(),/data-board-side="[^"]+"[^]*?High Altitude!/);
+  const bindChoice=vm.runInContext("loki.options(state).findIndex(choice=>choice.key==='Brawl')",context);
+  match.click('lokiChoose',undefined,`data-choice="${bindChoice}"`);
+  assert.equal(savedMatch().players[1].boundAbilities[0].key,'Brawl');
+
+  showUiScenario([0,38],'stormChoices',{
+    stormTask:{seat:1,resume:'damage',queue:[{kind:'place',left:2,used:[],exclude:'Maelstrom'}]},
+    pending:pendingSpend
+  });
+  redrawUiScenario();
+  assert.match(arenaMarkup(),/data-board-side="right"[^]*?data-board-panel="top-left"[^]*?Gust/);
+  assert.match(arenaMarkup(),/class="ability-board-ultimate"[^]*?Tempest!/);
+  assert.doesNotMatch(arenaMarkup(),/data-status="Maelstrom"/);
+  match.click('stormPlace',undefined,'data-status="Gust"');
+  assert.equal(savedMatch().players[1].lightningCharges.Gust,true);
+
   alchemistMatch.stage = 'main1';
   Object.assign(alchemistMatch.players[0], {hand:[24,25], cp:5});
   alchemistMatch.players[1].burn = 1;
@@ -4644,14 +4655,16 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /data-action="alchemistChoice"[^>]*><span class="token-choice"><img[^>]*src="cleansitude.webp"/);
   match.click('alchemistChoice');
   assert.match(match.innerHTML, /data-action="alchemistChoice"[^>]*><span class="token-choice"><img[^>]*src="burn.webp"/);
-  match.click('alchemistChoice');
+  const transmogrifyBurn=vm.runInContext("alchemist.taskChoices(state).findIndex(choice=>choice.key==='burn')",context);
+  match.click('alchemistChoice',undefined,`data-choice="${transmogrifyBurn}"`);
   assert.equal(savedMatch().players[1].burn, false);
   match.click('open-hand', 0);
   hand.click('select-card', 25);
   hand.click('playCard', 25);
   assert.match(match.innerHTML, /Choose a Potion · 4 remaining/);
   match.click('select-potion', undefined, 'data-status="toxification"');
-  match.click('alchemistChoice');
+  const firstAttachment = attachmentButtons().find(markup=>markup.includes('data-choice'));
+  match.click('alchemistChoice', undefined, firstAttachment.match(/data-choice="\d+"/)[0]);
   assert.match(match.innerHTML, /Choose a Potion · 3 remaining/);
   assert.match(match.innerHTML, /data-action="select-potion"[^>]*data-status="toxification" disabled/);
 
@@ -4660,22 +4673,23 @@ function checkMatchInterface() {
       pending:pendingSpend,defenceDice:[1,2,3],response:{seat:1,january:'defence',action:{type:'resolveDefence'}}
     }:{});
     Object.assign(view.players[seat],{cp:6,hand:[card]});
-    vm.runInContext(`alchemist.attach(testMatch,${seat},{key:'punchify',slot:'Transmute',index:0});
-      alchemist.attach(testMatch,${seat},{key:'cleansitude',slot:'Potion Overlord',index:0});
-      alchemist.attach(testMatch,${seat},{key:'punchify',slot:'Potion Overlord',index:1});`,context);
+    vm.runInContext(`alchemist.attach(testMatch,${seat},{key:'punchify',slot:'Potion Overload',index:0});
+      alchemist.attach(testMatch,${seat},{key:'cleansitude',slot:'Catalyst',index:0});
+      alchemist.attach(testMatch,${seat},{key:'punchify',slot:'Potion Overload',index:1});`,context);
     redrawUiScenario();
     match.click('open-hand',seat);
     hand.click('select-card',card);
     hand.click('playCard',card);
-    const choosePotion = (id,checked=true) => match.activate('change',{
-      target:{closest:selector=>selector==='input[data-discard-potion]'
-        ?{dataset:{discardPotion:String(id)},checked}:null}
+    const choosePotion = (id,value) => match.activate('change',{
+      target:{closest:selector=>selector==='select[data-discard-potion]'
+        ?{dataset:{discardPotion:String(id)},value:String(value)}:null}
     });
-    choosePotion(1);
-    choosePotion(3);
+    assert.equal((arenaMarkup().match(/data-discard-potion=/g)??[]).length,2);
+    assert.match(arenaMarkup(),/Punchify ×2 · Potion Overload/);
+    choosePotion(1,2);
     assert.match(arenaMarkup(),seat?/Deal 4 isolated damage to Barbarian/:/Gain 4 CP/);
-    assert.match(arenaMarkup(),/data-discard-potion="2" disabled/);
-    choosePotion(2);
+    assert.match(arenaMarkup(),/data-discard-potion="2">[^]*?<option value="1"\s+disabled/);
+    choosePotion(2,1);
     assert.match(arenaMarkup(),/data-potion-ids="1,3"/);
     assert.equal(savedMatch().players[seat].potions.length,3);
     const invalid=vm.runInContext("transitionOnMatchScreen(state,{type:'alchemistDone',potionIds:[1,1]},()=>3)===state",context);
