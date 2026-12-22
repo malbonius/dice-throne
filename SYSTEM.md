@@ -1,6 +1,12 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.149. This patch builds on 0.53.148.
+Current version is Playtest 0.53.150. This patch builds on 0.53.149.
+
+## Leaflet fit
+
+The leaflet viewer fits each side within the available height and width on
+every device. It recalculates the fit when the image loads or the viewer
+resizes. The zoom buttons and pinch gestures scale from the fitted size.
 
 ## Passive and defensive ability text
 
