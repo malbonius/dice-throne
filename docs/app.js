@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.148';
+const gameVersion = '0.53.149';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -2216,9 +2216,12 @@ function abilityTargetPicker(seat,slots,renderTarget,desktopOnly=[]) {
 
 function abilityTargetButton(action,ability,attrs,detail='',icons='') {
   const name=abilityName(ability.label??ability.name,'strong');
+  const requirements=ability.defence
+    ? `<small class="ability-requirement" data-narrow-only>Defensive ability</small>
+       <small class="ability-effect" data-desktop-only>${passivationEffect}</small>`
+    : ability.requirements.map(requirement=>requirement?`<small class="ability-requirement">${requirement}</small>`:'').join('');
   return button(action,`${icons?`<span class="ability-target-heading">${name}${icons}</span>`:name}
-    ${(ability.defence?['Defensive ability']:ability.requirements).map(requirement=>
-      requirement?`<small class="ability-requirement">${requirement}</small>`:'').join('')}
+    ${requirements}
     ${detail?`<small class="ability-effect">${detail}</small>`:''}`,`class="ability"${ability.defence?' data-ability-kind="defence"':''} ${attrs}`);
 }
 
@@ -2237,21 +2240,157 @@ function spellboundPicker(seat,choices) {
   });
 }
 
+// Display summaries follow the effects implemented by the match engine. A
+// defence upgrade that changes only the dice count shares the base summary.
+const passivationEffect='Attach 1 Potion per Crucible, then you may spend Potions attached to Passivation.';
+const defenceEffects = {
+  'Thick Skin':'Heal 2 per Life.',
+  'Thick Skin II':'Heal 2 per Life. On 2 Life, you may prevent one incoming status effect.',
+  'Missed Me':'On 2 Foot, halve incoming damage. Deal 1 return damage per pair of Arrows.',
+  'Missed Me II':'On 2 Foot, halve incoming damage. Deal 1 return damage per Arrow.',
+  'Molten Armor':'Deal 1 return damage per Flame. Gain 1 Fire Mastery per Soul.',
+  'Molten Armor II':'Deal 1 return damage per Flame. Gain 1 Fire Mastery per Soul. On Flame + Blaze, inflict Burn.',
+  'Molten Armor III':'Deal 1 return damage per Flame or Meteor. Gain 1 Fire Mastery per Soul or Meteor. On Flame + Blaze, inflict Burn.',
+  'Shadow Defense':'On 2 Daggers, inflict Poison. On a Shadow, gain Sneak Attack. On 2 Shadows, also gain Shadows.',
+  'Counter Strike':'Deal 1 return damage per Dagger. On Dagger + Shadow, inflict Poison.',
+  'Counter Strike II':'Deal 2 return damage per Dagger. On Dagger + Shadow, inflict Poison.',
+  'Serenity':'Gain 1 Chi per Zen. Deal 1 return damage per Fist.',
+  'Serenity III':'Gain 1 Chi per Zen. Deal 1 return damage per Fist. On Zen + Lotus, choose Evasive or Cleanse.',
+  'Divine Defense':'On a Sword, deal 1 return damage. Prevent 1 per Helmet and 2 per Heart. Gain 1 CP per Prayer.',
+  'Divine Defense II':'Deal 1 return damage per Sword. Prevent 1 per Helmet and 2 per Heart. Gain 1 CP per Prayer.',
+  'Divine Defense III':'Deal 1 return damage per Sword. Prevent 1 per Helmet and 2 per Heart. Gain 1 CP per Prayer. On 2 Helmets + Prayer, gain Protect.',
+  'Shade Shift':'You may reroll 1 die. On a Ninjato, deal 1 return damage. On a Shuriken, deal 2 return damage. On 2 Masks, gain Smoke.',
+  'Shade Shift II':'You may reroll up to 2 dice. Deal 1 return damage per Ninjato. On a Shuriken, deal 2 return damage. On 2 Masks, gain Smoke.',
+  'Rooted':'Prevent 1 damage per Branch or Spirit. On 2 Leaves, grow 1 Spirit.',
+  'Rooted II':'Prevent 1 damage per Branch or Spirit. On 2 Leaves, grow 1 Spirit. On 2 Spirits, give Wellspring to a chosen player.',
+  'Ahoy Matey':'Deal 1 return damage per Cutlass, gain 1 CP per Booty and prevent 2 per Skull. On 2 Cutlasses + Skull, you may gain a Doubloon.',
+  'Avast Ye':'Deal 1 return damage per Cutlass, gain 1 CP per Booty and prevent 2 per Skull. On 2 Cutlasses + Skull, inflict a Doubloon.',
+  'Ratchet Up':'Gain 1 Synth per Gear. On a Bolt, inflict Nanite.',
+  'Ratchet Up II':'Gain 1 Synth per Gear and inflict 1 Nanite per Bolt. On 2 Wrenches, deal 1 return damage.',
+  'Angelic Mantle':'Blade deals 2 return damage. Wings prevent 1 damage, Cross prevents 2 and Pendant prevents 3.',
+  'Angelic Mantle II':'Blade deals 3 return damage. Wings grant Flight, Cross prevents 2 damage and Pendant prevents 3.',
+  'Angelic Mantle III':'You may reroll the die once. Blade deals 3 return damage. Wings grant Flight, Cross prevents 2 damage and Pendant prevents 4.',
+  'Immortal Flesh':'On 2 Claws, inflict Bleed. On 2 Gazes, gain Blood Power. Steal 1 Health per Droplet.',
+  'Duel':'If you roll higher, choose 3 return damage or halve incoming damage. Otherwise, deal 1 return damage.',
+  'Duel II':'If you roll at least as high as the attacker, choose 3 return damage or halve incoming damage. Otherwise, deal 1 return damage.',
+  'Stand Tall':'Deal 1 return damage per Katana. Prevent 1 per Kabuto and 2 on a Rising Sun. Gain Shame if neither Kabuto nor Rising Sun appears.',
+  'Stand Tall II':'Deal 1 return damage per Katana. Prevent 1 per Kabuto and 2 on a Rising Sun.',
+  'Countermeasures':'Deal 1 return damage per pair of Sabers. Prevent 1 per Flag and gain 1 Tactical Advantage per Medal.',
+  'Countermeasures III':'Deal 2 return damage per pair of Sabers. Prevent 1 per Flag and gain 1 Tactical Advantage per Medal.',
+  'Maternal Bond':'On a Spear, deal 1 return damage. If Nyra is Active, a Claw deals 2 more. Heal Nyra by 1 per Bonded Soul.',
+  'Maternal Bond III':'Deal 1 return damage per Spear or Saber Tooth. If Nyra is Active, a Claw deals 2 more. Heal Nyra by 1 per Bonded Soul.',
+  'Hallowed Reckoning':'Deal 1 return damage per Axe. Prevent 1 per pair of Horseshoes and gain 1 Dreadful per Scare.',
+  'Hallowed Reckoning II':'Deal 1 return damage per Axe. Prevent 1 per pair of Horseshoes and gain 1 Dreadful per Scare. On 2 Scare, gain Grim Pursuit.',
+  'Resist Death':'Gain 1 Corpse per Bones. On a Soul, steal 1 Health.',
+  'Resist Death II':'Gain 1 Corpse per Bones. Steal 1 Health per Soul.',
+  'Refresh':'Heal 1 per Crescent. On a Full Moon, gain a Moon Shard.',
+  'Backslash':'Deal 1 return damage per Slash and 2 more on a Full Moon. On a Crescent, inflict Bleed.',
+  'Nothing More':'On 2 Talons, deal 2 return damage. On 2 Wings, prevent 2 damage. On 2 Raven Eyes, activate Nevermore.',
+  'Nothing More II':'Deal 1 return damage per Talon. On 2 Wings, prevent 2 damage. On 2 Raven Eyes, activate Nevermore.',
+  'Thick Hide':player=>player.druidForm==='bear'
+    ? 'Deal 1 return damage per Claw. Prevent 1 damage per Paw or Nature.' : 'Deal 1 return damage per Claw.',
+  'Retreat':'Deal 1 return damage per pair of Blades. Move back 1 Footwork space per Boot or Pierce.',
+  'Retreat II':'Deal 1 return damage per Blade. Move back 1 Footwork space per Boot or Pierce.',
+  'Masterwork':'Pick lets you Mine. Forge can double one equipped armour effect. Anvil can double both.',
+  'Harness the Light':'Heal 1 per Stave. Increase the Sun Dial by 1 on 2 Charge and by 1 on a Sun Power.',
+  'Harness the Light II':'Heal 1 per Stave. Increase the Sun Dial by 1 on a Charge and by 1 per Sun Power. Stave + Charge + Sun Power grants Charged Gem.',
+  'Bashenga’s Honor':'Deal 1 return damage per Slash.',
+  'Sabotage':'Deal 1 return damage per Batons and prevent 1 per Espionage. On 2 Widows, inflict a Time Bomb.',
+  'Energy Refraction':'Deal 1 return damage and prevent 1 per Hala Star. Gain 1 Cosmic Flare per pair of Ascend.',
+  'Cloak of Levitation':'Mandala deals 1 return damage, Amulet deals 3, Mantle prevents 2 and Tome grants Premonition.',
+  'Tip the Scale':'Scepter inflicts Spellbound. Illusion grants a Bag of Tricks, Lies draws 1 card and Mischief grants Illusion.',
+  'Double Trouble':'On 2 of the same symbol: Warp grants Crackle, Chaos grants Probability Manipulation, Spell grants Conjure and Crown deals 4 return damage.',
+  'Double Trouble II':'2 Warp grant 1 Crackle and 3 Warp grant 2. On pairs, Chaos grants Probability Manipulation, Spell grants Conjure and Crown deals 4 return damage.',
+  'Counterpunch':'Deal 1 return damage per Thwip.',
+  'Spider-Sense':'On a Spider, halve incoming damage. If you have Invisibility, you may reroll any number of the dice once.',
+  'Thunder Wheel':'Prevent 2 per Worthy. On 2 Hammers, move Mjölnir. On a Thunder, gain Electrokinesis.',
+  'Thunder Wheel II':'Prevent 2 per Worthy. Move Mjölnir per pair of Hammers and gain 1 Electrokinesis per Thunder.',
+  'Recourse':'Prevent 1 per Pouch. On a Blast, you may choose 3 return damage or prevent 2 more damage.',
+  'Recourse II':'Prevent 1 per Pouch and deal 1 return damage per Fist. On a Blast, choose 3 return damage or prevent 2 more. Spend 2 Battle Plan to roll against an undefendable attack.',
+  'Creole Crusader':'Deal 1 return damage per Staff. Heart/Diamond heals 2. Super Charge lets you charge any Ace.',
+  'Rime':'Ice deals 1 return damage, Frost deals 2 and Slide prevents 2. On 2 matching numbers, store 1 Ice Shard in the Freezer.',
+  'Rime II':'Ice deals 1 return damage, Frost deals 2 and Slide prevents 2. On 2 matching numbers, store 2 Ice Shards in the Freezer.',
+  'Psionic Shield':player=>'Deal 1 return damage per Astral. Control grants Flame Blast.'+
+    (player.darkPhoenix?'':player.upgrades?.defence?' Prevent 2 per Phoenix.':' On a Phoenix, prevent 2 damage.'),
+  'Clandestine':'Deal 1 return damage per Blade. Blade + Mind draws 1 card. Blade + Starlight grants Agility.',
+  'Clandestine II':'Deal 2 return damage per Blade. Blade + Mind draws 1 card. Blade + Starlight grants Agility.',
+  'Duplicate':'Each pair of Touch deals 1 return damage, each pair of Soar prevents 2 and each pair of Ion grants Skyward and Ionic Energy (1).',
+  'Tempestuous':'On 3 Wind, gain Tornado. On 2 Rain, prevent 2 damage. On a Cyclone, place Lightning.',
+  'Vengeful':'Deal 1 return damage per Claw. On a Mask, gain 1 Rage.',
+  'Passivation':passivationEffect,
+  'Deviled Eggs':'On 2 Switch, inflict Coal. Horns deal return damage equal to your Rejects in play. Present grants Gift.',
+  'Deviled Eggs II':'On 2 Switch, inflict Coal. Horns deal return damage equal to your Rejects in play. Present grants Gift and Jingle heals 1.',
+  'Wrassle':'Roll one extra die per Strength of the Sky. Deal 1 return damage per Fist and heal 1 per Spirit. On a Peak, gain a Strength token of your choice.',
+  'Egg Noggin’ It':'Gain 1 Egg Nog per Bell. On a Star, gain Cheer.',
+  'Mutant Healing':'Heal 1. Deal 1 return damage per Knife. On a Joke, gain Onomatopoeia.',
+  'Mutant Healing Dos':'Heal 2. Deal 1 return damage per Knife and gain 1 Onomatopoeia per Joke.'
+};
+
+const passiveEffects = {
+  'Tithe':'Pay 1 CP to reroll one of your dice or 3 CP to draw 1 card.',
+  'Tithe II':'Pay 1 CP to reroll one of your dice or 2 CP to draw 1 card.',
+  'Fertilize':'Grow 1 Spirit during your Upkeep.',
+  'Cursed':player=>player.cursed
+    ? 'Take 4 unpreventable damage during your Upkeep. If an opponent ends their Offensive Roll Phase without attacking, inflict Powder Keg on them.'
+    : 'At the end of your turn, remove one of your Doubloons. If you have none to remove, flip to the cursed side.',
+  'Scrap Collector':'In Upkeep, gain 1 Synth. Spend 4 Synth to inflict Nanite.',
+  'Scrap Collector II':'In Upkeep, roll 1 die. Wrench grants 1 Synth, Gear or Bolt grants 2. Spend 4 Synth to inflict Nanite.',
+  'Quick Draw':'Gain Reload during your Upkeep.',
+  'Quick Draw II':'Gain Reload during your Upkeep. Each time you spend Reload, you may reroll its die once.',
+  'Bushido':'Gain Honor if you start the match. Gain Honor at the end of a turn in which you took one or two Roll Attempts.',
+  'Headless Mayhem':'In Upkeep, you may send or retrieve the Haunted Head, or spend 4 Dreadful to retrieve it and deal 3 isolated damage. Sending it gains Dreadful. Gain Grim Pursuit after an Offensive Roll Phase where you dealt no damage.',
+  'Twilight':player=>player.werewolf
+    ? 'At the end of your turn, remove 1 Moon Shard. Flip back to Pale Lady if you have none left.'
+    : 'During your Upkeep, flip to Werewolf if you have 3 Moon Shards.',
+  'Reposition':'In Upkeep, move 1 or 2 Footwork spaces forward or back. Moving back grants Guard Break.',
+  'The Mines':'In Upkeep, you may Mine the top 3 cards. Reveal 1 Ore to put it on the Forge, or reveal none and gain 1 CP. Once per turn, you may spend 3 CP to draw 1 card.',
+  'The Forge':'In your Main Phase, put Ore from your hand on the Forge and use it to craft or upgrade armour. You can also scrap Ore for its effect.',
+  'Energy Absorption':'Gain 1 Kinetic Energy after taking damage.',
+  'Energy Absorption II':'Gain 1 Kinetic Energy after taking damage. Your Kinetic Energy stack limit is 7.',
+  'Red Room Training':'Start with 3 Covert Ops. You may play upgrades during any Roll Phase. With at least 5 upgrades in play, your attacks deal 1 extra damage.',
+  'Red Room Training II':'Start with 3 Covert Ops. You may play upgrades during any Roll Phase. With at least 5 upgrades in play, your attacks deal 1 extra damage. Draw 1 card for each later upgrade you play.',
+  'Book of Vishanti':'Start with Flames of Faltine prepared. Once per turn in your Main Phase, you may prepare a Spell from your hand.',
+  'High Stakes':'In Upkeep, roll 2 or 5 dice. Charge an Ace for each matching suit result or Super Charge. If you roll a 1 with 5 dice, gain no charges and remove 1 existing charge.',
+  'Call of the Phoenix':'Begin the match as Jean Grey. Switch between Jean Grey and Dark Phoenix during each later Upkeep.',
+  'Manifest':'Roll the Manifest die with your first Offensive Roll Attempt. Once per turn, use it to replace a die or add half its value, rounded up, to attack damage.',
+  'Ionic Drive':'When you take 1–6 damage from a non-Ultimate Attack, gain Ionic Energy (1). If you take 7 or more, gain Ionic Energy (2).',
+  'The Lab':'In Upkeep, attach 1 Potion. You may remove an attached Potion to reroll one of your dice.',
+  'The Lab II':'In Upkeep, roll 1 die. Solution attaches 1 Potion, Composition or Crucible attaches 2. You may remove an attached Potion to reroll one of your dice.',
+  'When Druid Form is active':'Gain Regenerate at the end of your turn.',
+  'When Bear Form is active':'Thick Hide rolls 4 dice and prevents 1 damage per Paw or Nature.',
+  'When Cat Form is active':'Add 2 Attack damage and inflict Wound when you conclude your Offensive Roll Phase with an Attack.',
+  'When Jean Grey is active':'Draw 1 card at the start of Main Phase 1. Draw 1 card when you activate an Offensive Ability with three matching numbers.',
+  'When Dark Phoenix is active':'Skip your Income Phase. When you activate an Offensive Ability with three matching numbers, add 2 Attack damage or inflict Phoenix Burn.'
+};
+
+function abilityReferenceEffect(effects,label,player) {
+  const effect=effects[label]??effects[label.replace(/ (?:II|III)$/,'')];
+  return typeof effect==='function'?effect(player):effect;
+}
+
 function abilityReferencePanels(view,seat) {
-  const {upgrades}=view.players[seat];
+  const player=view.players[seat];
+  const {upgrades={}}=player;
+  const hero=heroRoster[heroId(view,seat)];
   const defences=defenceKinds(seat,view);
   return offenceBoardLayout(view,seat).flat().flatMap(panel=>{
     if (panel?.kind==='passive') {
       const upgrade=upgrades?.[panel.name];
-      return [{...panel,label:upgrade?seatCard(view,seat,upgrade).name:panel.name,desktopOnly:true}];
+      const label=upgrade?seatCard(view,seat,upgrade).name:panel.name;
+      return [{...panel,label,effect:abilityReferenceEffect(passiveEffects,label,player),desktopOnly:true}];
     }
-    return defences.includes(panel)?[{name:panel,label:defenceName(view,seat,panel),kind:'defence',desktopOnly:true}]:[];
+    if (!defences.includes(panel)) return [];
+    const label=defenceName(view,seat,panel);
+    const dice=hero.defenceDiceCount({...player,upgrades},panel);
+    const requirement=hero===gunslinger?'Roll 1 die each':`Roll ${dice} ${dice===1?'die':'dice'}`;
+    return [{name:panel,label,kind:'defence',effect:abilityReferenceEffect(defenceEffects,label,player),requirement,desktopOnly:true}];
   });
 }
 
-function boardReferencePanel({label,kind}) {
+function boardReferencePanel({label,kind,effect,requirement}) {
   return `<div class="ability ability-board-reference" data-ability-kind="${kind}">
-    ${abilityName(label,'strong')}<small>${kind==='defence'?'Defensive ability':'Passive ability'}</small>
+    ${abilityName(label,'strong')}${requirement?`<small class="ability-requirement">${requirement}</small>`:''}
+    ${effect?`<small class="ability-effect">${effect}</small>`:''}
   </div>`;
 }
 
@@ -2288,8 +2427,9 @@ function offenceAbilities(seat, available = []) {
   const form=alternateHeroForm(state,seat)?.name;
   const formPassive=hero===druid.id?`When ${form??'Druid Form'} is active`
     :hero===jeanGrey.id?`When ${form??'Jean Grey'} is active`:'';
+  const centre=formPassive?boardReferencePanel({label:formPassive,kind:'passive',effect:passiveEffects[formPassive]}):'';
   return abilityBoard(seat,[...abilities,...abilityReferencePanels(state,seat)],ability=>ability.desktopOnly
-    ?boardReferencePanel(ability):renderAbility(ability),formPassive?boardReferencePanel({label:formPassive,kind:'passive'}):'');
+    ?boardReferencePanel(ability):renderAbility(ability),centre);
 }
 
 function rollResultTray(request) {

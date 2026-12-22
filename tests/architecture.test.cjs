@@ -1958,14 +1958,14 @@ function checkMatchInterface() {
     const panelOrder=['top-left','bottom-left','top-right','bottom-right'];
     let total = 0;
     let displayed = 0;
-    const unmapped=[], indexMismatches=[], omissions=[];
+    const unmapped=[], indexMismatches=[], omissions=[], missingReferenceEffects=[];
     try {
       for (const [hero, roster] of heroRoster.entries()) {
         const upgrades = roster.upgrades.map((entry, index) => [entry, index + 19]);
         upgrades.push(...Object.entries(roster.extraUpgrades ?? {}).map(([id, entry]) => [entry, Number(id)]));
         const forms=[{}, ...(roster.cursedBoard ? [{cursed: true}] : []), ...(roster.werewolfBoard ? [{werewolf: true}] : []),
           ...(hero===jeanGrey.id?[{darkPhoenix:true}]:[]),...(hero===druid.id?[{druidForm:'bear'},{druidForm:'cat'}]:[])];
-        const equippedSets=[{},...upgrades.filter(([entry])=>entry[2]!=='defence').map(([entry,id])=>({[entry[2]]:id})),
+        const equippedSets=[{},...upgrades.map(([entry,id])=>({[entry[2]]:id})),
           Object.fromEntries(upgrades.map(([entry,id])=>[entry[2],id]))];
         for (const form of forms)for(const rules of [undefined,'jan2027']) {
           for (const equipped of equippedSets) {
@@ -1980,7 +1980,12 @@ function checkMatchInterface() {
             if(ordered.length!==abilities.length||new Set(ordered).size!==abilities.length)
               omissions.push([hero,form,equipped]);
             const markup=offenceAbilities(0,abilities.map(a=>a.name));
-            displayed += (markup.match(/class="ability-requirement">[^<]+/g) ?? []).length;
+            displayed += [...markup.matchAll(/<button[^>]*data-ability="\\d+"[^]*?<\\/button>/g)]
+              .filter(([control])=>control.includes('class="ability-requirement">')).length;
+            for(const reference of abilityReferencePanels(state,0)){
+              if (!reference.effect || !markup.includes('<small class="ability-effect">'+reference.effect+'</small>'))
+                missingReferenceEffects.push([hero,form,equipped,reference.label]);
+            }
             const indices=[...markup.matchAll(/data-ability="(\\d+)"/g)].map(m=>Number(m[1]));
             if(indices.length!==ordered.length||indices.some((index,i)=>abilities[index]!==ordered[i]))
               indexMismatches.push([hero,form,equipped,indices,ordered.map(a=>a.name)]);
@@ -1991,13 +1996,14 @@ function checkMatchInterface() {
     } finally {
       state = previous;
     }
-    return {total,displayed,unmapped,indexMismatches,omissions};
+    return {total,displayed,unmapped,indexMismatches,omissions,missingReferenceEffects};
   })()`, context);
   assert.ok(abilityCoverage.total > 45);
   assert.equal(abilityCoverage.displayed, abilityCoverage.total);
   assert.deepEqual(plain(abilityCoverage.unmapped),[]);
   assert.deepEqual(plain(abilityCoverage.indexMismatches),[]);
   assert.deepEqual(plain(abilityCoverage.omissions),[]);
+  assert.deepEqual(plain(abilityCoverage.missingReferenceEffects),[]);
 
   // Specifically verify printed positions, reading order, shared straights,
   // alternate forms and upgrade extras. The engine indices must not change.
@@ -2090,6 +2096,7 @@ function checkMatchInterface() {
   // The same ordered controls remain in the DOM when the columns collapse.
   assert.match(layoutCSS,/\.ability-board-column \{ display: contents; \}/);
   assert.match(layoutCSS,/@media \(width < 1280px\) \{\s*\.abilities \[data-desktop-only\] \{ display: none; \}/);
+  assert.match(layoutCSS,/\.abilities \[data-narrow-only\] \{ display: none; \}/);
   const oldLayoutState=vm.runInContext('state',context);
   context.rogueLayout=start(engine,[37,0]);
   const rogueMarkup=vm.runInContext('state=rogueLayout; offenceAbilities(0);',context);
@@ -2492,7 +2499,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.148');
+  assert.equal(download.json.gameVersion, '0.53.149');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -4590,7 +4597,8 @@ function checkMatchInterface() {
   const desktopOnlyAttachments=[...arenaMarkup().matchAll(/data-board-panel="[^"]+" data-desktop-only>([^]*?)<\/div>/g)];
   assert.deepEqual(desktopOnlyAttachments.map(([,html])=>html.match(/class="ability-name">([^<]+)/)[1]),['Hermetics','Diffusion']);
   assert.match(attachmentFor('Passivation'), /cleansitude\.webp[^]*1\/2 remaining/);
-  assert.match(attachmentFor('Passivation'), /data-ability-kind="defence"[^]*Defensive ability/);
+  assert.match(attachmentFor('Passivation'), /data-ability-kind="defence"[^]*data-narrow-only>Defensive ability/);
+  assert.match(attachmentFor('Passivation'), /data-desktop-only>Attach 1 Potion per Crucible/);
   assert.match(attachmentFor('Transmute II'), /disabled/);
   assert.match(arenaMarkup(), /data-board-side="right"[^]*?data-board-panel="bottom-right"[^]*?Passivation/);
   match.click('back-to-potions');

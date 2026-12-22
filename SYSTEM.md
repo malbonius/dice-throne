@@ -1,6 +1,13 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.148. This patch builds on 0.53.147.
+Current version is Playtest 0.53.149. This patch builds on 0.53.148.
+
+## Passive and defensive ability text
+
+The desktop Offensive Roll Phase shows text summaries for passives and defences.
+Each defence uses the engine's current dice count, including upgraded abilities
+and alternate forms. The Alchemist's desktop attachment picker shows the same
+Passivation effect text. The narrow picker uses the Defensive ability label.
 
 ## Board panels and ability requirements
 

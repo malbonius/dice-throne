@@ -975,6 +975,7 @@ button.draw-count:hover {
   }
   .abilities .ability[data-ability-kind="passive"] { border-color: #b48cda; }
   .abilities .ability[data-ability-kind="defence"] { border-color: #69af88; }
+  .abilities [data-narrow-only] { display: none; }
 }
 
 .ability {
