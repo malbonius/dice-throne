@@ -1,6 +1,14 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.143. This patch builds on 0.53.142.
+Current version is Playtest 0.53.144. This patch builds on 0.53.143.
+
+## Subversion and achievement tracking
+
+Black Widow’s live Subversion! upgrade count is displayed in her hand viewer.
+New tracked games keep the best resolved attributed damage in one turn, the
+largest prevention at one damage settlement and the largest attributed damage
+returned in one settlement. The optional bridge peak packet retains the turn
+number for each record. Old in-progress saves keep their original coverage.
 
 ## Leadership count and hand CP
 

@@ -41,7 +41,7 @@ function cardArtwork(match,seat,cardId) {
 const match = document.getElementById('match');
 const desktopAbilities = window.matchMedia('(min-width: 1280px)');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.143';
+const gameVersion = '0.53.144';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -96,6 +96,7 @@ let stageQuantityDraft;
 const handDialog=document.getElementById('hand-dialog');
 const handTitle=document.getElementById('hand-title');
 const handCP=document.getElementById('hand-cp');
+const handSubversion=document.getElementById('hand-subversion');
 const handContent=document.getElementById('hand-content');
 const deckDialog = document.getElementById('deck-dialog');
 const deckTitle = document.getElementById('deck-title');
@@ -785,7 +786,6 @@ function hero(seat, decisionSeat, responding) {
           <span class="seat-label">Player ${seat + 1}</span>
           <h2>${names[seat]}</h2>
           <div class="vitals"><span><strong>${p.hp}</strong> Health</span><span><strong>${p.cp}</strong> CP</span></div>
-          ${subversionCounter(seat)}
           ${canEditTestVitals() ? button('test-vitals', 'Edit Health / CP',
             `class="test-vitals-button" data-index="${seat}" aria-label="Edit ${names[seat]}’s Health and CP" aria-haspopup="dialog"`) : ''}
         </div>
@@ -1169,8 +1169,7 @@ function handPanel() {
   if(!state.cards || state.stage==='finished')return '';
   const seat=handSeat, options=handOptions(seat);
   const canSell = !rollRequest && canPlayFromHand(state, seat) && isSelling(state) && seat===state.active;
-  const upgradeCount = subversionCounter(seat);
-  if(!options.length)return `${upgradeCount}<p>No cards in hand.</p>`;
+  if(!options.length)return '<p>No cards in hand.</p>';
   const groups={playable:[],unavailable:[]};
   for(const {id,choices} of options){
     const c=seatCard(state,seat,id);
@@ -1184,7 +1183,7 @@ function handPanel() {
       ${canSell?button('sell',oreCardLabel(state,seat,id,'Sell for 1 CP'),`data-index="${id}"`):''}</div>`:''}`;
     groups[choices.length?'playable':'unavailable'].push(entry);
   }
-  return upgradeCount + [['Playable now',groups.playable],['Unavailable now',groups.unavailable]]
+  return [['Playable now',groups.playable],['Unavailable now',groups.unavailable]]
     .filter(([,cards])=>cards.length)
     .map(([heading,cards])=>`<section class="hand-group"><h3>${heading}</h3><div class="hand-grid">${cards.join('')}</div></section>`).join('');
 }
@@ -4864,6 +4863,9 @@ function renderHand() {
   const player=state.players[seat];
   const cp=`${player.cp} CP`;
   if(handCP.textContent!==cp)handCP.textContent=cp;
+  const subversion=testCard?'':subversionCounter(seat);
+  if(handSubversion.innerHTML!==subversion)handSubversion.innerHTML=subversion;
+  handSubversion.hidden=!subversion;
   if (testCard) {
     const {id, pile} = testCard;
     const choices = pileCardChoices(seat, pile, id);
@@ -5793,6 +5795,10 @@ function captureCompletedResult(){
    // Optional data must never prevent transferring the authoritative result.
    if(!testUsed&&state.telemetry){try{
     const telemetry=DTBridge.validateTelemetry(matchTelemetryPacket(state));const candidate={...capturedResult,telemetry};
+    if(state.matchAchievementPeaks){
+     try{candidate.telemetryAchievementPeaks=DTBridge.validateAchievementPeaks({v:1,players:state.matchAchievementPeaks.players});}
+     catch{/* retain base telemetry */}
+    }
     // For Phase 4, preserve the entire payload. File transfer is used only
     // when an encoded result cannot fit in the safe bridge fragment.
     if(state.telemetryDetail){

@@ -2346,14 +2346,16 @@ function checkMatchInterface() {
   Object.assign(subversion.players[0], {hand:[20,21,30], cp:10});
   context.testMatch = subversion;
   vm.runInContext('state = testMatch; names = heroNames(state); render();', context);
-  assert.match(match.innerHTML, /Upgrades played this turn: <strong>0<\/strong>/);
+  assert.doesNotMatch(match.innerHTML, /Upgrades played this turn/);
+  match.click('open-hand',0);
+  assert.match(element('hand-subversion').innerHTML, /Upgrades played this turn: <strong>0<\/strong>/);
   for (const [index, card] of [20,21].entries()) {
     match.click('open-hand',0);
     hand.click('select-card',card);
     hand.click('playCard',card);
     const counter = new RegExp(`Upgrades played this turn: <strong>${index+1}</strong>`);
-    assert.match(match.innerHTML,counter);
-    assert.match(hand.innerHTML,counter);
+    assert.doesNotMatch(match.innerHTML,counter);
+    assert.match(element('hand-subversion').innerHTML,counter);
   }
   vm.runInContext(`state.stage='defence'; state.pending={name:'Baton Strike',attack:true,damage:5,grossDamage:5,returnDamage:0}; render();`,context);
   match.click('open-hand',0);
@@ -2361,12 +2363,19 @@ function checkMatchInterface() {
   hand.click('playCard',30);
   assert.ok(savedMatch().players[0].discard.includes(30));
   assert.equal(savedMatch().pending.grossDamage,9);
-  assert.match(match.innerHTML, /Upgrades played this turn: <strong>2<\/strong>/);
+  assert.doesNotMatch(match.innerHTML, /Upgrades played this turn/);
+  match.click('open-hand',0);
+  assert.match(element('hand-subversion').innerHTML, /Upgrades played this turn: <strong>2<\/strong>/);
   element('hand-dialog').close();
   vm.runInContext('state.turn++; render();',context);
-  assert.doesNotMatch(match.innerHTML, /Upgrades played this turn/);
+  match.click('open-hand',0);
+  assert.equal(element('hand-subversion').hidden,true);
   vm.runInContext('state.players[0].hand=[30]; render();',context);
-  assert.match(match.innerHTML, /Upgrades played this turn: <strong>0<\/strong>/);
+  assert.doesNotMatch(match.innerHTML, /Upgrades played this turn/);
+  match.click('open-hand',0);
+  assert.match(element('hand-subversion').innerHTML, /Upgrades played this turn: <strong>0<\/strong>/);
+
+  element('hand-dialog').close();
 
   const hammer = start(engine,[25,31],1);
   hammer.rules = 'jan2027';
@@ -2466,7 +2475,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.143');
+  assert.equal(download.json.gameVersion, '0.53.144');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -5602,10 +5611,15 @@ function checkMatchInterface() {
   vm.runInContext('acceptBridgeLaunch()',context);
   vm.runInContext('Math.random=(()=>{let n=0;return ()=>++n%2?.1:.9})()',context);
   match.click('roll-request');match.click('advance-roll');
-  vm.runInContext("setTrackedHealth(state.players[0],0);setTrackedHealth(state.players[1],7);setTrackedCP(state.players[0],2);setTrackedCP(state.players[1],4);state.turn=17;state.active=0;state.stage='finished';state.winner='Samurai wins';render()",context);
+  vm.runInContext("setTrackedHealth(state.players[0],0);setTrackedHealth(state.players[1],7);setTrackedCP(state.players[0],2);setTrackedCP(state.players[1],4);state.turn=17;detailDamage(state,0,'primary','Sabre',1,11,9,9);logDamageTotal(state,0,'Sabre',11,9);state.active=0;state.stage='finished';state.winner='Samurai wins';render()",context);
   const outbox=()=>JSON.parse(storage.get('dt-offline-result-outbox-v1'));
   const captured=outbox().pending.at(-1);
   assert.equal(captured.link.ticketId,'ticket-result');assert.equal(captured.outcome,'samurai');
+  assert.deepEqual(captured.telemetryAchievementPeaks,{v:1,players:[
+    {turnDamage:[0,0],prevention:[2,17],returned:[0,0]},
+    {turnDamage:[9,17],prevention:[0,0],returned:[0,0]}
+  ]});
+  assert.deepEqual(plain(bridge.read(new URL(bridge.url(captured,'result')).hash,'result')).telemetryAchievementPeaks,captured.telemetryAchievementPeaks);
   assert.equal(captured.starterId,'samurai');assert.deepEqual(captured.health,[0,7]);assert.deepEqual(captured.cp,[2,4]);assert.equal(captured.turns,17);assert.equal(captured.testUsed,false);assert.equal(captured.telemetry.v,1);assert.equal(captured.telemetryDetail.v,1);assert.ok(bridge.decodeDetail(captured.telemetryDetail));assert.deepEqual(captured.telemetry.timeline.at(-1),[17,0,7]);assert.deepEqual(captured.telemetry.players.map(p=>p.hpLost),linked.health.map((hp,i)=>hp-[0,7][i]));
   const count=outbox().pending.length;
   vm.runInContext('render()',context);assert.equal(outbox().pending.length,count);
@@ -5644,7 +5658,7 @@ function checkMatchInterface() {
   match.click('roll-request');match.click('advance-roll');
   toggle.checked=true;toggle.activate('change');toggle.checked=false;toggle.activate('change');
   vm.runInContext("state.players[0].hp=0;state.players[1].hp=0;state.stage='finished';state.winner='Draw';render()",context);
-  const standalone=outbox().pending.at(-1);assert.equal(standalone.link,null);assert.equal(standalone.outcome,'draw');assert.equal(standalone.testUsed,true);assert.equal(standalone.telemetry,undefined);assert.equal(standalone.telemetryDetail,undefined);
+  const standalone=outbox().pending.at(-1);assert.equal(standalone.link,null);assert.equal(standalone.outcome,'draw');assert.equal(standalone.testUsed,true);assert.equal(standalone.telemetry,undefined);assert.equal(standalone.telemetryDetail,undefined);assert.equal(standalone.telemetryAchievementPeaks,undefined);
   element('reset').activate();context=mount();assert.ok(outbox().pending.some(r=>r.resultId===standalone.resultId));
   // Autosave failure on an ordinary game is visible and retryable; never overwrite unreadable data on startup.
   const realSet=globals.localStorage.setItem;

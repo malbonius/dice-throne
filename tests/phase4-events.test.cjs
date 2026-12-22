@@ -44,3 +44,31 @@ test('a new detailed match round-trips, a pre-update match stays summary-only, a
  const old=plain(c.s);delete old.telemetryDetail;for(const p of old.players){delete p.matchCardDetail;delete p.matchDamageOrigins;}
  c.s=old;assert.equal(run('matchDetailPacket(s)'),undefined);
 });
+test('achievement peaks record settled pools and attributed damage once across turns and save reloads',()=>{
+ c.s=make();
+ const first=run(`(()=>{
+  const next=structuredClone(s);
+  detailDamage(next,1,'primary','Attack',0,12,8,8);
+  logDamageTotal(next,1,'Attack',12,8);
+  startSideDamage(next,1,7,'Known side damage',false,{},0);
+  next.sideDamage.prevention=2;
+  return transition(next,{type:'resolveSideDamage'},()=>3,()=>.37,true);
+ })()`);
+ assert.deepEqual(plain(c.s.matchAchievementPeaks.players[0].turnDamage),[0,0]);
+ c.s=plain(first);
+ const result=run(`(()=>{
+  s.turn++;
+  detailCombinedDamage(s,0,'return','Mixed return and recoil',9,9,9,[['Defence',1,5],['Recoil',0,4]]);
+  detailCombinedDamage(s,0,'return','Mitigated mixed return',13,8,8,[['Defence',1,10],['Recoil',0,3]]);
+  detailDamage(s,1,'healthTransfer','Health steal',0,17,17,17);
+  detailDamage(s,1,'primary','Another attack',0,10,10,10);
+  return DTBridge.validateAchievementPeaks({v:1,players:s.matchAchievementPeaks.players});
+ })()`);
+ assert.deepEqual(plain(result.players),[
+  {turnDamage:[13,1],prevention:[0,0],returned:[0,0]},
+  {turnDamage:[5,2],prevention:[4,1],returned:[5,2]}
+ ]);
+ delete c.s.matchAchievementPeaks;
+ run("detailDamage(s,1,'side','Legacy damage',0,3,3,3)");
+ assert.equal(c.s.matchAchievementPeaks,undefined);
+});

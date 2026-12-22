@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.143
+# Dice Throne Offline — Playtest 0.53.144
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,14 +9,12 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.143 (Leadership count and hand CP)
+## Latest update — 0.53.144 (Subversion and achievement tracking)
 
-Apply over 0.53.142.
+Apply over 0.53.143.
 
-- Cyclops’s permanent token area shows how many Leadership cards he has
-  played this turn.
-- The hand viewer shows the hand owner’s current CP beside the Close hand
-  button. The header stays visible while the card list scrolls.
+- Black Widow’s Subversion! upgrade count appears in the hand viewer.
+- Newly started tracked games record damage peaks for Tournament Manager 1.0.39.
 
 ## Previous releases
 
@@ -24,6 +22,7 @@ Apply over 0.53.142.
 
 | Version | Summary |
 |---|---|
+| 0.53.143 | Moved Cyclops’s Leadership count to the permanent token area and added current CP to the hand header. |
 | 0.53.142 | Added a Book of Vishanti shortcut with its prepared Spell count and put Nyra’s icon on her all-damage button. |
 | 0.53.141 | Read both sides of the mobile and tablet ability list down each column, keeping Shadow Thief’s straights together. |
 | 0.53.140 | Stacked Available Effects in narrow layouts and kept the Blind die tray visible through the roll and responses. |

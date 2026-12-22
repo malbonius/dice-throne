@@ -185,6 +185,7 @@ function logDamageTotal(state, seat, source, gross, damage, {base, reduction = 0
   const added = gross - starting;
   const prevented = Math.max(0, gross - reduction - damage - toNyra);
   telemetryAdd(state.players[seat],'prevented',prevented);
+  recordAchievementPeak(state,seat,'prevention',prevented);
   if(prevented){const [category,label]=mechanicPreventionSource(state,seat,source);mechanicMeasure(state.players[seat],category,label,'Damage prevented',prevented);}
   if (!added && !reduction && !prevented && !toNyra) return;
   const parts = [
@@ -415,6 +416,9 @@ function setTrackedCP(player,value,kind,source){const stats=player.matchTelemetr
 function startMatchTelemetry(state){
  state.telemetryDetail={sources:[],dice:[],damage:[],components:[]};
  state.matchReductions=[];
+ state.matchAchievementPeaks={turn:0,turnTotals:[0,0],players:state.players.map(()=>({
+  turnDamage:[0,0],prevention:[0,0],returned:[0,0]
+ }))};
  state.matchCardRolls=[];
  state.matchDefences={serial:0,rows:[],frequency:[]};
  state.telemetry={v:1,timeline:[[0,...state.players.map(p=>p.hp)]],truncated:false,maxDeficit:[0,0]};
@@ -550,6 +554,7 @@ function detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,component
  const k=detailDamageKinds.indexOf(kind);if(k<0)return;
  if(![gross,resolved,actual].every(n=>Number.isSafeInteger(n)&&n>=0))return;
  const seat=detailSeat(receiver),from=detailSeat(owner),source=detailSource(d,name);
+ if(from!==2&&from!==receiver&&kind!=='healthTransfer')recordAchievementTurnDamage(s,from,resolved);
  if(gross||resolved||actual)detailGroup(d.damage,[seat,from,k,source],[gross,resolved,actual,1]);
  if(resolved||actual){
    if(resolved&&kind==='healthTransfer'){
@@ -571,6 +576,20 @@ function detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,component
   if(Number.isSafeInteger(amount)&&amount>0)detailGroup(d.components,[seat,detailSeat(origin),k,detailSource(d,label)],[amount]);
  }
 }
+function recordAchievementPeak(state,seat,key,amount){
+ const peaks=state.matchAchievementPeaks?.players[seat];
+ if(peaks&&amount>peaks[key][0])peaks[key]=[amount,state.turn];
+}
+function recordAchievementTurnDamage(state,seat,amount){
+ const peaks=state.matchAchievementPeaks;
+ if(!peaks||!amount)return;
+ if(peaks.turn!==state.turn){
+  peaks.turn=state.turn;
+  peaks.turnTotals=[0,0];
+ }
+ peaks.turnTotals[seat]+=amount;
+ recordAchievementPeak(state,seat,'turnDamage',peaks.turnTotals[seat]);
+}
 function detailLost(p,before){return Math.max(0,(p.matchTelemetry?.hpLost??0)-before);}
 function detailReturnComponents(s){
  const h=s.pending,def=1-s.active;
@@ -585,6 +604,13 @@ function detailReturnComponents(s){
 }
 function detailCombinedDamage(s,receiver,kind,label,gross,resolved,actual,components){
  const owners=[...new Set(components.map(r=>detailSeat(r[1])))];
+ if(kind==='return'&&s.matchAchievementPeaks){
+  const opponent=1-receiver;
+  const fromOpponent=owners.length===1&&owners[0]===opponent?resolved:
+   gross===resolved&&components.reduce((n,r)=>n+r[2],0)===gross
+   ?components.reduce((n,[,owner,amount])=>n+(owner===opponent?amount:0),0):0;
+  recordAchievementPeak(s,opponent,'returned',fromOpponent);
+ }
  if(components.length===1){const [name,owner]=components[0];detailDamage(s,receiver,kind,name,owner,gross,resolved,actual,components);return;}
  // With no mitigation, resolved amounts are attributable. HP loss after
  // overkill remains pooled unless there was only one source owner.
