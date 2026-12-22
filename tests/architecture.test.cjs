@@ -1028,7 +1028,6 @@ function checkMatchInterface() {
   match.click('inspect-leaflet', 0);
   assert.equal(leaflet.src, 'barbarian-front.webp');
   assert.equal(leaflet.style.width, '1000px');
-  desktop.matches = true;
   Object.assign(leaflet, {naturalWidth: 1000, naturalHeight: 800});
   leaflet.activate('load');
   assert.equal(leaflet.style.width, '500px');
@@ -1037,7 +1036,15 @@ function checkMatchInterface() {
   element('leaflet-back').activate();
   assert.equal(leaflet.src, 'barbarian-back.webp');
   assert.equal(leaflet.style.width, '500px');
+  Object.assign(leaflet, {naturalWidth: 800, naturalHeight: 1000});
+  leaflet.activate('load');
+  assert.equal(leaflet.style.width, '320px');
+  scroll.clientWidth=300;
+  observerFor(scroll).notify();
+  assert.equal(leaflet.style.width, '300px');
+  scroll.clientWidth=1000;
   element('viewer').close();
+  desktop.matches = true;
   element('open-player-aid').activate();
   Object.assign(viewerImage, {naturalWidth: 505, naturalHeight: 808});
   viewerImage.activate('load');
@@ -2499,7 +2506,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.149');
+  assert.equal(download.json.gameVersion, '0.53.150');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
