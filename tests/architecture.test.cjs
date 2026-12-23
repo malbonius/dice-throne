@@ -1654,8 +1654,23 @@ function checkMatchInterface() {
   assert.match(strip, /aria-label="Tactical Advantage 2\/5"[^>]*>[\s\S]*?<small class="token-count"[^>]*>2<\/small>/);
   match.click('inspect-token', 1, 'aria-label="Tactical Advantage 2/5"');
   assert.equal(element('token-info-title').textContent, 'Tactical Advantage 2/5');
+  assert.equal(element('token-info-stack').textContent, '2/5');
+  assert.equal(element('token-info-stack').hidden, false);
   assert.match(element('token-info-note').textContent, /reroll of one of your dice/);
   assert.ok(element('token-info').open);
+  element('token-info').close();
+  assert.match(match.innerHTML, /id="status-hero-1-evasive" hidden>1\/3 ·/);
+  assert.match(match.innerHTML, /id="status-hero-1-knockdown" hidden>1\/1 ·/);
+  desktop.matches = true;
+  match.click('inspect-token', undefined, 'aria-describedby="status-hero-1-evasive"');
+  assert.ok(element('token-info').open);
+  assert.equal(element('token-info-stack').textContent, '1/3');
+  element('token-info').close();
+  desktop.matches = false;
+  vm.runInContext('state.players[1].tacticalCap = 6; render();',context);
+  assert.match(match.innerHTML, /id="status-hero-1-tactical" hidden>2\/6 ·/);
+  match.click('inspect-token', undefined, 'aria-describedby="status-hero-1-tactical"');
+  assert.equal(element('token-info-stack').textContent, '2/6');
   element('token-info').close();
   assert.match(match.innerHTML, /Available effects · Tactician[\s\S]*data-action="spendTactical"[^>]*data-effect-seat="1"[\s\S]*data-action="begin"/);
   const cpBeforeTactics = savedMatch().players[1].cp;
@@ -2506,7 +2521,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.153');
+  assert.equal(download.json.gameVersion, '0.53.154');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -2587,10 +2602,10 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /class="storm-charge-heading"><strong class="ability-name">Gust II \(large straight\)<\/strong><img[^>]+alt="Charged"/);
   assert.match(match.innerHTML, /class="storm-charge-heading"><strong class="ability-name">Lightning Field<\/strong><img[^>]+src="\.\/icons\/storm-uncharged.webp" alt="Uncharged"/);
   assert.match(match.innerHTML, /<strong class="ability-name">Static<\/strong><small class="ability-requirement"/);
-  assert.match(match.innerHTML, /id="status-hero-0-lightning-2" hidden><strong>Charged Effect<\/strong><span>Gain 3 Tornado\.<\/span>/);
+  assert.match(match.innerHTML, /id="status-hero-0-lightning-2" hidden><strong>Charged Effect · 1\/1 Lightning<\/strong><span>Gain 3 Tornado\.<\/span>/);
   match.click('open-hero-details',0);
   const chargeSheet = element('hero-sheet-content');
-  assert.match(chargeSheet.innerHTML, /id="status-sheet-0-lightning-4" hidden><strong>Charged Effect<\/strong><span>Small straight · Gain Tornado\.<\/span><span>Large straight · Gain 2 Tornado\.<\/span>/);
+  assert.match(chargeSheet.innerHTML, /id="status-sheet-0-lightning-4" hidden><strong>Charged Effect · 1\/1 Lightning<\/strong><span>Small straight · Gain Tornado\.<\/span><span>Large straight · Gain 2 Tornado\.<\/span>/);
   const mobileChargeNote = element('status-sheet-0-lightning-4');
   mobileChargeNote.hidden = true;
   const chargeButton = {dataset: {action: 'status'}, getAttribute: () => 'status-sheet-0-lightning-4', setAttribute() {}};
@@ -2722,8 +2737,8 @@ function checkMatchInterface() {
   Object.assign(forg.players[1].armor,{helm:2,shield:3});
   context.testMatch = forg;
   vm.runInContext('state = testMatch; names = heroNames(state); render();',context);
-  assert.match(match.innerHTML, /Diamond Helmet<\/span><\/button><span class="token-note" id="status-hero-1-armour-helm" hidden>When defending against a normal attack, deal 2 damage back\./);
-  assert.match(match.innerHTML, /Ultimanium Shield<\/span><\/button><span class="token-note" id="status-hero-1-armour-shield" hidden>Prevent 2 incoming damage from a normal, undefendable or pure attack\./);
+  assert.match(match.innerHTML, /Diamond Helmet<\/span><\/button><span class="token-note" id="status-hero-1-armour-helm" hidden>1\/1 · When defending against a normal attack, deal 2 damage back\./);
+  assert.match(match.innerHTML, /Ultimanium Shield<\/span><\/button><span class="token-note" id="status-hero-1-armour-shield" hidden>1\/1 · Prevent 2 incoming damage from a normal, undefendable or pure attack\./);
   for (const [name,artwork,note] of [
     ['Diamond Helmet','diamond-helm.webp','When defending against a normal attack, deal 2 damage back.'],
     ['Ultimanium Shield','ultimanium-shield.webp','Prevent 2 incoming damage from a normal, undefendable or pure attack.']
@@ -2894,6 +2909,12 @@ function checkMatchInterface() {
   assert.match(match.innerHTML, /src="bomb-02.webp" alt="">Time Bomb · 0:02/);
   assert.match(match.innerHTML, /src="bomb-01.webp" alt="">Time Bomb · 0:01/);
   assert.match(match.innerHTML, /aria-label="Time Bomb · 0:01"[^>]*><img[^>]*src="bomb-01\.webp"[^>]*><\/button>/);
+  for (const ticks of [1,2]) {
+    match.click('inspect-token',undefined,`aria-label="Time Bomb · 0:0${ticks}"`);
+    assert.equal(element('token-info-stack').textContent,'2/2');
+    assert.match(element('token-info-note').textContent,/Both countdowns share a stack limit of 2/);
+    element('token-info').close();
+  }
   const bombIcons = displayedBombs();
   assert.equal(bombIcons.length, 2);
   assert.ok(bombIcons.every(([, , contents]) => !contents.includes('token-count')));
@@ -3226,66 +3247,140 @@ function checkMatchInterface() {
     assert.deepEqual(legalCosts(id),costs,id);
     for (const [i,cost] of costs.entries()) assert.ok(priceOptions(id,cost)?.includes(previews[i]),id+' '+cost);
   }
-  let uiScenario = showUiScenario([0,1],'offence', {dice:[1,1,1,2,4],attempts:1});
-  uiScenario.players[0].blind=true;
-  Object.assign(uiScenario.players[1], {hand:[13],cp:2});
-  context.testMatch=step(engine,uiScenario,'declare',{ability:'Smack'});
-  redrawUiScenario();
-  const blindRoll = /id="action-title">Blind<\/h2>[^]*aria-label="Blind token effect"/;
-  const assertBlindScreen = (hero, action, face) => {
+  let uiScenario;
+  const assertStatusRollScreen = (label,hero,action,face) => {
     const markup=arenaMarkup();
-    assert.match(markup,blindRoll);
+    assert.match(markup,new RegExp(`id="action-title">${label}</h2>[^]*aria-label="${label} token effect"`));
     assert.match(markup,new RegExp(`<div class="decision-owner" data-player="[01]">\\s*<strong>${hero} to act</strong>`));
-    const dice=markup.split('aria-label="Blind roll">')[1]?.split('data-action=')[0];
+    const dice=markup.split(`aria-label="${label} roll">`)[1]?.split('data-action=')[0];
     assert.ok(dice);
     assert.match(dice,face ? new RegExp(`alt="${face} `) : /aria-label="Unrolled dice"/);
     assert.equal((dice.match(/<span class="die(?: |")/g)??[]).length,1);
     assert.match(markup,new RegExp(`data-action="${action}"`));
     assert.doesNotMatch(markup,/aria-label="Pending roll"|data-action="advance-roll"/);
   };
-  assertBlindScreen('Barbarian','accept');
-  vm.runInContext('let blindFaceRolls=0; Math.random = () => {blindFaceRolls++; return .37;};',context);
+  for (const [label,key,opponent,stage,resolve] of [
+    ['Blind','blind',1,'blind','resolveBlind'],
+    ['Blinding Light','blindingLight',10,'seraphRoll','resolveSeraphRoll']
+  ]) {
+    uiScenario = showUiScenario([0,opponent],'offence', {dice:[1,1,1,2,4],attempts:1});
+    uiScenario.players[0][key]=true;
+    Object.assign(uiScenario.players[1], {hand:[13],cp:2});
+    context.testMatch=step(engine,uiScenario,'declare',{ability:'Smack'});
+    redrawUiScenario();
+    const statusRollPattern=new RegExp(`aria-label="${label} roll"`);
+    assert.doesNotMatch(arenaMarkup(),statusRollPattern);
+    vm.runInContext('let statusDieCalls=0; Math.random = () => {statusDieCalls++; return .37;};',context);
+    match.click('accept');
+    assert.equal(savedMatch().response.january,'offence');
+    assert.equal(savedMatch().players[0][key],true);
+    assert.doesNotMatch(arenaMarkup(),statusRollPattern);
+    assert.match(arenaMarkup(),/data-action="passResponse"/);
+    assert.equal(vm.runInContext('statusDieCalls',context),0);
+    match.click('passResponse');
+    assert.equal(savedMatch().uiRollRequest.token.token,key);
+    assert.equal(vm.runInContext('statusDieCalls',context),0);
+    assertStatusRollScreen(label,'Barbarian','roll-request');
+    assert.doesNotMatch(arenaMarkup(),/data-action="passResponse"/);
+    context = mount();
+    assertStatusRollScreen(label,'Barbarian','roll-request');
+    vm.runInContext('Math.random = () => .37;',context);
+    match.click('roll-request');
+    assert.equal(savedMatch().stage,stage);
+    assert.equal(savedMatch().response,null);
+    assertStatusRollScreen(label,'Barbarian',resolve,3);
+    match.click(resolve);
+    assert.equal(savedMatch().response.january,'dice');
+    assert.equal(savedMatch().response.seat,1);
+    assertStatusRollScreen(label,engine.names[opponent],'passResponse',3);
+    context = mount();
+    assertStatusRollScreen(label,engine.names[opponent],'passResponse',3);
+    match.click('open-hand',1);
+    hand.click('select-card',13);
+    hand.click('playCard',13);
+    match.click('pick-card-die',0);
+    match.click('pick-card-face',2);
+    match.click('confirm-card-dice');
+    assert.equal(savedMatch().stage,stage);
+    assert.equal(key==='blind'?savedMatch().effectDie:savedMatch().seraphRoll.dice[0],2);
+    assertStatusRollScreen(label,'Barbarian',resolve,2);
+    match.click(resolve);
+    if(key==='blind'){
+      assert.equal(savedMatch().stage,'main');
+      assert.match(arenaMarkup(),/Blind roll 2\. Smack fails\./);
+    }else{
+      assert.equal(savedMatch().seraphRoll,null);
+      assert.equal(savedMatch().pending.blindingHalf,true);
+    }
+  }
+
+  uiScenario = showUiScenario([0,10],'offence', {dice:[1,1,1,2,4],attempts:1});
+  Object.assign(uiScenario.players[0],{blind:true,blindingLight:true});
+  context.testMatch=step(engine,uiScenario,'declare',{ability:'Smack'});
+  redrawUiScenario();
+  assertStatusRollScreen('Blind','Barbarian','accept');
+  vm.runInContext('Math.random = () => .37;',context);
   match.click('accept');
-  assert.equal(savedMatch().response.january,'offence');
-  assert.equal(savedMatch().players[0].blind,true);
-  assert.equal(vm.runInContext('blindFaceRolls',context),0);
-  assertBlindScreen('Moon Elf','passResponse');
-  assert.doesNotMatch(arenaMarkup(),/data-action="accept"|data-action="roll-request"/);
-  match.click('passResponse');
-  assert.equal(savedMatch().stage,'blind');
-  assert.equal(vm.runInContext('blindFaceRolls',context),1);
-  assertBlindScreen('Barbarian','resolveBlind',3);
   match.click('resolveBlind');
-  assert.equal(savedMatch().response.january,'dice');
-  assert.equal(savedMatch().response.seat,1);
-  assertBlindScreen('Moon Elf','passResponse',3);
-  assert.equal(vm.runInContext('blindFaceRolls',context),1);
-  context = mount();
-  assertBlindScreen('Moon Elf','passResponse',3);
-  match.click('open-hand',1);
-  hand.click('select-card',13);
-  hand.click('playCard',13);
-  match.click('pick-card-die',0);
-  match.click('pick-card-face',2);
-  match.click('confirm-card-dice');
-  assert.equal(savedMatch().effectDie,2);
-  assert.equal(savedMatch().stage,'blind');
-  assertBlindScreen('Barbarian','resolveBlind',2);
-  match.click('resolveBlind');
-  assert.equal(savedMatch().stage,'main');
-  assert.match(arenaMarkup(),/Blind roll 2\. Smack fails\./);
+  assertStatusRollScreen('Blinding Light','Barbarian','roll-request');
+  assert.equal(savedMatch().players[0].blindingLight,true);
+  match.click('roll-request');
+  assertStatusRollScreen('Blinding Light','Barbarian','resolveSeraphRoll',3);
+  assert.equal(savedMatch().players[0].blindingLight,false);
+
+  for (const [label,key,rollAction,resolve,extra] of [
+    ['Bleed','bleed','resolveUpkeep','resolveBleed',{}],
+    ['Powder Keg','powderKeg','resolveUpkeep','resolvePirateKeg',{}],
+    ['Phoenix Burn','phoenixBurn','rollPhoenixBurn','resolvePhoenixBurn',{jeanBurnRoll:{seat:0,epoch:1}}]
+  ]) {
+    uiScenario = showUiScenario([0,10],key==='phoenixBurn'?'jeanBurnRoll':'upkeep',extra);
+    uiScenario.players[0][key]=1;
+    Object.assign(uiScenario.players[1],{hand:[8],cp:2});
+    redrawUiScenario();
+    assert.match(arenaMarkup(),/data-player="0">\s*<strong>Barbarian to act/);
+    assert.doesNotMatch(arenaMarkup(),/data-action="passResponse"/);
+    vm.runInContext('Math.random = () => .37;',context);
+    match.click(rollAction);
+    assert.ok(!savedMatch().response,label);
+    assert.match(arenaMarkup(),/data-player="0">\s*<strong>Barbarian to act/);
+    match.click(resolve);
+    assert.equal(savedMatch().response?.january,'dice',label);
+    assert.equal(savedMatch().response.seat,1,label);
+    match.click('passResponse');
+  }
+
+  for (const [token,hero,action,resolve] of [
+    ['flight',10,'flight','resolveSeraphRoll'],
+    ['evasive',1,'evade','resolveEvade']
+  ]) {
+    uiScenario = showUiScenario([0,hero],'damage',{pending:incomingSmack()});
+    Object.assign(uiScenario.players[1],{[token]:1,hand:[13],cp:2});
+    redrawUiScenario();
+    match.click('settle');
+    assert.equal(savedMatch().response?.january,'damage',token);
+    match.click(action);
+    assert.equal(savedMatch().uiRollRequest?.token?.token,token);
+    vm.runInContext('Math.random = () => .37;',context);
+    match.click('roll-request');
+    assert.ok(!savedMatch().response,token);
+    assert.match(arenaMarkup(),/data-player="0">\s*<strong>Barbarian to act/);
+    match.click(resolve);
+    assert.equal(savedMatch().response?.january,'dice',token);
+    assert.equal(savedMatch().response.seat,1,token);
+    match.click('passResponse');
+  }
 
   uiScenario = showUiScenario([34,1],'iceGlideReady', {iceGlideTarget:'Frostbite'});
   uiScenario.players[0].blind=true;
   redrawUiScenario();
   match.click('activateIcemanGlide');
-  assertBlindScreen('Iceman','roll-request');
+  assertStatusRollScreen('Blind','Iceman','roll-request');
   assert.equal(savedMatch().uiRollRequest.token.token,'blind');
   context = mount();
-  assertBlindScreen('Iceman','roll-request');
+  assertStatusRollScreen('Blind','Iceman','roll-request');
   vm.runInContext('Math.random = () => .37;',context);
   match.click('roll-request');
-  assertBlindScreen('Iceman','resolveBlind',3);
+  assertStatusRollScreen('Blind','Iceman','resolveBlind',3);
   assert.equal(savedMatch().uiRollRequest,undefined);
 
   uiScenario = showUiScenario([21,0],'main1');
@@ -3397,12 +3492,12 @@ function checkMatchInterface() {
   uiScenario = showUiScenario([0,28],'upkeep');
   Object.assign(uiScenario.players[0],{bagOfTricks:2,trickBags:[{id:1,owner:1},{id:2,owner:1}]});
   redrawUiScenario();
-  const desktopBags = match.innerHTML.match(/aria-controls="status-hero-0-bagOfTricks"[^>]*>[^]*?<\/button>/g);
+  const desktopBags = match.innerHTML.match(/aria-describedby="status-hero-0-bagOfTricks"[^>]*>[^]*?<\/button>/g);
   assert.equal(desktopBags?.length,1);
   assert.match(desktopBags[0],/Bag of Tricks 2\/2/);
-  assert.equal((match.innerHTML.match(/aria-label="Bag of Tricks 2\/2"/g)??[]).length,1);
+  assert.equal((match.innerHTML.match(/class="hero-token-button"[^>]+aria-label="Bag of Tricks 2\/2"/g)??[]).length,1);
   match.click('open-hero-details',0);
-  assert.match(heroSheetContent.innerHTML,/aria-controls="status-sheet-0-bagOfTricks"[^>]*>[^]*?Bag of Tricks 2\/2/);
+  assert.match(heroSheetContent.innerHTML,/aria-describedby="status-sheet-0-bagOfTricks"[^>]*>[^]*?Bag of Tricks 2\/2/);
   element('hero-sheet').close();
   match.click('rollTrickBag',2);
   assert.deepEqual(savedMatch().players[0].trickBags,[{id:1,owner:1}]);
@@ -4426,7 +4521,7 @@ function checkMatchInterface() {
   companions.players[1].bots.healbot = 2;
   context.testMatch = companions;
   vm.runInContext('state = testMatch; names = heroNames(state); Math.random = () => .37; render();',context);
-  assert.match(match.innerHTML, /status-hero-0-nyra" hidden>Active · 5\/7 Health/);
+  assert.match(match.innerHTML, /status-hero-0-nyra" hidden>1\/1 · Active · 5\/7 Health/);
   assert.match(match.innerHTML, /data-disclosure="hero-0" open>\s*<summary>Hero details<\/summary>/);
   const heroDisclosure = () => match.querySelectorAll('details[data-disclosure]').find(detail=>detail.dataset.disclosure==='hero-0');
   heroDisclosure().open = false;
@@ -4442,16 +4537,13 @@ function checkMatchInterface() {
   assert.match(tokenCss, /\.token-help \.token-note\s*\{[^}]*position: absolute[^}]*pointer-events: none/);
   assert.match(tokenCss, /#token-info p\s*\{[^}]*text-align: center/);
   assert.doesNotMatch(tokenCss, /\.token-help:focus-within/);
-  const nyraNote = element('status-hero-0-nyra');
-  const nyraButton = {dataset: {action: 'status'}, getAttribute: () => 'status-hero-0-nyra', setAttribute() {}};
-  nyraNote.hidden = true;
   desktop.matches = true;
-  match.activate('click', {target: {closest: () => nyraButton}});
-  assert.equal(nyraNote.hidden, true);
+  match.click('inspect-token',0,'aria-describedby="status-hero-0-nyra"');
+  assert.equal(element('token-info').open,true);
+  assert.equal(element('token-info-stack').textContent,'1/1');
+  element('token-info').close();
   desktop.matches = false;
-  match.activate('click', {target: {closest: () => nyraButton}});
-  assert.equal(nyraNote.hidden, false);
-  assert.match(match.innerHTML, /status-hero-1-healbot" hidden>Costs 1 Synth to activate/);
+  assert.match(match.innerHTML, /status-hero-1-healbot" hidden>1\/1 · Costs 1 Synth to activate/);
   match.click('inspect-token',0,'aria-label="Nyra, Active');
   assert.match(element('token-info-icon').innerHTML,/nyra-art" src="nyra-active.webp"/);
   assert.equal(element('token-info-note').textContent,'Active · 5/7 Health');

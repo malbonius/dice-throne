@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.153';
+const gameVersion = '0.53.154';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -262,7 +262,7 @@ const statusNotes = {
   radiance:'Stack limit 2. Spend one token to change one of your Defensive Roll Attempt dice to 6. You can spend more than one token on different dice. Cannot change subsidiary card or status rolls.',
   covertOps:'Stack limit 3. Once per turn in your Main Phase, spend to put an upgrade from hand into play for free, or inspect the top 3 cards. If none are upgrades, you may reveal them and search for an upgrade; otherwise reorder them. Cannot be removed or transferred.',
   agility:'Stack limit 2. Spend when receiving damage and roll: on 1–3, prevent half incoming damage, rounded up. Two successful uses prevent all damage. Cannot prevent Ultimate damage.',
-  timeBomb:'Stack limit 2. A new bomb starts at 0:02, or 0:01 if the player inflicting it has at least 6 Ability Upgrades in play. During Upkeep, roll for each bomb: a 6 removes it; otherwise advance it. Advancing 0:01 explodes for 4 isolated undefendable damage. Transfers preserve the countdown.',
+  timeBomb:'Both countdowns share a stack limit of 2. A new bomb starts at 0:02, or 0:01 if the player inflicting it has at least 6 Ability Upgrades in play. During Upkeep, roll for each bomb: a 6 removes it; otherwise advance it. Advancing 0:01 explodes for 4 isolated undefendable damage. Transfers preserve the countdown.',
   kineticEnergy: 'Every 2 tokens add 1 attack damage. At the stack limit, remove all, gain 2 CP, draw 2 and deal 5 isolated undefendable damage.',
   vibraniumSuit: 'Spend to prevent 3 incoming damage. Can be removed and cannot be transferred.',
   sunDial: 'Dusk gains 1 in upkeep and flips to Dawn at 5. Dawn can add the dial value to an attack, then loses 4 after damage. At 0, flip to Dusk.',
@@ -272,8 +272,8 @@ const statusNotes = {
   guardBreak: 'Spend after activating a defendable attack and roll one die. A 4 or 5 makes it undefendable.',
   disarm: 'During upkeep, discard a card or skip your Income Phase. Then remove Disarm.',
   shapeshift: 'Spend to change between Druid, Bear and Cat forms. Stack limit 2.',
-  regenerate: 'Heal 2 during upkeep, then flip to the 1-point side.',
-  regenerate1: 'Heal 1 during upkeep, then remove this token.',
+  regenerate: 'Heal 2 during upkeep, then flip to the 1-point side. Both sides share a stack limit of 2.',
+  regenerate1: 'Heal 1 during upkeep, then remove this token. Both sides share a stack limit of 2.',
   wound: 'Take 1 damage per token during upkeep, then roll for each token. A 4–6 removes it. Stack limit 2.',
   feather: 'Spend 1 to reroll the Nevermore die, 2 to change it by 1, or 3 to activate Nevermore.',
   hex: 'Your sixes have no number or symbol. Remove Hex at the end of your turn.',
@@ -492,9 +492,19 @@ function removeAllStatusChoices(choices, action) {
   });
 }
 
-function tokenHelp(id,label,icon,note) {
-  return `<span class="token-help">${button('status',`<span class="token">${icon}${label}</span>`,
-    `aria-expanded="false" aria-controls="${id}" aria-describedby="${id}"`)}<span class="token-note" id="${id}" hidden>${note}</span></span>`;
+function tokenViewerAttrs(seat,index,label) {
+  return `data-seat="${seat}" data-index="${index}" aria-label="${label}" aria-haspopup="dialog" aria-controls="token-info"`;
+}
+
+function tokenTooltip(note, stack) {
+  return [stack, note || 'See the hero leaflet for this token’s ability.'].filter(Boolean).join(' · ');
+}
+
+function tokenHelp(id,label,icon,note,viewer) {
+  const attrs = viewer ? tokenViewerAttrs(viewer.seat,viewer.index,label)
+    : `aria-expanded="false" aria-controls="${id}"`;
+  return `<span class="token-help">${button(viewer?'inspect-token':'status',`<span class="token">${icon}${label}</span>`,
+    `${attrs} aria-describedby="${id}"`)}<span class="token-note" id="${id}" hidden>${note}</span></span>`;
 }
 
 const token = (seat,key,label,suffix=key,bombId,scope='hero') =>
@@ -526,21 +536,28 @@ function heroStatuses(seat) {
     if (group) group.quantity++;
     else bombGroups.set(ticks, {id, ticks, quantity: 1});
   }
-  const status = (key, label, suffix, bombId, count = Number.isInteger(p[key]) ? p[key] : undefined) =>
-    ({key, label, suffix, bombId, count, note:statusNotes[key], icon:tokenImage(state,seat,key,bombId)});
+  const specialLimits = {...spiritCaps, shapeshift:2, moonShard:3, sunDial:5};
+  const sharedAmounts = {
+    ionicEnergy: rogue.total(p), ionicEnergy2: rogue.total(p),
+    regenerate: druid.regenTotal(p), regenerate1: druid.regenTotal(p)
+  };
+  const status = (key, label, suffix=key, bombId, count=Number.isInteger(p[key]) ? p[key] : undefined,
+    stack=`${sharedAmounts[key] ?? count ?? 1}/${specialLimits[key] ?? statusCap(p,key)}`) =>
+    ({key, label, suffix, count, stack, note:statusNotes[key], icon:tokenImage(state,seat,key,bombId)});
   const resource = (key, resourceTitle, count, note = statusNotes[key]) =>
-    ({key, resourceTitle, count, label:`${resourceTitle} · ${count}`, icon:tokenImage(state,seat,key), note});
+    ({key, resourceTitle, count, stack:key==='footwork'?undefined:count, label:`${resourceTitle} · ${count}`, icon:tokenImage(state,seat,key), note});
   return [
     p.corpses!==undefined && resource('corpseDial','Corpses',`${p.corpses}/10`,'Corpses fuel Undead summons and abilities such as Corpse Explosion.'),
     ...state.players.map((owner,i)=>owner.nevermoreSeat===seat &&
       resource('nevermore',`Nevermore${heroId(state,1-i)===raveness.id?` (P${i+1})`:''}`,`${owner.nevermoreVitality}/3`)),
     p.footwork!==undefined && resource('footwork','Footwork',duelist.positions[p.footwork+2]),
-    p.nyra && {label:'Nyra',suffix:'nyra',icon:nyraIcon(p.nyra.downed),
+    p.nyra && {label:'Nyra',suffix:'nyra',stack:'1/1',icon:nyraIcon(p.nyra.downed),
     note:`${p.nyra.downed?'Downed':'Active'} · ${p.nyra.hp}/7 Health`},
     p.sunDial!==undefined&&status('sunDial',`Sun Dial · ${p.sunDawn?'Dawn':'Dusk'} · ${p.sunDial}/5`),
+    state.stage==='locked' && state.pending.stun && seat!==state.active && status('stun','Stun'),
     p.evasive && status('evasive',`Evasive ×${p.evasive}`),p.entangle && status('entangle','Entangle'),p.blind && status('blind','Blind'),p.targeted && status('targeted','Targeted'),
-    p.pirateCoins?.[seat]&&status('doubloon',`Own Doubloons ×${p.pirateCoins[seat]}`,undefined,undefined,p.pirateCoins[seat]),
-    p.pirateCoins?.[1-seat]&&status('doubloon',`Opponent’s Doubloons ×${p.pirateCoins[1-seat]}`,'opponent',undefined,p.pirateCoins[1-seat]),
+    p.pirateCoins?.[seat]&&status('doubloon',`Own Doubloons ×${p.pirateCoins[seat]}`,undefined,undefined,p.pirateCoins[seat],`${p.pirateCoins[seat]}/5`),
+    p.pirateCoins?.[1-seat]&&status('doubloon',`Opponent’s Doubloons ×${p.pirateCoins[1-seat]}`,'opponent',undefined,p.pirateCoins[1-seat],`${p.pirateCoins[1-seat]}/3`),
     ...['powderKeg','wither','parlay'].map(key=>p[key]&&status(key,statusLabel(key)+(key==='wither'?` ×${p[key]}`:''))),
     ...['flight','blindingLight','holyPresence'].map(key=>p[key]&&status(key,statusLabel(key)+(key==='blindingLight'?'':` ×${p[key]}`))),
     ...['bloodPower','bleed','mesmerize'].map(key=>p[key]&&status(key,statusLabel(key)+(key==='mesmerize'?'':` ×${p[key]}`))),
@@ -548,7 +565,7 @@ function heroStatuses(seat) {
       const name=forgemaster.armorName(slot,tier);
       const note = slot==='helm' ? `When defending against a normal attack, deal ${tier} damage back.`
         : `Prevent ${Math.min(2,tier)} incoming damage from ${tier===3?'a normal, undefendable or pure attack':'a normal attack'}.`;
-      return {label:name, suffix:`armour-${slot}`, note, icon:tokenImage(state,seat,forgeArmorKey(slot,tier))};
+      return {label:name, suffix:`armour-${slot}`, stack:'1/1', note, icon:tokenImage(state,seat,forgeArmorKey(slot,tier))};
     }),
     p.combo&&status('combo','Combo'),
     p.invisibility&&status('invisibility','Invisibility'),
@@ -568,9 +585,9 @@ function heroStatuses(seat) {
     p.covertOps>0&&status('covertOps',`Covert Ops ×${p.covertOps}`),
     p.agility>0&&status('agility',`Agility ×${p.agility}`),
     ...Array.from(bombGroups.values(), ({id, ticks, quantity}) => {
-      const count = quantity > 1 ? quantity : 0;
-      const label = `Time Bomb · 0:0${ticks}${count ? ` ×${count}` : ''}`;
-      return status('timeBomb', label, `timeBomb-${ticks}`, id, count);
+      const label = `Time Bomb · 0:0${ticks}${quantity > 1 ? ` ×${quantity}` : ''}`;
+      return status('timeBomb', label, `timeBomb-${ticks}`, id, quantity>1?quantity:0,
+        `${p.timeBombTimers.length}/${statusCap(p,'timeBomb')}`);
     }),
     p.kineticEnergy>0&&status('kineticEnergy',`Kinetic Energy ${p.kineticEnergy}/${statusCap(p,'kineticEnergy')}`),
     p.vibraniumSuit&&status('vibraniumSuit','Vibranium Suit'),
@@ -587,8 +604,8 @@ function heroStatuses(seat) {
     p.moonShard>0&&status('moonShard',`Moon Shards ×${p.moonShard}`),
     p.prey>0&&status('prey',`Prey ×${p.prey}`),
     ...Object.entries(p.undead??{}).filter(([,count])=>count).map(([kind,count])=>{
-      const {name}=necromancer.undead[kind];
-      return {label:`${name} ×${count}`, suffix:kind, count,
+      const {name,cap}=necromancer.undead[kind];
+      return {label:`${name} ×${count}`, suffix:kind, count, stack:`${count}/${cap}`,
         icon:`<img class="companion-art" src="${art[undeadArt[kind]]}" alt="">`, note:undeadNotes[kind]};
     }),
     p.resurrect&&status('resurrect','Resurrect'),
@@ -599,7 +616,7 @@ function heroStatuses(seat) {
     p.nyraBond&&status('nyraBond','Nyra’s Bond'),
     ...potionGroups(alchemist.tokens(state,seat)).map(({key,potions})=>{
       const slots = potions.map(({slot,index})=>`${potionSlotName(seat,slot)} slot ${index+1}`);
-      return {suffix:key,label:`${statusLabel(key)} ×${potions.length}`,count:potions.length,icon:tokenImage(state,seat,key),
+      return {suffix:key,label:`${statusLabel(key)} ×${potions.length}`,count:potions.length,stack:`${potions.length}/${alchemist.limits[key]}`,icon:tokenImage(state,seat,key),
         note:`${statusNotes[key]} Attached to ${slots.join(', ')}.`};
     }),
     p.coal&&status('coal',`Coal ${p.coal}/4`),
@@ -639,7 +656,7 @@ function heroStatuses(seat) {
     p.synth&&status('synth',`Synth ×${p.synth}`),p.nanite&&status('nanite',`Nanite ×${p.nanite}`),
     ...Object.entries(p.bots??{}).map(([bot,level])=>({
       label:`${level===2?'Advanced':'Basic'} ${artificer.bots[bot]}`,
-      suffix:bot,
+      suffix:bot, stack:'1/1',
       icon:botIcon(bot,level),
       note:`Costs ${artificer.cost(p,bot)} Synth to activate. ${botNotes[bot]}`
     })),
@@ -671,15 +688,15 @@ function heroTokenStrip(seat, statuses) {
   ];
   if (!statuses.length && !permanent.some(Boolean)) return '';
   const attached = [];
-  statuses.forEach(({key,icon,label,count,note,resourceTitle},index)=>{
+  statuses.forEach(({key,icon,label,count,note,resourceTitle,stack},index)=>{
     const symbol = tokenSymbol(label,icon);
     const badge = count>0 || key==='sunDial' ? `<small class="token-count" aria-hidden="true">${count}</small>` : '';
-    const title = note ? `title="${note.replaceAll('&','&amp;').replaceAll('"','&quot;')}"` : '';
+    const title = tokenTooltip(note,stack).replaceAll('&','&amp;').replaceAll('"','&quot;');
     const content = resourceTitle
       ? `<span>${resourceTitle}</span><span class="hero-resource-count">${symbol}<strong>${count}</strong></span>`
       : symbol+badge;
     const control = button('inspect-token',content,
-      `class="${resourceTitle?'hero-resource-summary':'hero-token-button'}" data-seat="${seat}" data-index="${index}" aria-label="${label}${label==='Nyra'?', '+note:''}" ${title} aria-haspopup="dialog" aria-controls="token-info"`);
+      `class="${resourceTitle?'hero-resource-summary':'hero-token-button'}" ${tokenViewerAttrs(seat,index,label==='Nyra'?`${label}, ${note}`:label)} title="${title}"`);
     if (resourceTitle) permanent.push(key==='footwork' ? `<span class="hero-footwork-row">${control}</span>` : control);
     else attached.push(control);
   });
@@ -732,7 +749,7 @@ function forgeSummary(seat) {
 
 function lightningIndicator(charged) {
   const source = charged ? art.lightning : './icons/storm-uncharged.webp';
-  return `<img class="storm-charge-icon" src="${source}" alt="${charged?'Charged':'Uncharged'}" width="24" height="18">`;
+  return `<img class="storm-charge-icon" src="${source}" alt="${charged?'Charged':'Uncharged'}" title="${Number(!!charged)}/1 Lightning" width="24" height="18">`;
 }
 
 function stormChargedEffect(ability) {
@@ -753,7 +770,7 @@ function stormChargeSlots(seat, scope) {
         return `<span>${straight}${stormChargedEffect(variantAbility)}</span>`;
       }).join('');
       return tokenHelp(`status-${scope}-${seat}-lightning-${index}`,ability.label??ability.name,
-        lightningIndicator(charges[slot]),`<strong>Charged Effect</strong>${note}`);
+        lightningIndicator(charges[slot]),`<strong>Charged Effect · ${Number(!!charges[slot])}/1 Lightning</strong>${note}`);
     }).join('')}</div></details>`;
 }
 
@@ -762,7 +779,7 @@ function spellboundAbilities(seat) {
   if (!bindings?.length) return '';
   const abilities = abilitiesFor(state,seat,{includeCovered:true});
   return `<section class="spellbound-abilities" aria-label="Spellbound abilities">
-    <strong>Spellbound abilities</strong>
+    <strong>Spellbound abilities · ${bindings.length}/${statusCap(state.players[seat],'spellbound')}</strong>
     <ul>${bindings.map(({key})=>{
       const ability = abilities.find(ability=>loki.key(ability)===key);
       return `<li>${ability?.label ?? key}</li>`;
@@ -779,7 +796,6 @@ function heroStateRows(seat, scope) {
     player.werewolf && 'Werewolf form',
     player.druidForm && `${druid.formName(player.druidForm)} Form`,
     player.resurrected && 'Resurrected · CP and cards locked',
-    state.stage==='locked' && state.pending.stun && seat!==state.active && note('stun','Stun'),
     player.covered && `Unearth covers ${player.covered}`,
     spellboundAbilities(seat),
     state.realityDie?.seat===seat && note('realityWarp','Reality Warp · Scarlet Witch die 5','active'),
@@ -841,10 +857,9 @@ function heroInformation(seat, statuses, {compact = false, openSection} = {}) {
   const spellBookLabel = `Book of Vishanti · ${prepared.length} prepared`;
   return `<div class="hero-information-body">
         ${heroStateRows(seat,compact?'sheet':undefined)}
-        <div class="tokens">${statuses.filter(status=>!status.resourceTitle).map(({key,label,suffix,bombId,icon,note})=>key
-          ? token(seat,key,label,suffix,bombId,compact?'sheet':undefined)
-          : suffix && note ? tokenHelp(`status-${compact?'sheet':'hero'}-${seat}-${suffix}`,label,icon,note)
-          : `<span class="token">${icon}${label}</span>`).join('') || 'No tokens'}</div>
+        <div class="tokens">${statuses.map(({label,suffix,icon,note,stack,resourceTitle},index)=>resourceTitle ? '' :
+          tokenHelp(`status-${compact?'sheet':'hero'}-${seat}-${suffix}`,label,icon,
+            tokenTooltip(note,stack),{seat,index})).join('') || 'No tokens'}</div>
         <div class="inventory">
           ${button('open-deck',`<img src="${deckCardBack(hero)}" alt="" data-deck-card-back="${hero}">Draw ${drawCount}`,`class="draw-count" data-index="${seat}" aria-label="Draw ${drawCount}. View ${names[seat]}’s ${compact?'draw pile':'deck list'}" aria-haspopup="dialog"${compact?' data-location="draw"':''}`)}
           <a href="#deck-dialog" class="discard-link" data-action="open-deck" data-index="${seat}" data-location="discard"
@@ -2235,7 +2250,7 @@ function abilityTargetButton(action,ability,attrs,detail='',icons='') {
 }
 
 function spellboundIndicator(seat) {
-  return `<span class="spellbound-indicator" role="img" aria-label="Spellbound" title="Spellbound · this ability cannot be activated">${tokenSymbol('Spellbound',tokenImage(state,seat,'spellbound'))}</span>`;
+  return `<span class="spellbound-indicator" role="img" aria-label="Spellbound" title="Spellbound · ${state.players[seat].boundAbilities.length}/${statusCap(state.players[seat],'spellbound')} · this ability cannot be activated">${tokenSymbol('Spellbound',tokenImage(state,seat,'spellbound'))}</span>`;
 }
 
 function spellboundPicker(seat,choices) {
@@ -2511,8 +2526,16 @@ const manualRollActions = new Set([
   ...rerollActions
 ]);
 
-function blindRollOnScreen(view) {
-  return view.stage==='blind' || view.stage==='announce' && !!view.players[view.active].blind;
+function offensiveStatusRoll(view) {
+  if(view.stage==='blind'||view.seraphRoll?.kind==='blinding')return currentTokenRoll(view);
+  if(view.response)return null;
+  const token=upcomingTokenRoll(view,'accept');
+  // Give an ability-announcement response its own screen and its own dice pool.
+  if(!token)return null;
+  if(january2027(view))return januaryResponseForAction(view,{type:'accept'}) ? null : token;
+  const opponent=1-view.active;
+  return view.cards&&!attackLocked(view)&&opponent!==cardActor(view)&&opponent!==inlineEffectSeat(view)&&
+    hasEffectResponse(view,opponent) ? null : token;
 }
 
 function upcomingTokenRoll(view, type) {
@@ -2717,7 +2740,8 @@ function revealRoll(request, random = Math.random, roller = roll) {
 function applyMatchAction(action, description, inline = false, progress = {}) {
   const rollAction = action.type === 'passResponse' ? state.response?.action : action;
   const rollType = rollAction?.type;
-  if (testToggle.checked) {
+  const pauseForTokenRoll = action.type==='passResponse' && rollType==='accept' && !!upcomingTokenRoll(state,rollType);
+  if (testToggle.checked && !pauseForTokenRoll) {
     const preset = testDraft?.key === rollType ? testDraft : undefined;
     testDraft = undefined;
     const request={action, description, rollType, inline, preset, faces: [], randomPrefix: []};
@@ -2726,7 +2750,7 @@ function applyMatchAction(action, description, inline = false, progress = {}) {
     progress.random=request.randomPrefix.length>0;
     return next;
   }
-  if (manualRollActions.has(rollType) || effectRollOnCurrentScreen(state,rollType)) {
+  if (!pauseForTokenRoll && (manualRollActions.has(rollType) || effectRollOnCurrentScreen(state,rollType))) {
     progress.rolled=true;
     if (action.type === 'passResponse') description = state.pending?.name ?? 'Roll dice';
     return revealRoll({action, description, rollType});
@@ -3255,7 +3279,7 @@ function damageStrip(view = state) {
   return `<aside class="damage-strip" role="status" aria-label="Incoming damage">${receivers}</aside>`;
 }
 
-function arena(seat, responding, decisionSeat, blindRequest) {
+function arena(seat, responding, decisionSeat, statusRequest, offenceToken) {
   const allowed=legal(state), p=state.pending;
   const pendingAbility=p?.name ? abilityName(p.name) : '';
   const activeName=names[state.active], actingName=names[seat];
@@ -3766,19 +3790,22 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       (fields.length ? recipientPanel(seat,id,choices,fields,state.mainChoice)
         : cardSpendPicker(seat,id,choices,'resolveMainChoice') || cardChoiceButtons(seat,choices,'resolveMainChoice')) +
       backToCardHand(seat);
-  } else if((blindRequest||blindRollOnScreen(state))&&!state.cardRoll) {
-    const rolled = state.stage==='blind', response = !blindRequest&&state.response;
-    phase='Status effect roll'; heading='Blind';
-    preparedToken = {token:'blind',seat:state.active};
-    const declared = blindRequest?.rollType==='activateIcemanGlide' ? abilityName(state.iceGlideTarget) : pendingAbility;
-    detail=response ? (rolled?'Change the Blind die or pass.':'Change the offensive dice or pass.')
-      : declared ? `${activeName} announces ${declared}.` : '';
-    const dice = rolled ? scalarTray(state.active)
-      : response ? blankRoll(1) : testBlankRoll(blindRequest??'accept',1,state.active);
-    const control = blindRequest ? button('roll-request','Roll die','class="primary"')
+  } else if((statusRequest||offenceToken)&&!state.cardRoll) {
+    const source = statusRequest?.token ?? offenceToken;
+    const blind = source.token==='blind';
+    const rolled = !statusRequest && (state.stage==='blind'||state.seraphRoll?.kind==='blinding');
+    const response = rolled && state.response;
+    const label = tokenRollLabel(source.token);
+    phase='Status effect roll'; heading=label;
+    preparedToken = source;
+    const declared = statusRequest?.rollType==='activateIcemanGlide' ? abilityName(state.iceGlideTarget) : pendingAbility;
+    detail=response ? `Change the ${label} die or pass.` : declared ? `${activeName} announces ${declared}.` : '';
+    const dice = rolled ? rollDisplay(rollContext(state)) : testBlankRoll(statusRequest??'accept',1,source.seat);
+    const control = statusRequest ? button('roll-request','Roll die','class="primary"')
       : response ? button('passResponse','Pass','class="primary"')
-      : rolled ? button('resolveBlind','Resolve Blind','class="primary"') : button('accept','Roll die','class="primary"');
-    content=`<div role="group" aria-label="Blind roll">${dice}</div>${control}`;
+      : rolled ? button(blind?'resolveBlind':'resolveSeraphRoll',`Resolve ${label}`,'class="primary"')
+      : button('accept','Roll die','class="primary"');
+    content=`<div role="group" aria-label="${label} roll">${dice}</div>${control}`;
   } else if(state.response) {
     phase=['offence','announce'].includes(state.stage)?'Offensive Roll':
       ['defence','defenceResponse'].includes(state.stage)||state.gunContest?.kind==='duel'&&state.stage==='gunContest'?'Defensive Roll':'Response';
@@ -3874,13 +3901,9 @@ function arena(seat, responding, decisionSeat, blindRequest) {
         + offenceAbilities(seat, allowed.declare);
       break;
     case 'announce':
-      preparedToken = upcomingTokenRoll(state,'accept');
-      phase=preparedToken?'Status effect roll':'Ability response';
-      heading=preparedToken?tokenRollLabel(preparedToken.token):`${actingName} responds`;
+      phase='Ability response'; heading=pendingAbility;
       detail=`${activeName} announces ${pendingAbility}.`;
-      content=preparedToken
-        ? testBlankRoll('accept',1,state.active)+button('accept','Roll die','class="primary"')
-        : tray(state.dice,state.active,false)+button('accept','Accept roll','class="primary"');
+      content=tray(state.dice,state.active,false)+button('accept','Accept roll','class="primary"');
       break;
     case 'gunDuelChoice':
       phase='Defensive Roll'; heading=abilityName(defenceName(state,seat));
@@ -4597,7 +4620,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
     ${state.log[0]?.startsWith('Crow’s Nest! · ') ? `<p role="status">${state.log[0]}</p>` : ''}
     ${state.thorWillNotice ? `<p role="status">${state.thorWillNotice.message}</p>` : ''}
     ${preparedToken&&(state.stage==='announce'||state.stage==='blind')&&state.dice.length ? tray(state.dice,state.active,false) : ''}
-    ${!blindRequest&&effectPanels.some(Boolean)?`<div class="effect-panels">${effectPanels.join('')}</div>`:''}
+    ${!statusRequest&&effectPanels.some(Boolean)?`<div class="effect-panels">${effectPanels.join('')}</div>`:''}
     ${tokenRollReference(tokenRoll,heading) ||
       (labSeat!==undefined ? alchemistLabReference(labSeat,heading) : '') ||
       cardRollReference(testRoll?.card ?? rollCardSource(testRoll?.action) ??
@@ -4609,7 +4632,7 @@ function arena(seat, responding, decisionSeat, blindRequest) {
     <div class="decision-actions">${recentTokenResult}${testRoll ? testRollControls(testRoll) :
       content+(canCancelActivation()?activationCancelButton():'')}</div>
     ${actionLog()}
-    ${matchTools(responding)}
+    ${matchTools(statusRequest?.token.seat ?? responding)}
     </section>`;
 }
 
@@ -5147,17 +5170,18 @@ function render() {
   } else {
     const seat = actor(state);
     const responding = cardActor(state);
-    const skywardPriority = january2027(state) && state.rogueRoll?.kind==='skyward' && !state.cardRoll && !state.retry;
-    // Glide Path and older saved prompts may pause just before the Blind die is rolled.
-    const blindRequest = rollRequest?.token?.token==='blind' && !rollRequest.reveal ? rollRequest : null;
-    const preparedBlind = state.stage==='announce' && blindRollOnScreen(state) && !state.cardRoll && !state.retry;
-    const decisionSeat = cardChoiceDraft?.seat ?? diceEdit?.seat ??
-      (blindRequest ? state.active : state.response || skywardPriority ? responding : preparedBlind ? state.active : seat);
+    const rolledTokenPriority = january2027(state) && currentTokenRoll(state) && januarySubsidiaryRoll(state);
+    const statusRequest = rollRequest && !rollRequest.reveal &&
+      ['blind','blindingLight'].includes(rollRequest.token?.token) ? rollRequest : null;
+    const offenceToken = !state.cardRoll && !state.retry ? offensiveStatusRoll(state) : null;
+    const decisionSeat = cardChoiceDraft?.seat ?? diceEdit?.seat ?? (rollRequest?.token?.seat ??
+      (state.response || rolledTokenPriority ? responding
+        : state.stage==='announce' && (january2027(state)||offenceToken) ? state.active : seat));
     match.innerHTML = hero(0, decisionSeat, responding) + hero(1, decisionSeat, responding) +
-      (rollRequest && !blindRequest ? rollRequestPanel(rollRequest) :
+      (rollRequest && !statusRequest ? rollRequestPanel(rollRequest) :
         currentActivationConfirmation() ? activationConfirmationPanel(activationConfirmation) :
           diceEdit ? diceEditorPanel(diceEdit) : cardChoiceDraft ? cardChoicePanel(cardChoiceDraft)
-            : arena(seat, responding, decisionSeat, blindRequest));
+            : arena(seat, responding, decisionSeat, statusRequest, offenceToken));
   }
   if (matchToolsObserver) {
     matchToolsObserver.disconnect();
@@ -5489,6 +5513,9 @@ function handleAction(event) {
     const entry = heroStatuses(Number(target.dataset.seat))[index];
     if(!entry)return;
     document.getElementById('token-info-title').textContent = entry.label;
+    const stack = document.getElementById('token-info-stack');
+    stack.textContent = entry.stack ?? '';
+    stack.hidden = !entry.stack;
     document.getElementById('token-info-icon').innerHTML = tokenSymbol(entry.label,entry.icon);
     document.getElementById('token-info-note').textContent = entry.note || 'See the hero leaflet for this token’s ability.';
     document.getElementById('token-info').showModal();
@@ -5719,12 +5746,13 @@ function handleAction(event) {
   const decisionChanged = oldStage!==state.stage || oldState.response?.seat!==state.response?.seat || revealOpened || activationOpened ||
     oldState.mainChoice!==state.mainChoice || type==='alchemistChoice'&&state!==oldState;
   const effectRoll=state!==oldState&&effectRollOnCurrentScreen(oldState,type);
-  const sameBlindScreen=blindRollOnScreen(oldState)&&blindRollOnScreen(state)&&!state.cardRoll&&!state.retry;
+  const statusRoll=!state.cardRoll&&!state.retry&&offensiveStatusRoll(state);
+  const sameStatusRoll=statusRoll&&offensiveStatusRoll(oldState)?.token===statusRoll.token;
   const effects = effectPanelKey && match.querySelector(`[data-effect-panel="${effectPanelKey}"]`);
   const effectFocus = effects?.querySelector('[data-effect-row][open] > summary') ?? effects?.querySelector('summary');
   const focus=decisionChanged||effectRoll ? document.getElementById('action-title')
     : effectFocus ?? (type==='hold' ? match.querySelector(`button[data-index="${index}"][data-action="hold"]`) : match.querySelector('button[data-action="roll"]:enabled'));
-  if (focus && !handDialog.open) focus.focus({preventScroll:!decisionChanged||type==='defend'||effectRoll||sameBlindScreen});
+  if (focus && !handDialog.open) focus.focus({preventScroll:!decisionChanged||type==='defend'||effectRoll||sameStatusRoll});
   else if(handDialog.open) {
     const nextCard=handContent.querySelector('button[data-action="select-card"]');
     (nextCard??handDialog.querySelector('button')).focus({preventScroll:true});

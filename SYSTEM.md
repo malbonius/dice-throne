@@ -1,7 +1,21 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.153. Apply the patch over 0.53.152
-with the release safeguard.
+Current version is Playtest 0.53.154. Apply the patch over 0.53.153.
+
+## Token viewer and roll priority
+
+The token strip and Hero Details use the same token viewer. It shows the
+current amount and limit in the upper left. Desktop tooltips also show the
+stack alongside the effect text. Shared variants such as Time Bomb countdowns,
+Ionic Energy and Regenerate use the combined stack and retain their individual
+icons and amounts.
+
+An opposing response to an offensive ability announcement uses the offensive
+dice tray. If the ability survives the response and requires a Blind or
+Blinding Light roll, passing opens an unrolled status die for the active
+player. The saved roll request resumes at that die. Once rolled, the die
+stays visible for modifications and resolution. Other completed subsidiary
+token rolls show the active player's priority under the January 2027 rules.
 
 ## Lethal spell damage
 

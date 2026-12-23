@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.153
+# Dice Throne Offline — Playtest 0.53.154
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,15 +9,18 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.153 (Lethal spell damage)
+## Latest update — 0.53.154 (Token viewer and roll priority)
 
-Apply over 0.53.152 with the release safeguard.
+Apply over 0.53.153.
 
-- Fixed a freeze after lethal spell damage, including preparing Flames of
-  Faltine in Main Phase 2 after Doctor Strange's Ultimate. The winner now
-  appears and the completed result is saved.
-- If a saved match still shows the damage prompt after updating, press
-  **Resolve damage** to complete the match.
+- Open token details on mobile or desktop to see the current amount and
+  stack limit. Desktop hover shows those values with the effect text.
+  Shared stacks and upgraded limits use the current match state.
+- Give Blind and Blinding Light their own die-roll prompt after any
+  response to the offensive ability announcement. Once the token die is
+  rolled, the active player can modify it first.
+- Show the active player's dice-modification priority after other token
+  rolls, including defensive Flight and Evasive.
 
 ## Previous releases
 
@@ -25,6 +28,7 @@ Apply over 0.53.152 with the release safeguard.
 
 | Version | Summary |
 |---|---|
+| 0.53.153 | Fixed a freeze after lethal spell damage and restored result capture for those matches. |
 | 0.53.152 | Repaired stale offline manifest hashes and added checks for each published patch. |
 | 0.53.151 | Added a numbered Spirit picker with a damage preview for Treant’s Overgrowth. |
 | 0.53.150 | Fitted both sides of every hero leaflet within the viewer height and width, including on touchscreens. |

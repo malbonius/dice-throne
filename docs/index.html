@@ -92,7 +92,7 @@ body:has(#hero-picker[open]){overflow:hidden}
  <div>
   <div>
    <h1><img class="header-logo" src="./dice-throne-logo.png" alt="Dice Throne" width="1024" height="612"></h1>
-   <small>Playtest 0.53.153</small>
+   <small>Playtest 0.53.154</small>
    <label class="test-mode-label"><input id="test-mode" type="checkbox" autocomplete="off"> Test mode</label>
   </div>
   <div class="header-actions">
@@ -124,7 +124,7 @@ body:has(#hero-picker[open]){overflow:hidden}
   </div>
  </div>
 </header>
-<aside class="install-strip"><span role="status" id="offline-status" data-version="0.53.153">Preparing offline play…</span><progress id="offline-progress" aria-label="Offline resources prepared" hidden></progress><button type="button" id="offline-retry" hidden>Retry offline preparation</button><button type="button" id="install-app" hidden>Install app</button></aside>
+<aside class="install-strip"><span role="status" id="offline-status" data-version="0.53.154">Preparing offline play…</span><progress id="offline-progress" aria-label="Offline resources prepared" hidden></progress><button type="button" id="offline-retry" hidden>Retry offline preparation</button><button type="button" id="install-app" hidden>Install app</button></aside>
 <section id="game-session-status" style="max-width:1650px;margin:8px auto;padding:10px 14px;border:1px solid var(--line);border-radius:9px" aria-live="polite"><p id="game-session-message">Checking game storage…</p><button id="game-session-retry" type="button" hidden>Retry opening game</button> <button id="game-session-reload" type="button" hidden>Reload game</button></section>
 <section id="save-status" hidden style="max-width:1650px;margin:8px auto;padding:10px 14px;border:1px solid var(--gold);border-radius:9px" aria-live="polite"></section>
 <section id="bridge-status" hidden style="max-width:1650px;margin:8px auto;padding:10px 14px;border:1px solid var(--line);border-radius:9px" aria-live="polite"></section>
@@ -173,9 +173,10 @@ body:has(#hero-picker[open]){overflow:hidden}
  <div class="viewer-head"><h2 id="hero-sheet-title"></h2><form method="dialog"><button autofocus>Close</button></form></div>
  <div id="hero-sheet-content"></div>
 </dialog>
-<dialog id="token-info" aria-labelledby="token-info-title" aria-describedby="token-info-note">
+<dialog id="token-info" aria-labelledby="token-info-title" aria-describedby="token-info-stack token-info-note">
  <div class="viewer-head"><h2 id="token-info-title"></h2><form method="dialog"><button autofocus>Close</button></form></div>
  <div class="token-info-body">
+  <strong id="token-info-stack" hidden></strong>
   <div id="token-info-icon" class="large-token-icon" aria-hidden="true"></div>
   <p id="token-info-note"></p>
  </div>

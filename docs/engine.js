@@ -313,6 +313,15 @@ function januaryResponseKind(s,type) {
  return null;
 }
 
+// Each response belongs to the action and dice pool that are about to resolve.
+function januaryResponseForAction(s,action) {
+ if(s.response||!legal(s)[action.type])return null;
+ const kind=januaryResponseKind(s,action.type);
+ if(!kind)return null;
+ const seat=1-s.active, response={seat,action,january:kind};
+ return januaryCanRespond({...s,response},seat,kind)?response:null;
+}
+
 function resumeGuardBreak(state) {
  const hit=state.pending;
  state.stage=hit.guardResume;
@@ -1467,14 +1476,8 @@ function transitionStep(previous, action, roll, random, responseMode){
  if(january){
    if(handoff&&action.type!=='passResponse'&&action.type!=='playCard'&&!voluntary)return previous;
    if(previous.stage==='upkeep'&&januaryUpkeepStarts.has(action.type)&&!legal(previous)[action.type])return previous;
-   if(!previous.response&&legal(previous)[action.type]){
-     const kind=januaryResponseKind(previous,action.type);
-     if(kind){
-       const seat=1-previous.active;
-       const response={seat,action,january:kind};
-       if(januaryCanRespond({...previous,response},seat,kind))return {...previous,response};
-     }
-   }
+   const response=januaryResponseForAction(previous,action);
+   if(response)return {...previous,response};
  }
  let next=transitionCore(previous,action,roll,random,january||responseMode===true);
  if(next!==previous&&previous.stage==='upkeep'&&previous.upkeepEffect&&januaryUpkeepStarts.has(action.type))

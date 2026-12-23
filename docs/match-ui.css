@@ -366,10 +366,20 @@ button.hero-sheet-trigger,
 }
 
 .token-info-body {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 12px;
   padding: 8px 0 0;
+}
+
+#token-info-stack {
+  position: absolute;
+  inset: 8px auto auto 0;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
 }
 
 #token-info-icon {
