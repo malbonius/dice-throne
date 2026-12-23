@@ -1,4 +1,4 @@
-# Dice Throne Offline — Playtest 0.53.152
+# Dice Throne Offline — Playtest 0.53.153
 
 Play both sides of a Dice Throne match with 45 heroes. The game runs offline after its first successful cache setup, autosaves the current match and can play linked fixtures from Dice Throne Tournament Manager 1.0.
 
@@ -9,16 +9,15 @@ Play both sides of a Dice Throne match with 45 heroes. The game runs offline aft
 - **Install:** Use **Install app** in a supported Android or Windows browser. Wait for **Ready for offline play** before disconnecting.
 - **Update:** Extract the changed-files patch over the repository root for the specified baseline. Close existing game windows so the new offline version can activate. Reopen the same URL with the same browser profile to resume the saved match.
 
-## Latest update — 0.53.152 (Offline update repair)
+## Latest update — 0.53.153 (Lethal spell damage)
 
-Apply directly over 0.53.149, 0.53.150 or 0.53.151. This cumulative patch
-includes the leaflet fit and Overgrowth Spirit picker updates.
+Apply over 0.53.152 with the release safeguard.
 
-- The offline manifest now verifies the current versions of the page, game
-  script and stylesheet. The automated test suite checks the manifest
-  against the deployed files.
-- After publishing, open the game online. If it says the update is prepared,
-  close all game tabs and installed app windows on that device, then reopen.
+- Fixed a freeze after lethal spell damage, including preparing Flames of
+  Faltine in Main Phase 2 after Doctor Strange's Ultimate. The winner now
+  appears and the completed result is saved.
+- If a saved match still shows the damage prompt after updating, press
+  **Resolve damage** to complete the match.
 
 ## Previous releases
 
@@ -26,6 +25,7 @@ includes the leaflet fit and Overgrowth Spirit picker updates.
 
 | Version | Summary |
 |---|---|
+| 0.53.152 | Repaired stale offline manifest hashes and added checks for each published patch. |
 | 0.53.151 | Added a numbered Spirit picker with a damage preview for Treant’s Overgrowth. |
 | 0.53.150 | Fitted both sides of every hero leaflet within the viewer height and width, including on touchscreens. |
 | 0.53.149 | Added passive and defensive effect text to desktop board panels and showed Passivation’s effect in the desktop Lab. |

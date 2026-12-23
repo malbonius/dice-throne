@@ -1,7 +1,16 @@
 # Dice Throne offline engine — current handover
 
-Current version is Playtest 0.53.152. The cumulative patch applies over
-0.53.149, 0.53.150 or 0.53.151.
+Current version is Playtest 0.53.153. Apply the patch over 0.53.152
+with the release safeguard.
+
+## Lethal spell damage
+
+The match screen gives a completed match priority over suspended effect
+prompts. Lethal spell damage can finish the match while Doctor Strange still
+has a spell task. When preparing Flames of Faltine from hand, that task's
+queue can already be empty. Previously the spell prompt tried to read its
+next choice before the win screen, autosave and result capture could run.
+A save still at the damage prompt can resolve it normally after updating.
 
 ## Offline update repair
 
