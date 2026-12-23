@@ -2506,7 +2506,7 @@ function checkMatchInterface() {
   assert.equal(download.type, 'application/json');
   assert.equal(download.json.format, 'dice-throne-offline-match-state');
   assert.equal(download.json.formatVersion, 1);
-  assert.equal(download.json.gameVersion, '0.53.152');
+  assert.equal(download.json.gameVersion, '0.53.153');
   assert.ok(Number.isFinite(Date.parse(download.json.exportedAt)));
   assert.deepEqual(download.json.match, JSON.parse(beforeDownload));
   assert.equal(download.json.match.log.length, 53);
@@ -3787,6 +3787,43 @@ function checkMatchInterface() {
   element('viewer').close();
   match.click('strangeChoose');
   assert.deepEqual(savedMatch().players[0].spellBook, [...beforeDiscardPreview.players[0].spellBook, 20]);
+
+  // Flames returns to hand when cast and can be prepared again in Main Phase 2.
+  for (const health of [13, 12]) {
+    const ultimate = start(engine, [27, 9]);
+    Object.assign(ultimate, {rules:'jan2027',stage:'offence',dice:[6,6,6,6,6],attempts:1});
+    Object.assign(ultimate.players[0], {deck:[1,2,3,4,5],hand:[]});
+    Object.assign(ultimate.players[1], {hp:health,hand:[]});
+    context.testMatch = step(engine,ultimate,'declare',{ability:'All-Seeing Eye!'});
+    vm.runInContext('state = testMatch; names = heroNames(state); resultId = crypto.randomUUID(); startSeat = 0; render();',context);
+    match.click('accept');
+    for (let card = 0; card < 5; card++) match.click('strangeChoose',undefined,'data-choice="0"');
+    match.click('strangeChoose',undefined,'data-choice="0"');
+    match.click('finishStrangeAbility');
+    match.click('settle');
+    assert.equal(savedMatch().stage,'main');
+    assert.equal(savedMatch().players[1].hp,health-11);
+    match.click('prepareSpell',27);
+    assert.equal(savedMatch().sideDamage.source,'Flames of Faltine');
+    context = mount();
+    match.click('resolveSideDamage');
+    assert.equal(savedMatch().players[1].hp,health-12);
+    if (health === 13) {
+      assert.equal(savedMatch().stage,'main');
+      assert.match(match.innerHTML,/data-action="endMain"/);
+      continue;
+    }
+    assert.equal(savedMatch().stage,'finished');
+    assert.equal(savedMatch().uiCapturedResult.outcome,'doctor-strange');
+    const result = savedMatch().uiCapturedResult;
+    context = mount();
+    assert.match(match.innerHTML,/id="action-title">Doctor Strange wins/);
+    assert.doesNotMatch(match.innerHTML,/data-action="resolveSideDamage"/);
+    assert.equal(savedMatch().log.filter(line => line === 'Artificer takes 1 damage from Flames of Faltine.').length,1);
+    assert.equal(vm.runInContext('DTBridge.readOutbox(localStorage).pending',context).filter(
+      entry => entry.resultId === result.resultId
+    ).length,1);
+  }
 
   const emptyBook = start(engine, [0, 27]);
   emptyBook.players[1].spellBook = [];
