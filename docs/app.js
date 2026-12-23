@@ -40,7 +40,7 @@ function cardArtwork(match,seat,cardId) {
 
 const match = document.getElementById('match');
 const storageKey = 'dice-throne-card-pilot-v2';
-const gameVersion = '0.53.152';
+const gameVersion = '0.53.153';
 const roll = () => 1 + Math.floor(Math.random()*6);
 const testToggle = document.getElementById('test-mode');
 testToggle.checked = false;
@@ -3290,7 +3290,9 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       rerolls.push({type:'widowDefenceReroll',limit:state.defenceDice.length,label:'Reroll with Sabotage'});
     return rerolls;
   };
-  if(allowed.resolvePirateChoice && state.pirateChoice?.kind==='ransom'){
+  if(state.stage==='finished'){
+    phase='Match complete'; heading=state.winner; detail=state.log[1] ?? '';
+  } else if(allowed.resolvePirateChoice && state.pirateChoice?.kind==='ransom'){
     const choice=state.pirateChoice, context=ransomRollContext(state);
     phase=choice.resume==='offence'||choice.resume==='announce'?'Offensive Roll':'Roll response';
     heading='Ransom!';
@@ -4549,8 +4551,6 @@ function arena(seat, responding, decisionSeat, blindRequest) {
       phase='End of Roll Phase'; heading=`${activeName} finishes the turn`;
       detail=state.log[0];
       content=button('next',`Start ${names[1-seat]}’s turn`,'class="primary"'); break;
-    default:
-      phase='Match complete'; heading=state.winner; detail=state.log[1] ?? '';
   }
   if(allowed.evade&&januaryEffectAllowed(state,1-state.active,{type:'evade'})&&incomingDamage(state)>0)addStageEffect(1-state.active,'evasive','Evasive',
     button('evade','Spend Evasive · roll to avoid damage','',1-state.active),'damage');
